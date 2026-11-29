@@ -301,7 +301,7 @@ b {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Optical edge alignment: sura_names.woff2 embeds ~15% symmetrical side-bearings */
+/* Optical edge alignment: sura_names.woff2 embeds ~0.26em left side-bearing and ~0em right side-bearing */
 .font-surah-names-start {
   display: inline-block;
   transform: translateX(-14.5%);
@@ -309,7 +309,7 @@ b {
 
 .font-surah-names-end {
   display: inline-block;
-  transform: translateX(14.5%);
+  margin-inline-start: -0.24em;
 }
 
 /* Trims built-in ~0.26em left side-bearing in flow (right side-bearing is ~0em) */

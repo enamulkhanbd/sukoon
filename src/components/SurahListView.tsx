@@ -275,7 +275,7 @@ export function SurahListView({
       </section>
 
       {/* Open Editorial Canvas Below */}
-      <div className="max-w-2xl mx-auto px-5 pt-5 space-y-6">
+      <div className="max-w-2xl mx-auto px-5 pt-5 space-y-4">
         {/* Smart Direct Jump Cards (Ayah, Surah+Ayah, Juz, Page, Famous Ayahs) */}
         {smartJumps.length > 0 && (
           <section className="space-y-2" aria-label="সরাসরি যান">
@@ -323,7 +323,7 @@ export function SurahListView({
         {query.trim().length === 0 && ((clock.isJummah && kahfSurah) || waqtSurah) && (
           <section
             aria-label="সময়োপযোগী সূরা সাজেশন"
-            className="rounded-2xl px-4 py-3.5 border space-y-3"
+            className="rounded-2xl p-4 border space-y-3"
             style={{
               backgroundColor: 'var(--bg-elevated)',
               borderColor: 'var(--border-subtle)',
@@ -384,7 +384,7 @@ export function SurahListView({
                     })()}
                   </p>
                 </div>
-                <div className="shrink-0 flex flex-col items-end gap-0.5">
+                <div className="shrink-0 flex flex-col items-end gap-1">
                   <span
                     className="font-surah-names font-surah-names-end text-[2.25rem] leading-none select-none"
                     style={{ color: 'var(--gold)' }}
@@ -424,7 +424,7 @@ export function SurahListView({
                       getResumeAyahFor(waqtSurah.id, waqtSurah.versesCount)
                     )
                   }
-                  className="w-full pt-0.5 flex items-center justify-between gap-2.5 text-left transition-opacity active:opacity-75 cursor-pointer group"
+                  className="w-full flex items-center justify-between gap-2.5 text-left transition-opacity active:opacity-75 cursor-pointer group"
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <Clock className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent)' }} />
@@ -511,7 +511,7 @@ export function SurahListView({
                     </p>
                   </div>
 
-                  <div className="shrink-0 flex flex-col items-end gap-0.5">
+                  <div className="shrink-0 flex flex-col items-end gap-1">
                     <span
                       className="font-surah-names font-surah-names-end text-[2.25rem] leading-none select-none"
                       style={{ color: 'var(--accent)' }}
@@ -520,7 +520,7 @@ export function SurahListView({
                       {String(waqtSurah.id).padStart(3, '0')}
                     </span>
                     <span
-                      className="inline-flex items-center gap-0.5 text-[11px] font-medium"
+                      className="inline-flex items-center gap-1 text-[11px] font-medium"
                       style={{ color: 'var(--accent)' }}
                     >
                       পাঠ করুন
@@ -532,7 +532,7 @@ export function SurahListView({
           </section>
         )}
 
-        <section className="space-y-3">
+        <section>
           <UnderlineTabs
             value={browseTab}
             onChange={setBrowseTab}
@@ -545,7 +545,7 @@ export function SurahListView({
           />
 
           {browseTab === 'surah' && allSurahTags.length > 0 && (
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+            <div className="flex items-center gap-1.5 overflow-x-auto pt-3 pb-1 no-scrollbar">
               <button
                 type="button"
                 onClick={() => setSelectedTag(null)}

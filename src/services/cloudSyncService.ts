@@ -27,6 +27,7 @@ import {
 import {
   buildSafeLocalSettings,
   determineSignInSyncDecision,
+  extractFirestoreTimestampMs,
   hasMeaningfulLocalPersonalData,
   mergeCustomDuas,
   mergeGlobalLastRead,
@@ -34,8 +35,11 @@ import {
   mergeRoutineProgress,
   mergeRoutines,
   mergeSettings,
+  shouldRunAutoSyncCheck,
+  shouldSkipFullSyncFromRootGate,
   stripUndefinedDeep,
   toCloudSettingsPayload,
+  type AutoSyncReason,
   type CloudCustomDuaDoc,
   type CloudHistoryDoc,
   type CloudRootDoc,
@@ -82,32 +86,60 @@ interface StoredSyncMeta {
   lastSyncedUid: string | null;
   lastSyncedEmail: string | null;
   lastSyncedAt: number | null;
+  lastCloudUpdatedAtMs: number | null;
+  lastAutoCheckAt: number | null;
+  localDirty: boolean;
+  authHintSignedIn: boolean;
   deletedCustomDuas: Record<string, number>;
   deletedRoutines: Record<string, number>;
+}
+
+function defaultSyncMeta(): StoredSyncMeta {
+  return {
+    lastSyncedUid: null,
+    lastSyncedEmail: null,
+    lastSyncedAt: null,
+    lastCloudUpdatedAtMs: null,
+    lastAutoCheckAt: null,
+    localDirty: false,
+    authHintSignedIn: false,
+    deletedCustomDuas: {},
+    deletedRoutines: {},
+  };
 }
 
 function loadSyncMeta(): StoredSyncMeta {
   try {
     const raw = window.localStorage.getItem(SYNC_META_STORAGE_KEY);
     if (!raw) {
-      return {
-        lastSyncedUid: null,
-        lastSyncedEmail: null,
-        lastSyncedAt: null,
-        deletedCustomDuas: {},
-        deletedRoutines: {},
-      };
+      return defaultSyncMeta();
     }
     const parsed = JSON.parse(raw) as Partial<StoredSyncMeta>;
+    const lastSyncedUid =
+      typeof parsed.lastSyncedUid === 'string' ? parsed.lastSyncedUid : null;
     return {
-      lastSyncedUid:
-        typeof parsed.lastSyncedUid === 'string' ? parsed.lastSyncedUid : null,
+      lastSyncedUid,
       lastSyncedEmail:
         typeof parsed.lastSyncedEmail === 'string'
           ? parsed.lastSyncedEmail
           : null,
       lastSyncedAt:
         typeof parsed.lastSyncedAt === 'number' ? parsed.lastSyncedAt : null,
+      lastCloudUpdatedAtMs:
+        typeof parsed.lastCloudUpdatedAtMs === 'number' &&
+        Number.isFinite(parsed.lastCloudUpdatedAtMs)
+          ? parsed.lastCloudUpdatedAtMs
+          : null,
+      lastAutoCheckAt:
+        typeof parsed.lastAutoCheckAt === 'number' &&
+        Number.isFinite(parsed.lastAutoCheckAt)
+          ? parsed.lastAutoCheckAt
+          : null,
+      localDirty: parsed.localDirty === true,
+      authHintSignedIn:
+        typeof parsed.authHintSignedIn === 'boolean'
+          ? parsed.authHintSignedIn
+          : lastSyncedUid !== null,
       deletedCustomDuas:
         parsed.deletedCustomDuas && typeof parsed.deletedCustomDuas === 'object'
           ? parsed.deletedCustomDuas
@@ -118,13 +150,7 @@ function loadSyncMeta(): StoredSyncMeta {
           : {},
     };
   } catch {
-    return {
-      lastSyncedUid: null,
-      lastSyncedEmail: null,
-      lastSyncedAt: null,
-      deletedCustomDuas: {},
-      deletedRoutines: {},
-    };
+    return defaultSyncMeta();
   }
 }
 
@@ -137,15 +163,7 @@ function saveSyncMeta(meta: StoredSyncMeta): void {
 }
 
 let syncMeta: StoredSyncMeta =
-  typeof window !== 'undefined'
-    ? loadSyncMeta()
-    : {
-        lastSyncedUid: null,
-        lastSyncedEmail: null,
-        lastSyncedAt: null,
-        deletedCustomDuas: {},
-        deletedRoutines: {},
-      };
+  typeof window !== 'undefined' ? loadSyncMeta() : defaultSyncMeta();
 
 let state: CloudSyncState = {
   configured: isFirebaseConfigured(),
@@ -186,10 +204,22 @@ let authUnsubscribe: (() => void) | null = null;
 let cachedAuthLoaded: Awaited<ReturnType<typeof loadFirebaseAuth>> = null;
 let personalHooksAttached = false;
 let syncInFlight = false;
+let autoSyncEnabled = false;
+let localMutationSeq = 0;
 
 // Track local changes so the next explicit sync prefers those edits.
 const dirtyHistoryDatesWhileSynced = new Set<string>();
 let dirtySettingsListsWhileSynced = false;
+
+function hasPendingLocalChanges(): boolean {
+  return (
+    syncMeta.localDirty ||
+    dirtyHistoryDatesWhileSynced.size > 0 ||
+    dirtySettingsListsWhileSynced ||
+    Object.keys(syncMeta.deletedCustomDuas).length > 0 ||
+    Object.keys(syncMeta.deletedRoutines).length > 0
+  );
+}
 
 function ensurePersonalMutationObserver(): void {
   if (personalHooksAttached) return;
@@ -197,6 +227,12 @@ function ensurePersonalMutationObserver(): void {
 
   subscribePersonalDataChanges((event) => {
     const now = Date.now();
+    localMutationSeq += 1;
+    let nextMeta: StoredSyncMeta = syncMeta.localDirty
+      ? syncMeta
+      : { ...syncMeta, localDirty: true };
+    let metaChanged = !syncMeta.localDirty;
+
     const isActivelySyncedUser =
       Boolean(state.user) &&
       !state.pendingAccountConflict &&
@@ -204,29 +240,29 @@ function ensurePersonalMutationObserver(): void {
 
     if (event.op === 'delete') {
       if (event.table === 'customDuas' && isCustomDuaId(event.key)) {
-        syncMeta = {
-          ...syncMeta,
-          deletedCustomDuas: { ...syncMeta.deletedCustomDuas, [event.key]: now },
+        nextMeta = {
+          ...nextMeta,
+          deletedCustomDuas: { ...nextMeta.deletedCustomDuas, [event.key]: now },
         };
-        saveSyncMeta(syncMeta);
+        metaChanged = true;
       } else if (event.table === 'routines' && event.key) {
-        syncMeta = {
-          ...syncMeta,
-          deletedRoutines: { ...syncMeta.deletedRoutines, [event.key]: now },
+        nextMeta = {
+          ...nextMeta,
+          deletedRoutines: { ...nextMeta.deletedRoutines, [event.key]: now },
         };
-        saveSyncMeta(syncMeta);
+        metaChanged = true;
       }
     } else if (event.op === 'write') {
-      if (event.table === 'customDuas' && event.key in syncMeta.deletedCustomDuas) {
-        const nextDel = { ...syncMeta.deletedCustomDuas };
+      if (event.table === 'customDuas' && event.key in nextMeta.deletedCustomDuas) {
+        const nextDel = { ...nextMeta.deletedCustomDuas };
         delete nextDel[event.key];
-        syncMeta = { ...syncMeta, deletedCustomDuas: nextDel };
-        saveSyncMeta(syncMeta);
-      } else if (event.table === 'routines' && event.key in syncMeta.deletedRoutines) {
-        const nextDel = { ...syncMeta.deletedRoutines };
+        nextMeta = { ...nextMeta, deletedCustomDuas: nextDel };
+        metaChanged = true;
+      } else if (event.table === 'routines' && event.key in nextMeta.deletedRoutines) {
+        const nextDel = { ...nextMeta.deletedRoutines };
         delete nextDel[event.key];
-        syncMeta = { ...syncMeta, deletedRoutines: nextDel };
-        saveSyncMeta(syncMeta);
+        nextMeta = { ...nextMeta, deletedRoutines: nextDel };
+        metaChanged = true;
       }
 
       if (isActivelySyncedUser) {
@@ -237,6 +273,11 @@ function ensurePersonalMutationObserver(): void {
         }
       }
     }
+
+    if (metaChanged) {
+      syncMeta = nextMeta;
+      saveSyncMeta(syncMeta);
+    }
   });
 }
 
@@ -244,8 +285,33 @@ export function initLocalSyncTracking(): void {
   ensurePersonalMutationObserver();
 }
 
-async function fetchCloudSnapshot(uid: string): Promise<{
+interface CloudRootFetchResult {
   rootDoc: CloudRootDoc | null;
+  rootUpdatedAtMs: number | null;
+}
+
+async function fetchCloudRootDoc(uid: string): Promise<CloudRootFetchResult> {
+  const firestore = getFirestoreDb();
+  if (!firestore) {
+    throw new Error('ক্লাউড সংযোগ প্রস্তুত নয়।');
+  }
+  const rootSnap = await getDoc(doc(firestore, 'userSync', uid));
+  if (!rootSnap.exists()) {
+    return { rootDoc: null, rootUpdatedAtMs: null };
+  }
+  const rootDoc = rootSnap.data() as CloudRootDoc;
+  return {
+    rootDoc,
+    rootUpdatedAtMs: extractFirestoreTimestampMs(rootDoc.updatedAt),
+  };
+}
+
+async function fetchCloudSnapshot(
+  uid: string,
+  preloadedRoot?: CloudRootFetchResult
+): Promise<{
+  rootDoc: CloudRootDoc | null;
+  rootUpdatedAtMs: number | null;
   customDuas: CloudCustomDuaDoc[];
   routines: CloudRoutineDoc[];
   readingHistory: CloudHistoryDoc[];
@@ -255,22 +321,19 @@ async function fetchCloudSnapshot(uid: string): Promise<{
     throw new Error('ক্লাউড সংযোগ প্রস্তুত নয়।');
   }
 
-  const rootRef = doc(firestore, 'userSync', uid);
   const customDuasCol = collection(firestore, 'userSync', uid, 'customDuas');
   const routinesCol = collection(firestore, 'userSync', uid, 'routines');
   const historyCol = collection(firestore, 'userSync', uid, 'readingHistory');
 
-  const [rootSnap, customDuasSnap, routinesSnap, historySnap] =
+  const [rootResult, customDuasSnap, routinesSnap, historySnap] =
     await Promise.all([
-      getDoc(rootRef),
+      preloadedRoot ? Promise.resolve(preloadedRoot) : fetchCloudRootDoc(uid),
       getDocs(customDuasCol),
       getDocs(routinesCol),
       getDocs(historyCol),
     ]);
 
-  const rootDoc = rootSnap.exists()
-    ? (rootSnap.data() as CloudRootDoc)
-    : null;
+  const { rootDoc, rootUpdatedAtMs } = rootResult;
 
   const customDuas: CloudCustomDuaDoc[] = [];
   customDuasSnap.forEach((snap) => {
@@ -307,7 +370,7 @@ async function fetchCloudSnapshot(uid: string): Promise<{
     }
   });
 
-  return { rootDoc, customDuas, routines, readingHistory };
+  return { rootDoc, rootUpdatedAtMs, customDuas, routines, readingHistory };
 }
 
 type QueuedWriteOp = {
@@ -425,13 +488,22 @@ function sanitizeRoutineProgressForCloud(
   );
 }
 
+interface PerformCloudSyncOptions {
+  silent?: boolean;
+  preloadedRoot?: CloudRootFetchResult;
+  skipWriteIfClean?: boolean;
+}
+
 async function performCloudSync(
-  mode: 'merge' | 'replace-from-cloud'
+  mode: 'merge' | 'replace-from-cloud',
+  options?: PerformCloudSyncOptions
 ): Promise<boolean> {
   const activeUser = state.user;
   if (!activeUser || !isFirebaseConfigured()) return false;
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    updateState({ error: 'ইন্টারনেট সংযোগ নেই। অনলাইনে এসে সিংক বাটন চাপুন।' });
+    if (!options?.silent) {
+      updateState({ error: 'ইন্টারনেট সংযোগ নেই। অনলাইনে এসে সিংক বাটন চাপুন।' });
+    }
     return false;
   }
 
@@ -440,8 +512,10 @@ async function performCloudSync(
   }
 
   syncInFlight = true;
-  updateState({ syncing: true, error: null });
+  updateState(options?.silent ? { syncing: true } : { syncing: true, error: null });
 
+  const mutationSeqAtStart = localMutationSeq;
+  const hadLocalDirtyAtStart = hasPendingLocalChanges();
   const preferDatesSnapshot = new Set(dirtyHistoryDatesWhileSynced);
   const preferListsSnapshot = dirtySettingsListsWhileSynced;
 
@@ -449,7 +523,10 @@ async function performCloudSync(
     const firestore = getFirestoreDb();
     if (!firestore) throw new Error('Firestore প্রস্তুত নয়।');
 
-    const cloud = await fetchCloudSnapshot(activeUser.uid);
+    const cloud = await fetchCloudSnapshot(
+      activeUser.uid,
+      options?.preloadedRoot
+    );
     const cachedSurahCount = await db.cachedSurahs.count();
     const localOfflineDownloaded = cachedSurahCount >= 114;
     const todayKey = getTodayDateKey();
@@ -527,6 +604,7 @@ async function performCloudSync(
       await hydrateCustomDuasFromDb();
 
       // Ensure root doc exists for brand-new account
+      let nextCloudUpdatedAtMs = cloud.rootUpdatedAtMs;
       if (!cloud.rootDoc) {
         await setDoc(doc(firestore, 'userSync', activeUser.uid), {
           uid: activeUser.uid,
@@ -536,6 +614,12 @@ async function performCloudSync(
           routineProgress: [],
           updatedAt: serverTimestamp(),
         });
+        try {
+          const freshRoot = await fetchCloudRootDoc(activeUser.uid);
+          nextCloudUpdatedAtMs = freshRoot.rootUpdatedAtMs;
+        } catch {
+          nextCloudUpdatedAtMs = null;
+        }
       }
 
       const syncedAt = Date.now();
@@ -545,6 +629,10 @@ async function performCloudSync(
         lastSyncedUid: activeUser.uid,
         lastSyncedEmail: activeUser.email,
         lastSyncedAt: syncedAt,
+        lastCloudUpdatedAtMs: nextCloudUpdatedAtMs,
+        lastAutoCheckAt: syncedAt,
+        localDirty: localMutationSeq !== mutationSeqAtStart,
+        authHintSignedIn: true,
         deletedCustomDuas: {},
         deletedRoutines: {},
       };
@@ -655,18 +743,7 @@ async function performCloudSync(
 
     await hydrateCustomDuasFromDb();
 
-    // 1. Write root `/userSync/{uid}` first so parent document always exists
-    const rootPayload = stripUndefinedDeep({
-      uid: activeUser.uid,
-      schemaVersion: 1,
-      settings: toCloudSettingsPayload(mergedSettings),
-      globalLastRead: mergedLastRead.slice(0, 120),
-      routineProgress: sanitizeRoutineProgressForCloud(mergedProgress),
-      updatedAt: serverTimestamp(),
-    });
-    await setDoc(doc(firestore, 'userSync', activeUser.uid), rootPayload);
-
-    // 2. Queue subcollection delta writes
+    // 1. Queue subcollection delta writes first so we know if cloud needs any update
     const nowMs = Date.now();
     const writeOps: QueuedWriteOp[] = [];
 
@@ -781,7 +858,32 @@ async function performCloudSync(
       });
     }
 
-    await commitBatchedWrites(writeOps);
+    // 2. Write root `/userSync/{uid}` + subcollection deltas only when needed
+    const shouldWriteToCloud =
+      !options?.skipWriteIfClean ||
+      hadLocalDirtyAtStart ||
+      writeOps.length > 0 ||
+      cloud.rootDoc === null;
+
+    let nextCloudUpdatedAtMs = cloud.rootUpdatedAtMs;
+    if (shouldWriteToCloud) {
+      const rootPayload = stripUndefinedDeep({
+        uid: activeUser.uid,
+        schemaVersion: 1,
+        settings: toCloudSettingsPayload(mergedSettings),
+        globalLastRead: mergedLastRead.slice(0, 120),
+        routineProgress: sanitizeRoutineProgressForCloud(mergedProgress),
+        updatedAt: serverTimestamp(),
+      });
+      await setDoc(doc(firestore, 'userSync', activeUser.uid), rootPayload);
+      await commitBatchedWrites(writeOps);
+      try {
+        const freshRoot = await fetchCloudRootDoc(activeUser.uid);
+        nextCloudUpdatedAtMs = freshRoot.rootUpdatedAtMs;
+      } catch {
+        nextCloudUpdatedAtMs = null;
+      }
+    }
 
     for (const d of preferDatesSnapshot) {
       dirtyHistoryDatesWhileSynced.delete(d);
@@ -795,6 +897,10 @@ async function performCloudSync(
       lastSyncedUid: activeUser.uid,
       lastSyncedEmail: activeUser.email,
       lastSyncedAt: syncedAt,
+      lastCloudUpdatedAtMs: nextCloudUpdatedAtMs,
+      lastAutoCheckAt: syncedAt,
+      localDirty: localMutationSeq !== mutationSeqAtStart,
+      authHintSignedIn: true,
       deletedCustomDuas: {},
       deletedRoutines: {},
     };
@@ -811,6 +917,10 @@ async function performCloudSync(
   } catch (err) {
     if (import.meta.env.DEV) {
       console.error('[CloudSync]', err);
+    }
+    if (options?.silent) {
+      updateState({ syncing: false });
+      return false;
     }
     const code =
       err && typeof err === 'object' && 'code' in err
@@ -849,13 +959,24 @@ function limitNumberMap(
   return out;
 }
 
+let autoCheckInFlight = false;
+
 function handleAuthenticatedUser(fbUser: CloudAuthUser): void {
+  const prevUid = state.user?.uid ?? null;
+  if (!syncMeta.authHintSignedIn) {
+    syncMeta = { ...syncMeta, authHintSignedIn: true };
+    saveSyncMeta(syncMeta);
+  }
   updateState({
     user: fbUser,
     authReady: true,
     pendingAccountConflict: null,
     error: null,
   });
+
+  if (autoSyncEnabled && prevUid !== fbUser.uid) {
+    void triggerAutoCloudSync('startup');
+  }
 }
 
 export async function ensureCloudAuthReady(): Promise<void> {
@@ -891,6 +1012,10 @@ export async function ensureCloudAuthReady(): Promise<void> {
         if (!fbUser) {
           dirtyHistoryDatesWhileSynced.clear();
           dirtySettingsListsWhileSynced = false;
+          if (syncMeta.authHintSignedIn) {
+            syncMeta = { ...syncMeta, authHintSignedIn: false };
+            saveSyncMeta(syncMeta);
+          }
           updateState({
             user: null,
             authReady: true,
@@ -992,6 +1117,10 @@ export async function signInWithGoogleForSync(): Promise<{
 export async function signOutCloudSync(): Promise<void> {
   dirtyHistoryDatesWhileSynced.clear();
   dirtySettingsListsWhileSynced = false;
+  if (syncMeta.authHintSignedIn) {
+    syncMeta = { ...syncMeta, authHintSignedIn: false };
+    saveSyncMeta(syncMeta);
+  }
   const loaded = await loadFirebaseAuth();
   if (loaded) {
     await loaded.authModule.signOut(loaded.auth);
@@ -1004,8 +1133,10 @@ export async function signOutCloudSync(): Promise<void> {
   });
 }
 
-export async function triggerManualCloudSync(): Promise<boolean> {
-  if (!state.user || state.pendingAccountConflict) return false;
+async function resolveSyncDecisionForActiveUser(): Promise<
+  'merge' | 'replace-from-cloud' | null
+> {
+  if (!state.user || state.pendingAccountConflict) return null;
   const [customDuas, routines, readingHistory, globalLastRead, settings] =
     await Promise.all([
       db.customDuas.toArray(),
@@ -1038,10 +1169,149 @@ export async function triggerManualCloudSync(): Promise<boolean> {
         newDisplayName: state.user.displayName,
       },
     });
+    return null;
+  }
+
+  return decision.action;
+}
+
+export async function triggerManualCloudSync(): Promise<boolean> {
+  const mode = await resolveSyncDecisionForActiveUser();
+  if (!mode) return false;
+  return performCloudSync(mode);
+}
+
+/**
+ * Non-realtime lifecycle auto-sync with cooldown + 1-read Firestore root timestamp gate.
+ * Costs 0 reads while on cooldown, 1 read + 0 writes when both cloud & local are unchanged,
+ * and skips writing back on pure-pull merges when local had zero changes.
+ */
+export async function triggerAutoCloudSync(
+  reason: AutoSyncReason
+): Promise<boolean> {
+  const activeUser = state.user;
+  if (!activeUser || !isFirebaseConfigured() || state.pendingAccountConflict) {
+    return false;
+  }
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return false;
+  }
+  if (syncInFlight || autoCheckInFlight) {
     return false;
   }
 
-  return performCloudSync(decision.action);
+  const hasLocalDirty = hasPendingLocalChanges();
+  const nowMs = Date.now();
+  const isSameSyncedUser = syncMeta.lastSyncedUid === activeUser.uid;
+
+  // For the same synced user, enforce lifecycle cooldowns; for a newly signed-in user
+  // who has never synced on this device, allow immediate startup sync.
+  if (
+    isSameSyncedUser &&
+    !shouldRunAutoSyncCheck({
+      reason,
+      nowMs,
+      lastCheckAtMs: syncMeta.lastAutoCheckAt ?? syncMeta.lastSyncedAt,
+      hasLocalDirty,
+    })
+  ) {
+    return false;
+  }
+
+  autoCheckInFlight = true;
+  let mode: 'merge' | 'replace-from-cloud' | null = null;
+  let preloadedRoot: CloudRootFetchResult | undefined;
+
+  try {
+    mode = await resolveSyncDecisionForActiveUser();
+    if (!mode) return false;
+
+    if (mode === 'merge' && isSameSyncedUser) {
+      // 1-read timestamp gate: read ONLY `/userSync/{uid}` root doc first
+      preloadedRoot = await fetchCloudRootDoc(activeUser.uid);
+
+      if (
+        shouldSkipFullSyncFromRootGate({
+          cloudRootExists: preloadedRoot.rootDoc !== null,
+          cloudUpdatedAtMs: preloadedRoot.rootUpdatedAtMs,
+          lastCloudUpdatedAtMs: syncMeta.lastCloudUpdatedAtMs,
+          hasLocalDirty: hasPendingLocalChanges(),
+          isSameSyncedUser: true,
+        })
+      ) {
+        syncMeta = { ...syncMeta, lastAutoCheckAt: Date.now() };
+        saveSyncMeta(syncMeta);
+        return false;
+      }
+    }
+  } catch (err) {
+    if (import.meta.env.DEV) {
+      console.error('[AutoCloudSyncGate]', err);
+    }
+    return false;
+  } finally {
+    autoCheckInFlight = false;
+  }
+
+  return performCloudSync(mode, {
+    silent: true,
+    preloadedRoot,
+    skipWriteIfClean: true,
+  });
+}
+
+function hasStoredAuthSessionHint(): boolean {
+  if (syncMeta.authHintSignedIn || syncMeta.lastSyncedUid !== null) {
+    return true;
+  }
+  try {
+    return window.sessionStorage.getItem(REDIRECT_PENDING_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Starts non-realtime lifecycle auto-sync (app startup + tab visibility resume + reconnect).
+ * Preserves lazy-loading of `firebase/auth` for users who have never signed in on this device.
+ */
+export function initAutoCloudSync(): () => void {
+  ensurePersonalMutationObserver();
+  autoSyncEnabled = true;
+
+  if (isFirebaseConfigured()) {
+    if (state.user) {
+      void triggerAutoCloudSync('startup');
+    } else if (hasStoredAuthSessionHint()) {
+      void ensureCloudAuthReady();
+    }
+  }
+
+  const handleVisibility = () => {
+    if (document.visibilityState !== 'visible') return;
+    if (state.user) {
+      void triggerAutoCloudSync('visibility');
+    } else if (hasStoredAuthSessionHint()) {
+      void ensureCloudAuthReady();
+    }
+  };
+
+  const handleOnline = () => {
+    if (state.user) {
+      void triggerAutoCloudSync('online');
+    } else if (hasStoredAuthSessionHint()) {
+      void ensureCloudAuthReady();
+    }
+  };
+
+  document.addEventListener('visibilitychange', handleVisibility);
+  window.addEventListener('online', handleOnline);
+
+  return () => {
+    autoSyncEnabled = false;
+    document.removeEventListener('visibilitychange', handleVisibility);
+    window.removeEventListener('online', handleOnline);
+  };
 }
 
 export async function resolveAccountConflict(

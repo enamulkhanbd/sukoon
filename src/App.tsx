@@ -33,7 +33,7 @@ import {
   type Settings,
 } from './db/database';
 import { useIslamicClock } from './hooks/useIslamicClock';
-import { initLocalSyncTracking } from './services/cloudSyncService';
+import { initAutoCloudSync } from './services/cloudSyncService';
 import {
   hydrateSyncMetaState,
   syncCmsFromFirestore,
@@ -111,7 +111,8 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (dbReady) initLocalSyncTracking();
+    if (!dbReady) return;
+    return initAutoCloudSync();
   }, [dbReady]);
 
   // Silent incremental delta sync from Firestore into IndexedDB (startup + reconnect)

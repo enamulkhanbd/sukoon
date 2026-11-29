@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS, type ReadingHistory, type Routine } from '../../db/database';
 import {
+  AUTO_SYNC_COOLDOWN_MS,
   determineSignInSyncDecision,
+  extractFirestoreTimestampMs,
   hasMeaningfulLocalPersonalData,
   mergeCustomDuas,
   mergeGlobalLastRead,
@@ -9,6 +11,8 @@ import {
   mergeRoutines,
   mergeSettings,
   mergeSingleHistoryRecord,
+  shouldRunAutoSyncCheck,
+  shouldSkipFullSyncFromRootGate,
   stripUndefinedDeep,
 } from '../cloudSyncMerge';
 import type { CustomDua } from '../customDuaSnapshot';
@@ -325,5 +329,149 @@ describe('cloudSyncMerge — smart-merge, tombstones & multi-account safety', ()
       c: { d: false, e: '' },
       arr: [1, { x: 0 }],
     });
+  });
+
+  it('extracts Firestore Timestamp, serialized timestamp, and numeric ms cleanly', () => {
+    expect(extractFirestoreTimestampMs({ toMillis: () => 1700000123456 })).toBe(
+      1700000123456
+    );
+    expect(
+      extractFirestoreTimestampMs({ seconds: 1700000000, nanoseconds: 250_000_000 })
+    ).toBe(1700000000250);
+    expect(extractFirestoreTimestampMs(1700000000500)).toBe(1700000000500);
+    expect(extractFirestoreTimestampMs(null)).toBeNull();
+    expect(extractFirestoreTimestampMs(undefined)).toBeNull();
+    expect(extractFirestoreTimestampMs(0)).toBeNull();
+  });
+
+  it('enforces non-realtime lifecycle cooldowns while letting dirty reconnects through immediately', () => {
+    const t0 = 1_000_000;
+
+    // First check ever -> always allowed
+    expect(
+      shouldRunAutoSyncCheck({
+        reason: 'startup',
+        nowMs: t0,
+        lastCheckAtMs: null,
+        hasLocalDirty: false,
+      })
+    ).toBe(true);
+
+    // Rapid reload within startup cooldown -> skipped
+    expect(
+      shouldRunAutoSyncCheck({
+        reason: 'startup',
+        nowMs: t0 + AUTO_SYNC_COOLDOWN_MS.startup - 1000,
+        lastCheckAtMs: t0,
+        hasLocalDirty: false,
+      })
+    ).toBe(false);
+
+    // After startup cooldown -> allowed
+    expect(
+      shouldRunAutoSyncCheck({
+        reason: 'startup',
+        nowMs: t0 + AUTO_SYNC_COOLDOWN_MS.startup,
+        lastCheckAtMs: t0,
+        hasLocalDirty: false,
+      })
+    ).toBe(true);
+
+    // Tab switch within 15m visibility cooldown -> skipped
+    expect(
+      shouldRunAutoSyncCheck({
+        reason: 'visibility',
+        nowMs: t0 + 5 * 60 * 1000,
+        lastCheckAtMs: t0,
+        hasLocalDirty: true,
+      })
+    ).toBe(false);
+
+    // Tab resume after 15m -> allowed
+    expect(
+      shouldRunAutoSyncCheck({
+        reason: 'visibility',
+        nowMs: t0 + AUTO_SYNC_COOLDOWN_MS.visibility,
+        lastCheckAtMs: t0,
+        hasLocalDirty: false,
+      })
+    ).toBe(true);
+
+    // Reconnect with pending offline edits -> bypasses cooldown immediately
+    expect(
+      shouldRunAutoSyncCheck({
+        reason: 'online',
+        nowMs: t0 + 2000,
+        lastCheckAtMs: t0,
+        hasLocalDirty: true,
+      })
+    ).toBe(true);
+
+    // Reconnect without local edits within 1m cooldown -> skipped
+    expect(
+      shouldRunAutoSyncCheck({
+        reason: 'online',
+        nowMs: t0 + 2000,
+        lastCheckAtMs: t0,
+        hasLocalDirty: false,
+      })
+    ).toBe(false);
+  });
+
+  it('skips full subcollection sync via 1-read root timestamp gate only when both sides are clean and unchanged', () => {
+    // Both cloud & local unchanged -> skip full sync (1 read, 0 writes)
+    expect(
+      shouldSkipFullSyncFromRootGate({
+        cloudRootExists: true,
+        cloudUpdatedAtMs: 5000,
+        lastCloudUpdatedAtMs: 5000,
+        hasLocalDirty: false,
+        isSameSyncedUser: true,
+      })
+    ).toBe(true);
+
+    // Mobile synced newer data -> must NOT skip (pull mobile's 3 days of amal!)
+    expect(
+      shouldSkipFullSyncFromRootGate({
+        cloudRootExists: true,
+        cloudUpdatedAtMs: 9000,
+        lastCloudUpdatedAtMs: 5000,
+        hasLocalDirty: false,
+        isSameSyncedUser: true,
+      })
+    ).toBe(false);
+
+    // Local has unsynced edits -> must NOT skip (push local changes!)
+    expect(
+      shouldSkipFullSyncFromRootGate({
+        cloudRootExists: true,
+        cloudUpdatedAtMs: 5000,
+        lastCloudUpdatedAtMs: 5000,
+        hasLocalDirty: true,
+        isSameSyncedUser: true,
+      })
+    ).toBe(false);
+
+    // Missing prior server timestamp -> must NOT skip
+    expect(
+      shouldSkipFullSyncFromRootGate({
+        cloudRootExists: true,
+        cloudUpdatedAtMs: 5000,
+        lastCloudUpdatedAtMs: null,
+        hasLocalDirty: false,
+        isSameSyncedUser: true,
+      })
+    ).toBe(false);
+
+    // Different / never-synced user on this device -> must NOT skip
+    expect(
+      shouldSkipFullSyncFromRootGate({
+        cloudRootExists: true,
+        cloudUpdatedAtMs: 5000,
+        lastCloudUpdatedAtMs: 5000,
+        hasLocalDirty: false,
+        isSameSyncedUser: false,
+      })
+    ).toBe(false);
   });
 });

@@ -78,7 +78,16 @@ export interface CloudRootDoc {
   settings?: Partial<CloudRootSettingsPayload>;
   globalLastRead?: GlobalLastRead[];
   routineProgress?: RoutineProgress[];
+  updatedAt?: unknown;
 }
+
+export type AutoSyncReason = 'startup' | 'visibility' | 'online';
+
+export const AUTO_SYNC_COOLDOWN_MS: Readonly<Record<AutoSyncReason, number>> = {
+  startup: 30 * 1000, // 30s guard against rapid reload spam
+  visibility: 15 * 60 * 1000, // 15m cooldown when returning to an open tab
+  online: 60 * 1000, // 1m cooldown on reconnect (bypassed if local changes exist)
+};
 
 export type SignInSyncDecision =
   | { action: 'merge' }
@@ -962,4 +971,83 @@ export function toCloudSettingsPayload(
     dismissedFeaturedCardIds: safe.dismissedFeaturedCardIds ?? [],
     userModifiedAt: safe.userModifiedAt,
   });
+}
+
+/**
+ * Extracts epoch milliseconds from a Firestore Timestamp, serialized timestamp object,
+ * or finite positive number. Returns null if unavailable.
+ */
+export function extractFirestoreTimestampMs(value: unknown): number | null {
+  if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
+    return Math.floor(value);
+  }
+  if (value && typeof value === 'object') {
+    const maybeTs = value as {
+      toMillis?: () => number;
+      seconds?: unknown;
+      nanoseconds?: unknown;
+    };
+    if (typeof maybeTs.toMillis === 'function') {
+      const ms = maybeTs.toMillis();
+      return typeof ms === 'number' && Number.isFinite(ms) && ms > 0
+        ? Math.floor(ms)
+        : null;
+    }
+    if (typeof maybeTs.seconds === 'number' && Number.isFinite(maybeTs.seconds)) {
+      const nanos =
+        typeof maybeTs.nanoseconds === 'number' &&
+        Number.isFinite(maybeTs.nanoseconds)
+          ? maybeTs.nanoseconds
+          : 0;
+      const ms = Math.floor(maybeTs.seconds * 1000 + nanos / 1_000_000);
+      return ms > 0 ? ms : null;
+    }
+  }
+  return null;
+}
+
+/**
+ * Decides whether a non-realtime lifecycle trigger should perform a 1-read cloud check.
+ */
+export function shouldRunAutoSyncCheck(input: {
+  reason: AutoSyncReason;
+  nowMs: number;
+  lastCheckAtMs: number | null;
+  hasLocalDirty: boolean;
+}): boolean {
+  if (input.reason === 'online' && input.hasLocalDirty) {
+    return true;
+  }
+  if (input.lastCheckAtMs === null) {
+    return true;
+  }
+  const elapsed = input.nowMs - input.lastCheckAtMs;
+  if (elapsed < 0) {
+    return true;
+  }
+  return elapsed >= AUTO_SYNC_COOLDOWN_MS[input.reason];
+}
+
+/**
+ * 1-read timestamp gate: skips reading subcollections and writing when
+ * both cloud (server timestamp) and local device have had zero changes
+ * since the last completed sync for this account.
+ */
+export function shouldSkipFullSyncFromRootGate(input: {
+  cloudRootExists: boolean;
+  cloudUpdatedAtMs: number | null;
+  lastCloudUpdatedAtMs: number | null;
+  hasLocalDirty: boolean;
+  isSameSyncedUser: boolean;
+}): boolean {
+  if (!input.isSameSyncedUser) return false;
+  if (input.hasLocalDirty) return false;
+  if (!input.cloudRootExists) return false;
+  if (
+    input.cloudUpdatedAtMs === null ||
+    input.lastCloudUpdatedAtMs === null
+  ) {
+    return false;
+  }
+  return input.cloudUpdatedAtMs <= input.lastCloudUpdatedAtMs;
 }

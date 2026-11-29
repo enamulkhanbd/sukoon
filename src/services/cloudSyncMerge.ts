@@ -44,6 +44,7 @@ export interface CloudRoutineDoc {
   items?: Routine['items'];
   sourceTemplateId?: string;
   sourceTemplateVersion?: number;
+  sortOrder?: number;
   createdAt?: number;
   updatedAtMs: number;
 }
@@ -359,6 +360,12 @@ function normalizeCloudRoutine(doc: CloudRoutineDoc): Routine | null {
       typeof doc.sourceTemplateVersion === 'number' &&
       Number.isInteger(doc.sourceTemplateVersion)
         ? doc.sourceTemplateVersion
+        : undefined,
+    sortOrder:
+      typeof doc.sortOrder === 'number' &&
+      Number.isInteger(doc.sortOrder) &&
+      doc.sortOrder >= 0
+        ? doc.sortOrder
         : undefined,
     createdAt,
     updatedAt,

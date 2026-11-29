@@ -829,6 +829,13 @@ async function performCloudSync(
             r.sourceTemplateVersion >= 1
               ? r.sourceTemplateVersion
               : undefined,
+          sortOrder:
+            typeof r.sortOrder === 'number' &&
+            Number.isInteger(r.sortOrder) &&
+            r.sortOrder >= 0 &&
+            r.sortOrder <= 100000
+              ? r.sortOrder
+              : undefined,
           createdAt: Math.max(1, Math.floor(r.createdAt || nowMs)),
           updatedAtMs: Math.max(
             1,

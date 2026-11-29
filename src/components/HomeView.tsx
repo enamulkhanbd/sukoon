@@ -17,6 +17,7 @@ import {
   getCompletedItemIndexes,
   getRoutineItems,
   isRoutineProgressCurrent,
+  sortRoutines,
   type Routine,
   type RoutineProgress,
   type Settings,
@@ -117,7 +118,7 @@ export function HomeView({
     []
   );
   const routines = useLiveQuery(
-    () => db.routines.orderBy('createdAt').toArray(),
+    async () => sortRoutines(await db.routines.toArray()),
     []
   );
   const progressList = useLiveQuery(() => db.routineProgress.toArray(), []);

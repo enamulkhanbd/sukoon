@@ -278,6 +278,7 @@ interface UnderlineTabsProps<T extends string> {
   onChange: (value: T) => void;
   ariaLabel: string;
   accentColor?: string;
+  rightAction?: ReactNode;
 }
 
 /**
@@ -291,20 +292,21 @@ export function UnderlineTabs<T extends string>({
   onChange,
   ariaLabel,
   accentColor = 'var(--accent)',
+  rightAction,
 }: UnderlineTabsProps<T>) {
   const isDense = tabs.length >= 4;
-  return (
+  const tabList = (
     <div
       className={
         isDense
-          ? 'flex items-center justify-between border-b overflow-x-auto no-scrollbar'
-          : 'grid border-b'
+          ? `flex items-center justify-between overflow-x-auto no-scrollbar ${rightAction ? 'flex-1 min-w-0' : 'border-b'}`
+          : `grid ${rightAction ? 'flex-1 min-w-0' : 'border-b'}`
       }
       style={{
         ...(isDense
           ? {}
           : { gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }),
-        borderColor: 'var(--border-subtle)',
+        ...(rightAction ? {} : { borderColor: 'var(--border-subtle)' }),
       }}
       role="tablist"
       aria-label={ariaLabel}
@@ -344,6 +346,18 @@ export function UnderlineTabs<T extends string>({
           </button>
         );
       })}
+    </div>
+  );
+
+  if (!rightAction) return tabList;
+
+  return (
+    <div
+      className="flex items-center gap-1 border-b"
+      style={{ borderColor: 'var(--border-subtle)' }}
+    >
+      {tabList}
+      <div className="shrink-0 pl-1">{rightAction}</div>
     </div>
   );
 }

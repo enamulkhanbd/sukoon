@@ -1,13 +1,15 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   AlertTriangle,
   ArrowDown,
   ArrowUp,
+  ArrowUpDown,
   Check,
   ChevronDown,
   ChevronRight,
   Edit3,
+  GripVertical,
   Minus,
   Plus,
   RefreshCw,
@@ -28,12 +30,14 @@ import { SURAH_MAP, SURAHS } from '../data/surahs';
 import {
   db,
   getCompletedItemIndexes,
+  getNextRoutineSortOrder,
   getRoutineItems,
   getRoutineSummaryCounts,
   isDuaRoutineItem,
   isRoutineProgressCurrent,
   remapRoutineProgressAfterItemUpdate,
   resetRoutineProgressForToday,
+  sortRoutines,
   type NormalizedRoutineItem,
   type Routine,
   type RoutineItem,
@@ -181,10 +185,18 @@ export function RoutinesView({
     template: ActiveRoutineTemplate;
   } | null>(null);
   const routines = useLiveQuery(
-    () => db.routines.orderBy('createdAt').toArray(),
+    async () => sortRoutines(await db.routines.toArray()),
     []
   );
   const progressList = useLiveQuery(() => db.routineProgress.toArray(), []);
+
+  // Reorder Mode state
+  const [isReordering, setIsReordering] = useState(false);
+  const [reorderDraftIds, setReorderDraftIds] = useState<string[]>([]);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dragOffsetY, setDragOffsetY] = useState(0);
+  const reorderRowRefs = useRef<Map<string, HTMLDivElement | null>>(new Map());
+  const dragStateRef = useRef<{ id: string; startY: number } | null>(null);
 
   const progressMap = useMemo(() => {
     const map = new Map<string, RoutineProgress>();
@@ -563,6 +575,9 @@ export function RoutinesView({
           sourceTemplateVersion: editingRoutine.sourceTemplateVersion,
         }
         : {}),
+      sortOrder: editingRoutine
+        ? editingRoutine.sortOrder
+        : getNextRoutineSortOrder(routines ?? []),
       createdAt: editingRoutine ? editingRoutine.createdAt : nowTs,
       updatedAt: nowTs,
     };
@@ -600,6 +615,145 @@ export function RoutinesView({
     await resetRoutineProgressForToday(routine.id, clock.islamicDayKey);
     toast.info(`“${routine.title}”-এর অগ্রগতি রিসেট করা হয়েছে`);
   };
+
+  useEffect(() => {
+    if (isReordering && (activeTab !== 'mine' || (routines?.length ?? 0) < 2)) {
+      setIsReordering(false);
+      setDraggingId(null);
+      setDragOffsetY(0);
+      dragStateRef.current = null;
+    }
+  }, [isReordering, activeTab, routines?.length]);
+
+  const enterReorderMode = () => {
+    if (!routines || routines.length < 2) return;
+    setReorderDraftIds(routines.map((r) => r.id));
+    setDraggingId(null);
+    setDragOffsetY(0);
+    dragStateRef.current = null;
+    setIsReordering(true);
+  };
+
+  const cancelReorderMode = () => {
+    setIsReordering(false);
+    setDraggingId(null);
+    setDragOffsetY(0);
+    dragStateRef.current = null;
+  };
+
+  const moveReorderItem = (index: number, delta: -1 | 1) => {
+    setReorderDraftIds((prev) => {
+      const target = index + delta;
+      if (target < 0 || target >= prev.length) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(index, 1);
+      next.splice(target, 0, moved);
+      return next;
+    });
+  };
+
+  const handleDragPointerDown = (
+    id: string,
+    e: ReactPointerEvent<HTMLButtonElement>
+  ) => {
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragStateRef.current = { id, startY: e.clientY };
+    setDraggingId(id);
+    setDragOffsetY(0);
+  };
+
+  const handleDragPointerMove = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    const state = dragStateRef.current;
+    if (!state) return;
+
+    const deltaY = e.clientY - state.startY;
+    setDragOffsetY(deltaY);
+
+    setReorderDraftIds((prev) => {
+      const currentIdx = prev.indexOf(state.id);
+      if (currentIdx === -1) return prev;
+
+      if (deltaY > 0 && currentIdx < prev.length - 1) {
+        const nextId = prev[currentIdx + 1];
+        const nextEl = reorderRowRefs.current.get(nextId);
+        if (nextEl) {
+          const rect = nextEl.getBoundingClientRect();
+          if (e.clientY > rect.top + rect.height / 2) {
+            const updated = [...prev];
+            updated[currentIdx] = nextId;
+            updated[currentIdx + 1] = state.id;
+            state.startY += rect.height + 8;
+            setDragOffsetY(e.clientY - state.startY);
+            return updated;
+          }
+        }
+      } else if (deltaY < 0 && currentIdx > 0) {
+        const prevId = prev[currentIdx - 1];
+        const prevEl = reorderRowRefs.current.get(prevId);
+        if (prevEl) {
+          const rect = prevEl.getBoundingClientRect();
+          if (e.clientY < rect.top + rect.height / 2) {
+            const updated = [...prev];
+            updated[currentIdx] = prevId;
+            updated[currentIdx - 1] = state.id;
+            state.startY -= rect.height + 8;
+            setDragOffsetY(e.clientY - state.startY);
+            return updated;
+          }
+        }
+      }
+      return prev;
+    });
+  };
+
+  const handleDragPointerEnd = () => {
+    dragStateRef.current = null;
+    setDraggingId(null);
+    setDragOffsetY(0);
+  };
+
+  const handleSaveReorder = async () => {
+    if (!routines) {
+      cancelReorderMode();
+      return;
+    }
+    const byId = new Map(routines.map((r) => [r.id, r]));
+    const orderedRoutines = reorderDraftIds
+      .map((id) => byId.get(id))
+      .filter((r): r is Routine => Boolean(r));
+    // Include any routine that may have arrived concurrently
+    for (const r of routines) {
+      if (!reorderDraftIds.includes(r.id)) {
+        orderedRoutines.push(r);
+      }
+    }
+
+    const nowTs = Date.now();
+    const toUpdate: Routine[] = [];
+    orderedRoutines.forEach((routine, idx) => {
+      if (routine.sortOrder !== idx) {
+        toUpdate.push({
+          ...routine,
+          sortOrder: idx,
+          updatedAt: nowTs,
+        });
+      }
+    });
+
+    if (toUpdate.length > 0) {
+      await db.transaction('rw', [db.routines], async () => {
+        await db.routines.bulkPut(toUpdate);
+      });
+      toast.success('রুটিনের ক্রম সংরক্ষিত হয়েছে');
+    }
+    cancelReorderMode();
+  };
+
+  const routinesById = useMemo(
+    () => new Map((routines ?? []).map((r) => [r.id, r])),
+    [routines]
+  );
 
   const filteredSurahs = useMemo(() => {
     const trimmed = pickerQuery.trim();
@@ -687,6 +841,7 @@ export function RoutinesView({
       items: tplItems,
       sourceTemplateId: tpl.id,
       sourceTemplateVersion: tpl.version,
+      sortOrder: getNextRoutineSortOrder(routines ?? []),
       createdAt: nowTs,
       updatedAt: nowTs,
     };
@@ -924,6 +1079,24 @@ export function RoutinesView({
             subtitle="দৈনিক বা সাপ্তাহিক আমলের জন্য কাস্টম সূরা ও দুআর তালিকা তৈরি করুন"
             rightAction={
               <div className="flex items-center gap-2 shrink-0">
+                {routineTemplates.length === 0 && (routines ?? []).length >= 2 && (
+                  <button
+                    type="button"
+                    onClick={isReordering ? cancelReorderMode : enterReorderMode}
+                    title={isReordering ? 'ক্রম সাজানো বাতিল করুন' : 'ক্রম সাজান'}
+                    aria-label={isReordering ? 'ক্রম সাজানো বাতিল করুন' : 'রুটিনের ক্রম সাজান'}
+                    aria-pressed={isReordering}
+                    className="w-9 h-9 rounded-full flex items-center justify-center transition-colors active:scale-95 cursor-pointer shrink-0"
+                    style={{
+                      backgroundColor: isReordering
+                        ? 'var(--accent-soft)'
+                        : 'color-mix(in srgb, var(--text-primary) 4.5%, transparent)',
+                      color: isReordering ? 'var(--accent)' : 'var(--text-secondary)',
+                    }}
+                  >
+                    <ArrowUpDown className="w-4 h-4" />
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={openCreateModal}
@@ -965,6 +1138,24 @@ export function RoutinesView({
                 count: toBanglaDigits(routineTemplates.length),
               },
             ]}
+            rightAction={
+              activeTab === 'mine' && (routines ?? []).length >= 2 ? (
+                <button
+                  type="button"
+                  onClick={isReordering ? cancelReorderMode : enterReorderMode}
+                  title={isReordering ? 'ক্রম সাজানো বাতিল করুন' : 'ক্রম সাজান'}
+                  aria-label={isReordering ? 'ক্রম সাজানো বাতিল করুন' : 'রুটিনের ক্রম সাজান'}
+                  aria-pressed={isReordering}
+                  className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer transition-colors active:opacity-70"
+                  style={{
+                    backgroundColor: isReordering ? 'var(--accent-soft)' : 'transparent',
+                    color: isReordering ? 'var(--accent)' : 'var(--text-muted)',
+                  }}
+                >
+                  <ArrowUpDown className="w-4 h-4" />
+                </button>
+              ) : undefined
+            }
           />
         )}
 
@@ -1090,6 +1281,140 @@ export function RoutinesView({
                   সাজেস্টেড দেখুন ({toBanglaDigits(routineTemplates.length)}টি)
                 </button>
               )}
+            </div>
+          </div>
+        ) : isReordering ? (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <p
+                className="text-xs font-medium"
+                style={{ color: 'var(--text-secondary)' }}
+              >
+                টেনে বা ↑ ↓ দিয়ে ক্রম সাজান
+              </p>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={cancelReorderMode}
+                  className="px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer transition-opacity active:opacity-80"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    color: 'var(--text-secondary)',
+                  }}
+                >
+                  বাতিল
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleSaveReorder()}
+                  className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full text-xs font-medium cursor-pointer transition-opacity active:opacity-85"
+                  style={{
+                    backgroundColor: 'var(--accent)',
+                    color: 'var(--accent-text)',
+                  }}
+                >
+                  <Check className="w-3.5 h-3.5" />
+                  সংরক্ষণ
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              {reorderDraftIds.map((id, idx) => {
+                const routine = routinesById.get(id);
+                if (!routine) return null;
+                const isDragging = draggingId === id;
+                const itemCount = getRoutineItems(routine).length;
+                const scheduleText =
+                  routine.assignedDays.length === 7
+                    ? 'প্রতিদিন'
+                    : routine.assignedDays.length === 0
+                      ? 'ম্যানুয়াল'
+                      : routine.assignedDays.map((d) => DAY_SHORT_BN[d]).join(', ');
+
+                return (
+                  <div
+                    key={id}
+                    ref={(el) => {
+                      reorderRowRefs.current.set(id, el);
+                    }}
+                    className={`relative rounded-2xl px-3 py-3 border flex items-center gap-2.5 select-none ${
+                      isDragging ? 'z-20 shadow-lg' : 'transition-colors'
+                    }`}
+                    style={{
+                      backgroundColor: isDragging
+                        ? 'var(--bg-elevated)'
+                        : 'var(--bg-surface)',
+                      borderColor: isDragging
+                        ? 'var(--accent)'
+                        : 'var(--border-subtle)',
+                      transform: isDragging
+                        ? `translate3d(0, ${dragOffsetY}px, 0) scale(1.01)`
+                        : undefined,
+                    }}
+                  >
+                    <button
+                      type="button"
+                      aria-label={`${routine.title} টেনে সরান`}
+                      onPointerDown={(e) => handleDragPointerDown(id, e)}
+                      onPointerMove={handleDragPointerMove}
+                      onPointerUp={handleDragPointerEnd}
+                      onPointerCancel={handleDragPointerEnd}
+                      className="p-1.5 -ml-1 rounded-xl touch-none cursor-grab active:cursor-grabbing shrink-0"
+                      style={{ color: isDragging ? 'var(--accent)' : 'var(--text-muted)' }}
+                    >
+                      <GripVertical className="w-4 h-4" />
+                    </button>
+
+                    <span
+                      className="w-6 h-6 rounded-full text-[11px] font-semibold tabular-nums flex items-center justify-center shrink-0"
+                      style={{
+                        backgroundColor: 'var(--accent-soft)',
+                        color: 'var(--accent)',
+                      }}
+                    >
+                      {toBanglaDigits(idx + 1)}
+                    </span>
+
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold truncate">
+                        {routine.title}
+                      </p>
+                      <p
+                        className="text-[11px] truncate"
+                        style={{ color: 'var(--text-muted)' }}
+                      >
+                        {scheduleText} • {toBanglaDigits(itemCount)}টি অংশ
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-0.5 shrink-0">
+                      <button
+                        type="button"
+                        disabled={idx === 0}
+                        onClick={() => moveReorderItem(idx, -1)}
+                        aria-label="উপরে তুলুন"
+                        title="উপরে তুলুন"
+                        className="p-1.5 rounded-full cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed transition-opacity active:opacity-60"
+                        style={{ color: 'var(--text-secondary)' }}
+                      >
+                        <ArrowUp className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={idx === reorderDraftIds.length - 1}
+                        onClick={() => moveReorderItem(idx, 1)}
+                        aria-label="নিচে নামান"
+                        title="নিচে নামান"
+                        className="p-1.5 rounded-full cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed transition-opacity active:opacity-60"
+                        style={{ color: 'var(--text-secondary)' }}
+                      >
+                        <ArrowDown className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
         ) : (

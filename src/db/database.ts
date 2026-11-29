@@ -71,8 +71,40 @@ export interface Routine {
   items?: RoutineItem[]; // Ordered mixed surah + dua items
   sourceTemplateId?: string; // Set when adopted from an Admin-published Routine Template
   sourceTemplateVersion?: number; // Template version when adopted/last updated
+  sortOrder?: number; // User-defined display order (0-based; falls back to createdAt)
   createdAt: number;
   updatedAt?: number;
+}
+
+/**
+ * Deterministic routine display order: respects user-defined `sortOrder` when set,
+ * falling back to `createdAt` ascending so legacy routines keep their original order.
+ */
+export function sortRoutines<T extends Pick<Routine, 'sortOrder' | 'createdAt' | 'id'>>(
+  routines: readonly T[]
+): T[] {
+  return [...routines].sort((a, b) => {
+    const aHas = typeof a.sortOrder === 'number' && Number.isFinite(a.sortOrder);
+    const bHas = typeof b.sortOrder === 'number' && Number.isFinite(b.sortOrder);
+    if (aHas && bHas && a.sortOrder !== b.sortOrder) {
+      return (a.sortOrder as number) - (b.sortOrder as number);
+    }
+    if (aHas !== bHas) return aHas ? -1 : 1;
+    if (a.createdAt !== b.createdAt) return a.createdAt - b.createdAt;
+    return a.id.localeCompare(b.id);
+  });
+}
+
+export function getNextRoutineSortOrder(
+  routines: readonly Pick<Routine, 'sortOrder'>[]
+): number {
+  let maxOrder = -1;
+  for (const r of routines) {
+    if (typeof r.sortOrder === 'number' && Number.isFinite(r.sortOrder)) {
+      if (r.sortOrder > maxOrder) maxOrder = r.sortOrder;
+    }
+  }
+  return maxOrder >= 0 ? maxOrder + 1 : routines.length;
 }
 
 export interface RoutineItemManualGrant {

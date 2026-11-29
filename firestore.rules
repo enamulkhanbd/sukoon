@@ -187,6 +187,7 @@ rules_version = '2';
 //       - items: list (size 0..200)
 //       - sourceTemplateId: string (0..120 chars, optional)
 //       - sourceTemplateVersion: int (1..100000, optional)
+//       - sortOrder: int (0..100000, optional)
 //       - createdAt: int (immutable across active updates)
 //       - updatedAtMs: int
 //       - updatedAt: timestamp (== request.time)
@@ -710,7 +711,7 @@ service cloud.firestore {
         ]) &&
         hasOnlyAllowedFields(data, [
           'id', 'title', 'assignedDays', 'surahIds', 'items',
-          'sourceTemplateId', 'sourceTemplateVersion',
+          'sourceTemplateId', 'sourceTemplateVersion', 'sortOrder',
           'createdAt', 'updatedAtMs', 'deleted', 'updatedAt'
         ]) &&
         isStringInRange(data.title, 1, 200) &&
@@ -720,6 +721,7 @@ service cloud.firestore {
         isListInRange(data.items, 0, 200) &&
         isOptionalStringInRange(data, 'sourceTemplateId', 0, 120) &&
         isOptionalIntInRange(data, 'sourceTemplateVersion', 1, 100000) &&
+        isOptionalIntInRange(data, 'sortOrder', 0, 100000) &&
         isIntInRange(data.createdAt, 1, 9999999999999) &&
         isIntInRange(data.updatedAtMs, 1, 9999999999999) &&
         isOptionalBool(data, 'deleted');

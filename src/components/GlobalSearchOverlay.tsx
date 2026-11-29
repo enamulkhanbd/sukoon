@@ -19,7 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import type { DuaItem } from '../data/duas';
-import { db, type Routine } from '../db/database';
+import { db, sortRoutines, type Routine } from '../db/database';
 import { useCatalog } from '../services/contentCatalog';
 import {
   fetchSingleVerseByKey,
@@ -190,7 +190,7 @@ export function GlobalSearchOverlay({
 
   // Load live DB data ONLY while overlay is open
   const routines = useLiveQuery(
-    async () => (open ? db.routines.orderBy('createdAt').toArray() : []),
+    async () => (open ? sortRoutines(await db.routines.toArray()) : []),
     [open]
   );
   const lastRead = useLiveQuery(

@@ -652,24 +652,10 @@ export function RoutinesView({
     dragStateRef.current = null;
   };
 
-  const moveReorderItem = (index: number, delta: -1 | 1) => {
-    setReorderDraftIds((prev) => {
-      const target = index + delta;
-      if (target < 0 || target >= prev.length) return prev;
-      const next = [...prev];
-      const [moved] = next.splice(index, 1);
-      next.splice(target, 0, moved);
-      return next;
-    });
-  };
-
   const handleDragPointerDown = (
     id: string,
     e: ReactPointerEvent<HTMLElement>
   ) => {
-    if ((e.target as HTMLElement).closest('button[data-reorder-nudge]')) {
-      return;
-    }
     const fromIndex = reorderDraftIds.indexOf(id);
     if (fromIndex === -1) return;
 
@@ -1223,9 +1209,8 @@ export function RoutinesView({
                   title={isReordering ? 'ক্রম সাজানো বাতিল করুন' : 'ক্রম সাজান'}
                   aria-label={isReordering ? 'ক্রম সাজানো বাতিল করুন' : 'রুটিনের ক্রম সাজান'}
                   aria-pressed={isReordering}
-                  className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer transition-colors active:opacity-70"
+                  className="w-8 h-8 flex items-center justify-center cursor-pointer transition-colors active:opacity-70"
                   style={{
-                    backgroundColor: isReordering ? 'var(--accent-soft)' : 'transparent',
                     color: isReordering ? 'var(--accent)' : 'var(--text-muted)',
                   }}
                 >
@@ -1367,7 +1352,7 @@ export function RoutinesView({
                 className="text-xs font-medium"
                 style={{ color: 'var(--text-secondary)' }}
               >
-                টেনে বা ↑ ↓ দিয়ে ক্রম সাজান
+                টেনে উপরে-নিচে ক্রম সাজান
               </p>
               <div className="flex items-center gap-1.5 shrink-0">
                 <button
@@ -1494,39 +1479,6 @@ export function RoutinesView({
                       >
                         {scheduleText} • {toBanglaDigits(itemCount)}টি অংশ
                       </p>
-                    </div>
-
-                    <div className="flex items-center gap-0.5 shrink-0">
-                      <button
-                        type="button"
-                        data-reorder-nudge="up"
-                        disabled={idx === 0 || Boolean(dragSession)}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          moveReorderItem(idx, -1);
-                        }}
-                        aria-label="উপরে তুলুন"
-                        title="উপরে তুলুন"
-                        className="p-1.5 rounded-full cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed transition-opacity active:opacity-60"
-                        style={{ color: 'var(--text-secondary)' }}
-                      >
-                        <ArrowUp className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        data-reorder-nudge="down"
-                        disabled={idx === reorderDraftIds.length - 1 || Boolean(dragSession)}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          moveReorderItem(idx, 1);
-                        }}
-                        aria-label="নিচে নামান"
-                        title="নিচে নামান"
-                        className="p-1.5 rounded-full cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed transition-opacity active:opacity-60"
-                        style={{ color: 'var(--text-secondary)' }}
-                      >
-                        <ArrowDown className="w-4 h-4" />
-                      </button>
                     </div>
                   </div>
                 );

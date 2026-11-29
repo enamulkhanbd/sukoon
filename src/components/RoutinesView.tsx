@@ -173,6 +173,7 @@ export function RoutinesView({
     isCustomDuaId(duaId) ? customDuaMap[duaId] : DUA_MAP[duaId];
   const { templates: routineTemplates, templateMap: routineTemplateMap } =
     useRoutineTemplates();
+  const [activeTab, setActiveTab] = useState<'mine' | 'suggested'>('mine');
   const [previewTemplate, setPreviewTemplate] =
     useState<ActiveRoutineTemplate | null>(null);
   const [updateCandidate, setUpdateCandidate] = useState<{
@@ -608,18 +609,49 @@ export function RoutinesView({
 
   useEffect(() => {
     if (highlightTemplateId && routineTemplateMap[highlightTemplateId]) {
+      setActiveTab('suggested');
       setPreviewTemplate(routineTemplateMap[highlightTemplateId]);
       onClearHighlightTemplate?.();
     }
   }, [highlightTemplateId, routineTemplateMap, onClearHighlightTemplate]);
 
-  const adoptedTemplateIds = useMemo(() => {
-    const set = new Set<string>();
-    for (const r of routines ?? []) {
-      if (r.sourceTemplateId) set.add(r.sourceTemplateId);
+  useEffect(() => {
+    if (activeTab === 'suggested' && routineTemplates.length === 0) {
+      setActiveTab('mine');
     }
-    return set;
+  }, [activeTab, routineTemplates.length]);
+
+  const adoptedRoutineByTemplateId = useMemo(() => {
+    const map = new Map<string, Routine>();
+    for (const r of routines ?? []) {
+      if (r.sourceTemplateId && !map.has(r.sourceTemplateId)) {
+        map.set(r.sourceTemplateId, r);
+      }
+    }
+    return map;
   }, [routines]);
+
+  const sortedRoutineTemplates = useMemo(() => {
+    const unadopted: ActiveRoutineTemplate[] = [];
+    const adopted: ActiveRoutineTemplate[] = [];
+    for (const tpl of routineTemplates) {
+      if (adoptedRoutineByTemplateId.has(tpl.id)) {
+        adopted.push(tpl);
+      } else {
+        unadopted.push(tpl);
+      }
+    }
+    return [...unadopted, ...adopted];
+  }, [routineTemplates, adoptedRoutineByTemplateId]);
+
+  const unadoptedTemplateCount = useMemo(
+    () =>
+      routineTemplates.reduce(
+        (count, tpl) => (adoptedRoutineByTemplateId.has(tpl.id) ? count : count + 1),
+        0
+      ),
+    [routineTemplates, adoptedRoutineByTemplateId]
+  );
 
   const templateToRoutineItems = (
     tpl: ActiveRoutineTemplate
@@ -671,6 +703,7 @@ export function RoutinesView({
     setPreviewTemplate(null);
     toast.success(`“${tpl.title}” আপনার রুটিনে যুক্ত হয়েছে`);
     if (openEditorAfter) {
+      setActiveTab('mine');
       openEditModal(newRoutine);
     }
   };
@@ -920,16 +953,37 @@ export function RoutinesView({
       </section>
 
       {/* Open Editorial Canvas Below (Zero Boxes) */}
-      <div className="max-w-2xl mx-auto px-5 pt-5">
-        {/* Suggested / Admin-Published Routine Templates (Top of List) */}
+      <div className="max-w-2xl mx-auto px-5 pt-4 space-y-5">
         {routineTemplates.length > 0 && (
-          <section
-            className="mb-6 pb-6 border-b space-y-4"
-            style={{
-              borderColor:
-                'color-mix(in srgb, var(--border-subtle) 70%, transparent)',
-            }}
-          >
+          <UnderlineTabs<'mine' | 'suggested'>
+            value={activeTab}
+            onChange={setActiveTab}
+            ariaLabel="রুটিন বিভাগ নির্বাচন"
+            tabs={[
+              {
+                id: 'mine',
+                label: 'আমার রুটিন',
+                count:
+                  (routines ?? []).length > 0
+                    ? toBanglaDigits((routines ?? []).length)
+                    : undefined,
+              },
+              {
+                id: 'suggested',
+                label: 'সাজেস্টেড',
+                count:
+                  unadoptedTemplateCount > 0
+                    ? (routines ?? []).length === 0
+                      ? toBanglaDigits(unadoptedTemplateCount)
+                      : `${toBanglaDigits(unadoptedTemplateCount)} নতুন`
+                    : undefined,
+              },
+            ]}
+          />
+        )}
+
+        {activeTab === 'suggested' && routineTemplates.length > 0 ? (
+          <section className="space-y-4">
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h2 className="text-sm font-semibold flex items-center gap-1.5">
@@ -952,8 +1006,8 @@ export function RoutinesView({
             </div>
 
             <div className="space-y-2.5">
-              {routineTemplates.map((tpl) => {
-                const isAdopted = adoptedTemplateIds.has(tpl.id);
+              {sortedRoutineTemplates.map((tpl) => {
+                const isAdopted = adoptedRoutineByTemplateId.has(tpl.id);
                 const { items: tplItems } = templateToRoutineItems(tpl);
                 const summary = getRoutineSummaryCounts(tplItems);
                 return (
@@ -968,7 +1022,9 @@ export function RoutinesView({
                         setPreviewTemplate(tpl);
                       }
                     }}
-                    className="rounded-2xl p-4 border space-y-2 transition-opacity active:opacity-80 cursor-pointer"
+                    className={`rounded-2xl p-4 border space-y-2 transition-opacity active:opacity-75 cursor-pointer ${
+                      isAdopted ? 'opacity-80' : ''
+                    }`}
                     style={{
                       backgroundColor: 'var(--bg-elevated)',
                       borderColor: 'var(--border-subtle)',
@@ -1035,28 +1091,43 @@ export function RoutinesView({
               })}
             </div>
           </section>
-        )}
-
-        {(routines ?? []).length === 0 ? (
-          <div className="py-12 text-center space-y-3">
+        ) : (routines ?? []).length === 0 ? (
+          <div className="py-12 text-center space-y-4">
             <div className="space-y-1">
               <p className="text-sm font-semibold">এখনো কোনো রুটিন তৈরি করা হয়নি</p>
               <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
                 যেমন: জুমুআ রুটিন (সূরা কাহফ), বা দৈনিক রাতের আমল (সাজদাহ ও মুলক)।
               </p>
             </div>
-            <button
-              type="button"
-              onClick={openCreateModal}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-medium cursor-pointer transition-opacity active:opacity-85"
-              style={{
-                backgroundColor: 'var(--accent)',
-                color: 'var(--accent-text)',
-              }}
-            >
-              <Plus className="w-4 h-4" />
-              প্রথম রুটিন তৈরি করুন
-            </button>
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              <button
+                type="button"
+                onClick={openCreateModal}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-medium cursor-pointer transition-opacity active:opacity-85"
+                style={{
+                  backgroundColor: 'var(--accent)',
+                  color: 'var(--accent-text)',
+                }}
+              >
+                <Plus className="w-4 h-4" />
+                প্রথম রুটিন তৈরি করুন
+              </button>
+              {routineTemplates.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('suggested')}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-medium border cursor-pointer transition-opacity active:opacity-80"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--border-subtle)',
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  <Sparkles className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+                  সাজেস্টেড দেখুন ({toBanglaDigits(routineTemplates.length)}টি)
+                </button>
+              )}
+            </div>
           </div>
         ) : (
           <div>
@@ -1230,7 +1301,9 @@ export function RoutinesView({
       </div>
 
       {/* Template Preview & Adopt Modal */}
-      {previewTemplate && (
+      {previewTemplate && (() => {
+        const adoptedRoutine = adoptedRoutineByTemplateId.get(previewTemplate.id);
+        return (
         <div
           className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 backdrop-blur-[2px]"
           style={{ backgroundColor: 'var(--backdrop-scrim)' }}
@@ -1246,16 +1319,32 @@ export function RoutinesView({
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 space-y-1">
-                {previewTemplate.seasonTag && (
-                  <span
-                    className="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold"
-                    style={{
-                      backgroundColor: 'var(--gold-soft)',
-                      color: 'var(--gold)',
-                    }}
-                  >
-                    {previewTemplate.seasonTag}
-                  </span>
+                {(previewTemplate.seasonTag || adoptedRoutine) && (
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {previewTemplate.seasonTag && (
+                      <span
+                        className="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                        style={{
+                          backgroundColor: 'var(--gold-soft)',
+                          color: 'var(--gold)',
+                        }}
+                      >
+                        {previewTemplate.seasonTag}
+                      </span>
+                    )}
+                    {adoptedRoutine && (
+                      <span
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                        style={{
+                          backgroundColor: 'var(--accent-soft)',
+                          color: 'var(--accent)',
+                        }}
+                      >
+                        <Check className="w-2.5 h-2.5" />
+                        যোগ করা আছে
+                      </span>
+                    )}
+                  </div>
                 )}
                 <h3 className="text-base font-semibold leading-snug">
                   {previewTemplate.title}
@@ -1306,34 +1395,69 @@ export function RoutinesView({
             <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t"
               style={{ borderColor: 'var(--border-subtle)' }}
             >
-              <button
-                type="button"
-                onClick={() => void handleAdoptTemplate(previewTemplate, true)}
-                className="px-4 py-2 rounded-full text-xs font-medium border cursor-pointer transition-opacity active:opacity-80"
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  borderColor: 'var(--border-subtle)',
-                  color: 'var(--text-primary)',
-                }}
-              >
-                যোগ করে এডিট করুন
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleAdoptTemplate(previewTemplate, false)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-medium cursor-pointer transition-opacity active:opacity-85"
-                style={{
-                  backgroundColor: 'var(--accent)',
-                  color: 'var(--accent-text)',
-                }}
-              >
-                <Plus className="w-3.5 h-3.5" />
-                আমার রুটিনে যোগ করুন
-              </button>
+              {adoptedRoutine ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => void handleAdoptTemplate(previewTemplate, false)}
+                    className="px-4 py-2 rounded-full text-xs font-medium border cursor-pointer transition-opacity active:opacity-80"
+                    style={{
+                      backgroundColor: 'var(--bg-surface)',
+                      borderColor: 'var(--border-subtle)',
+                      color: 'var(--text-primary)',
+                    }}
+                  >
+                    আরেকটি কপি যোগ করুন
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPreviewTemplate(null);
+                      onOpenRoutineDetails(adoptedRoutine);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-medium cursor-pointer transition-opacity active:opacity-85"
+                    style={{
+                      backgroundColor: 'var(--accent)',
+                      color: 'var(--accent-text)',
+                    }}
+                  >
+                    আমার রুটিনে খুলুন
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => void handleAdoptTemplate(previewTemplate, true)}
+                    className="px-4 py-2 rounded-full text-xs font-medium border cursor-pointer transition-opacity active:opacity-80"
+                    style={{
+                      backgroundColor: 'var(--bg-surface)',
+                      borderColor: 'var(--border-subtle)',
+                      color: 'var(--text-primary)',
+                    }}
+                  >
+                    যোগ করে এডিট করুন
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleAdoptTemplate(previewTemplate, false)}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-medium cursor-pointer transition-opacity active:opacity-85"
+                    style={{
+                      backgroundColor: 'var(--accent)',
+                      color: 'var(--accent-text)',
+                    }}
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    আমার রুটিনে যোগ করুন
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* Non-Destructive Template Update Confirmation Modal */}
       {updateCandidate && templateDiff && (

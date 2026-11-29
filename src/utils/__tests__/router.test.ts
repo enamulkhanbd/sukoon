@@ -13,8 +13,10 @@ describe('router profile & legacy URL handling', () => {
     expect(buildPath({ type: 'tab', tab: 'profile' })).toBe('/profile');
   });
 
-  it('maps legacy /settings cleanly to the home base route', () => {
-    expect(parseRoute('/settings', '')).toEqual({ type: 'tab', tab: 'home' });
+  it('parses and builds /settings as a dedicated settings route', () => {
+    expect(parseRoute('/settings', '')).toEqual({ type: 'settings' });
+    expect(buildPath({ type: 'settings' })).toBe('/settings');
+    expect(hidesBottomNav({ type: 'settings' })).toBe(true);
   });
 
   it('shows bottom nav on profile tab and hides it on ramadan schedule and admin panel', () => {

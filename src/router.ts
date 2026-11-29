@@ -27,6 +27,7 @@ export type AppRoute =
   | { type: 'surah'; surahId: number; initialAyah: number; initialPage?: number }
   | { type: 'dua'; duaId: string }
   | { type: 'ramadan' }
+  | { type: 'settings' }
   | { type: 'admin'; section: AdminSection }
   | { type: 'routineDetail'; routineId: string }
   | {
@@ -99,7 +100,7 @@ export function parseRoute(
     return { type: 'tab', tab: 'profile' };
   }
   if (path === '/settings') {
-    return { type: 'tab', tab: 'home' };
+    return { type: 'settings' };
   }
   if (path === '/ramadan') {
     return { type: 'ramadan' };
@@ -246,6 +247,8 @@ export function buildPath(route: AppRoute): string {
       return `/dua/${encodeURIComponent(route.duaId)}`;
     case 'ramadan':
       return '/ramadan';
+    case 'settings':
+      return '/settings';
     case 'admin': {
       const slug = ADMIN_SECTION_TO_SLUG[route.section];
       return slug ? `/admin/${slug}` : '/admin';
@@ -271,6 +274,7 @@ export function hidesBottomNav(route: AppRoute): boolean {
   return (
     isReaderRoute(route) ||
     route.type === 'ramadan' ||
+    route.type === 'settings' ||
     route.type === 'admin' ||
     route.type === 'routineDetail' ||
     (route.type === 'tab' &&

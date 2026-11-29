@@ -12,7 +12,7 @@ import { ProfileView, type ProfileSection } from './components/ProfileView';
 import { ReaderView } from './components/ReaderView';
 import { RoutineDetailView } from './components/RoutineDetailView';
 import { RoutinesView } from './components/RoutinesView';
-import { SettingsSheet } from './components/SettingsSheet';
+import { SettingsView } from './components/SettingsView';
 import { SplashScreen } from './components/SplashScreen';
 import { SurahListView } from './components/SurahListView';
 import { useToast } from './components/ToastProvider';
@@ -78,10 +78,6 @@ export function App() {
   );
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(() => {
-    const normalized = window.location.pathname.replace(/\/+$/, '');
-    return normalized === '/settings';
-  });
   const [savedDuasNonce, setSavedDuasNonce] = useState(0);
   const lastBaseRouteRef = useRef<AppRoute>({ type: 'tab', tab: 'home' });
   const scrollPositionsRef = useRef<Record<string, number>>({});
@@ -146,7 +142,11 @@ export function App() {
 
   // Keep non-reader return destination up to date
   useEffect(() => {
-    if (!isReaderRoute(route) && route.type !== 'ramadan') {
+    if (
+      !isReaderRoute(route) &&
+      route.type !== 'ramadan' &&
+      route.type !== 'settings'
+    ) {
       lastBaseRouteRef.current = route;
     }
   }, [route]);
@@ -403,8 +403,8 @@ export function App() {
   }, [navigate]);
 
   const openSettings = useCallback(() => {
-    setSettingsOpen(true);
-  }, []);
+    navigate({ type: 'settings' });
+  }, [navigate]);
 
   const openRamadanSchedule = useCallback(() => {
     navigate({ type: 'ramadan' });
@@ -617,7 +617,12 @@ export function App() {
             { replace: Boolean(opts?.replaceHistory) }
           );
         }}
-        onSelectSettings={() => setSettingsOpen(true)}
+        onSelectSettings={(opts) => {
+          navigate(
+            { type: 'settings' },
+            { replace: Boolean(opts?.reuseOverlayHistory) }
+          );
+        }}
       />
       <GlobalSearchOverlay
         open={searchOpen}
@@ -640,12 +645,6 @@ export function App() {
         onOpenFastingSchedule={openRamadanSchedule}
         onOpenSettings={openSettings}
         onOpenRoutinesTab={() => navigate({ type: 'tab', tab: 'routines' })}
-      />
-      <SettingsSheet
-        open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
-        settings={settings}
-        onUpdateSettings={handleUpdateSettings}
       />
       <AccountSwitchModal />
     </>
@@ -795,6 +794,19 @@ export function App() {
     return (
       <>
         <FastingScheduleView settings={settings} onBack={closeSubView} />
+        {globalOverlays}
+      </>
+    );
+  }
+
+  if (route.type === 'settings') {
+    return (
+      <>
+        <SettingsView
+          settings={settings}
+          onUpdateSettings={handleUpdateSettings}
+          onBack={closeSubView}
+        />
         {globalOverlays}
       </>
     );

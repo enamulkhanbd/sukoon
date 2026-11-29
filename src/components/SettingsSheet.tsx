@@ -556,48 +556,56 @@ export function SettingsSheet({
           {/* 3b. Cloud CMS Content Sync (Duas, Surahs & Routines) */}
           {cmsSync.configured && (
             <section
-              className="pt-6 border-t flex items-center justify-between gap-3"
+              className="pt-6 border-t space-y-2.5"
               style={{
                 borderColor:
                   'color-mix(in srgb, var(--border-subtle) 70%, transparent)',
               }}
             >
-              <div className="min-w-0">
-                <h3 className="text-sm font-semibold">
-                  কন্টেন্ট আপডেট (দুআ ও রুটিন)
-                </h3>
-                <p
-                  className="text-xs mt-1 leading-relaxed"
-                  style={{ color: 'var(--text-muted)' }}
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className="text-sm font-semibold">
+                    কন্টেন্ট আপডেট (দুআ ও রুটিন)
+                  </h3>
+                  {cmsSync.lastCheckedAt && (
+                    <p
+                      className="text-xs mt-1 leading-relaxed"
+                      style={{ color: 'var(--text-muted)' }}
+                    >
+                      সর্বশেষ যাচাই: {formatRelativeTimeBn(cmsSync.lastCheckedAt)}
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  disabled={cmsSync.syncing}
+                  onClick={() => {
+                    void syncCmsFromFirestore({
+                      force: true,
+                      toast,
+                      showNoChangeToast: true,
+                    });
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium border shrink-0 cursor-pointer disabled:opacity-60 transition-opacity active:opacity-80"
+                  style={{
+                    backgroundColor: 'var(--bg-elevated)',
+                    borderColor: 'var(--border-subtle)',
+                    color: 'var(--text-primary)',
+                  }}
                 >
-                  {cmsSync.lastCheckedAt
-                    ? `সর্বশেষ যাচাই: ${formatRelativeTimeBn(cmsSync.lastCheckedAt)}`
-                    : 'নতুন দুআ, সূরা তথ্য ও সাজেস্টেড রুটিন লোকাল স্টোরেজে সিংক হয়।'}
-                </p>
+                  <RefreshCw
+                    className={`w-3.5 h-3.5 ${cmsSync.syncing ? 'animate-spin' : ''}`}
+                    style={{ color: 'var(--accent)' }}
+                  />
+                  {cmsSync.syncing ? 'যাচাই হচ্ছে...' : 'আপডেট চেক'}
+                </button>
               </div>
-              <button
-                type="button"
-                disabled={cmsSync.syncing}
-                onClick={() => {
-                  void syncCmsFromFirestore({
-                    force: true,
-                    toast,
-                    showNoChangeToast: true,
-                  });
-                }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium border shrink-0 cursor-pointer disabled:opacity-60 transition-opacity active:opacity-80"
-                style={{
-                  backgroundColor: 'var(--bg-elevated)',
-                  borderColor: 'var(--border-subtle)',
-                  color: 'var(--text-primary)',
-                }}
+              <p
+                className="text-xs leading-relaxed"
+                style={{ color: 'var(--text-muted)' }}
               >
-                <RefreshCw
-                  className={`w-3.5 h-3.5 ${cmsSync.syncing ? 'animate-spin' : ''}`}
-                  style={{ color: 'var(--accent)' }}
-                />
-                {cmsSync.syncing ? 'যাচাই হচ্ছে...' : 'আপডেট চেক'}
-              </button>
+                নতুন দুআ, সূরা তথ্য, সাজেস্টেড রুটিন ও হিজরি ক্যালেন্ডার আপডেট স্বয়ংক্রিয়ভাবে সিংক হয়; চাইলে এখনই যাচাই করতে পারেন।
+              </p>
             </section>
           )}
 

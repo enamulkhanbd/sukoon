@@ -65,8 +65,8 @@ interface HomeViewProps {
   onOpenRoutineDetails: (routine: Routine) => void;
   onOpenStats: () => void;
   onOpenFastingSchedule: () => void;
-  onGoToRoutines: () => void;
-  onGoToSurahs: () => void;
+  onGoToRoutines?: () => void;
+  onGoToSurahs?: () => void;
 }
 
 export function HomeView({
@@ -82,8 +82,6 @@ export function HomeView({
   onOpenRoutineDetails,
   onOpenStats,
   onOpenFastingSchedule,
-  onGoToRoutines,
-  onGoToSurahs,
 }: HomeViewProps) {
 
   const clock = useIslamicClock(settings);
@@ -428,18 +426,7 @@ export function HomeView({
 
         {/* Continue Reading — Single Focal Surface */}
         <section className="space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold">সর্বশেষ তিলাওয়াত</h2>
-            <button
-              type="button"
-              onClick={onGoToSurahs}
-              className="inline-flex items-center gap-0.5 text-xs font-medium cursor-pointer transition-opacity active:opacity-70"
-              style={{ color: 'var(--accent)' }}
-            >
-              <span>সব সূরা</span>
-              <ChevronRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
+          <h2 className="text-sm font-semibold">সর্বশেষ তিলাওয়াত</h2>
 
           {lastRead && lastReadMeta ? (
             <LastReadSurahCard lastRead={lastRead} onOpenSurah={onOpenSurah} />
@@ -485,6 +472,7 @@ export function HomeView({
         <section
           role="button"
           tabIndex={0}
+          aria-label="আজকের আমল — পরিসংখ্যান দেখুন"
           onClick={onOpenStats}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
@@ -494,32 +482,22 @@ export function HomeView({
           }}
           className="space-y-3.5 transition-opacity active:opacity-75 cursor-pointer group"
         >
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <h2 className="text-sm font-semibold">আজকের আমল</h2>
-              {streaks.currentStreak > 0 && (
-                <span
-                  className="inline-flex items-center justify-center gap-1 text-[11px] leading-none font-medium px-2.5 py-1 rounded-full tabular-nums"
-                  style={{
-                    backgroundColor: 'var(--gold-soft)',
-                    color: 'var(--gold)',
-                  }}
-                >
-                  <Flame className="w-3 h-3 shrink-0" />
-                  <span className="translate-y-[1px]">
-                    {toBanglaDigits(streaks.currentStreak)} দিন
-                  </span>
+          <div className="flex items-center gap-2">
+            <h2 className="text-sm font-semibold">আজকের আমল</h2>
+            {streaks.currentStreak > 0 && (
+              <span
+                className="inline-flex items-center justify-center gap-1 text-[11px] leading-none font-medium px-2.5 py-1 rounded-full tabular-nums"
+                style={{
+                  backgroundColor: 'var(--gold-soft)',
+                  color: 'var(--gold)',
+                }}
+              >
+                <Flame className="w-3 h-3 shrink-0" />
+                <span className="translate-y-[1px]">
+                  {toBanglaDigits(streaks.currentStreak)} দিন
                 </span>
-              )}
-            </div>
-
-            <span
-              className="inline-flex items-center gap-0.5 text-xs font-medium shrink-0"
-              style={{ color: 'var(--accent)' }}
-            >
-              <span>পরিসংখ্যান</span>
-              <ChevronRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
-            </span>
+              </span>
+            )}
           </div>
 
           <div className="grid grid-cols-4 gap-2">
@@ -604,18 +582,7 @@ export function HomeView({
 
         {/* Today's Routines */}
         <section className="space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold">আজকের রুটিন</h2>
-            <button
-              type="button"
-              onClick={onGoToRoutines}
-              className="inline-flex items-center gap-0.5 text-xs font-medium cursor-pointer transition-opacity active:opacity-70"
-              style={{ color: 'var(--accent)' }}
-            >
-              <span>পরিচালনা</span>
-              <ChevronRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
+          <h2 className="text-sm font-semibold">আজকের রুটিন</h2>
 
           {todaysRoutines.length > 0 ? (
             <div>{todaysRoutines.map((r) => renderRoutineRow(r))}</div>

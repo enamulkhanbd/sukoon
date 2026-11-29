@@ -5,6 +5,7 @@ import {
   applyDuaCountDelta,
   computeItemGrantOnComplete,
   computeItemReversalOnUncheck,
+  computeRemappedRoutineProgress,
   getRoutineItemTargetDhikirCount,
   normalizeHistoryRecord,
   type NormalizedDuaRoutineItem,
@@ -224,5 +225,50 @@ describe('routine completion count granting & reversal', () => {
     });
 
     expect(reversal).toEqual({ duas: 1 });
+  });
+
+  it('remaps completed indexes, earned counts, and manual grants when a template update inserts a new item', () => {
+    const prevRoutine = {
+      id: 'r-1',
+      surahIds: [],
+      items: [
+        { kind: 'dua' as const, duaId: 'ch13-tasbih-subhanallah', targetCount: 33 },
+      ],
+    };
+    const nextRoutine = {
+      id: 'r-1',
+      surahIds: [],
+      items: [
+        { kind: 'dua' as const, duaId: 'ch13-fajr-ajirni', targetCount: 7 },
+        { kind: 'dua' as const, duaId: 'ch13-tasbih-subhanallah', targetCount: 33 },
+      ],
+    };
+    const existingProg = makeProgress({
+      completedItemIndexes: [0],
+      itemEarnedDhikir: { '0': 10 },
+      manualGrantedByItem: { '0': { dhikir: 23, duas: 1 } },
+      lastReadDuaId: 'ch13-tasbih-subhanallah',
+      lastReadItemIndex: 0,
+      lastItemCompleted: true,
+      completedAyahsCount: 1,
+      totalAyahsCount: 1,
+      percentage: 100,
+    });
+
+    const remapped = computeRemappedRoutineProgress({
+      prevRoutine,
+      nextRoutine,
+      existingProg,
+      now: 2000,
+    });
+
+    expect(remapped).not.toBeNull();
+    expect(remapped?.completedItemIndexes).toEqual([1]);
+    expect(remapped?.lastReadItemIndex).toBe(1);
+    expect(remapped?.itemEarnedDhikir).toEqual({ '1': 10 });
+    expect(remapped?.manualGrantedByItem).toEqual({
+      '1': { dhikir: 23, duas: 1 },
+    });
+    expect(remapped?.percentage).toBe(50);
   });
 });

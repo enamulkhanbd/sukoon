@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   AlertTriangle,
@@ -65,9 +65,9 @@ import { searchDuas, searchSurahs } from '../utils/searchEngine';
 import {
   SoftSearchInput,
   TabHeader,
+  TopBar,
   TwoLineMenuButton,
   UnderlineTabs,
-  useBottomSheet,
 } from './NavigationChrome';
 import { useToast } from './ToastProvider';
 
@@ -238,15 +238,15 @@ export function RoutinesView({
 
   const [editingRoutine, setEditingRoutine] = useState<Routine | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const {
-    mounted: sheetMounted,
-    visible: sheetVisible,
-    dragging: sheetDragging,
-    panelRef: sheetPanelRef,
-    backdropStyle: sheetBackdropStyle,
-    panelTransform: sheetTransform,
-    dragHandleProps: sheetDragProps,
-  } = useBottomSheet(isModalOpen, () => setIsModalOpen(false));
+  const pushedEditorHistoryRef = useRef(false);
+
+  const closeEditorModal = useCallback(() => {
+    if (pushedEditorHistoryRef.current) {
+      pushedEditorHistoryRef.current = false;
+      window.history.back();
+    }
+    setIsModalOpen(false);
+  }, []);
 
   // Modal form state
   const [title, setTitle] = useState('');
@@ -282,17 +282,40 @@ export function RoutinesView({
     if (!isModalOpen) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+
+    try {
+      window.history.pushState(
+        { sukoonRoutineEditor: true },
+        '',
+        window.location.href
+      );
+      pushedEditorHistoryRef.current = true;
+    } catch {
+      pushedEditorHistoryRef.current = false;
+    }
+
+    const handlePopState = () => {
+      if (pushedEditorHistoryRef.current) {
+        pushedEditorHistoryRef.current = false;
         setIsModalOpen(false);
       }
     };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeEditorModal();
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
     window.addEventListener('keydown', handleKeyDown);
     return () => {
       document.body.style.overflow = prevOverflow;
+      window.removeEventListener('popstate', handlePopState);
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isModalOpen]);
+  }, [isModalOpen, closeEditorModal]);
 
   const openEditModal = (routine: Routine) => {
     setEditingRoutine(routine);
@@ -611,7 +634,7 @@ export function RoutinesView({
       });
     }
 
-    setIsModalOpen(false);
+    closeEditorModal();
     toast.success(
       editingRoutine
         ? `“${trimmed}” রুটিন আপডেট ও সংরক্ষিত হয়েছে`
@@ -2176,79 +2199,35 @@ export function RoutinesView({
         </div>
       )}
 
-      {/* Create / Edit Routine Bottom Sheet (-72px from top over dimmed overlay) */}
-      {sheetMounted && (
+      {/* Create / Edit Routine Full-Screen Editor Page */}
+      {isModalOpen && (
         <div
-          className={`fixed inset-0 z-50 flex items-end justify-center backdrop-blur-[2px] pt-[72px] sm:px-4 sukoon-sheet-backdrop ${sheetVisible ? '' : 'pointer-events-none'
-            }`}
-          style={{
-            ...sheetBackdropStyle,
-            backgroundColor: 'var(--backdrop-scrim)',
-          }}
-          onClick={() => setIsModalOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label={editingRoutine ? 'রুটিন সম্পাদনা' : 'নতুন রুটিন তৈরি'}
+          className="fixed inset-0 z-50 flex flex-col paper-frame"
         >
-          <div
-            ref={sheetPanelRef}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="routine-sheet-title"
-            className={`w-full max-w-2xl h-full max-h-[calc(100dvh-72px)] rounded-t-[28px] flex flex-col overflow-hidden sukoon-sheet-panel sukoon-glass-sheet ${sheetDragging ? 'sukoon-sheet-panel--dragging' : ''
-              }`}
-            style={{
-              transform: sheetTransform,
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Sheet Grabber & Header */}
-            <div
-              {...sheetDragProps}
-              className="px-5 pt-2.5 pb-3 shrink-0 select-none"
-              style={{ touchAction: 'none' }}
-            >
-              <div
-                className="w-9 h-1 rounded-full mx-auto mb-3 opacity-45"
-                style={{ backgroundColor: 'var(--text-muted)' }}
-              />
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <h2
-                    id="routine-sheet-title"
-                    className="font-semibold text-lg"
-                  >
-                    {editingRoutine ? 'রুটিন সম্পাদনা' : 'নতুন রুটিন তৈরি'}
-                  </h2>
-                  <p
-                    className="text-xs mt-0.5"
-                    style={{ color: 'var(--text-secondary)' }}
-                  >
-                    {editingRoutine
-                      ? 'রুটিনের সূরা, দুআ ও সাপ্তাহিক সময়সূচি আপডেট করুন।'
-                      : 'দৈনিক বা সাপ্তাহিক তিলাওয়াত ও দুআর তালিকা সাজান।'}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  aria-label="বন্ধ করুন"
-                  className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-colors active:scale-95 cursor-pointer"
-                  style={{
-                    backgroundColor: 'var(--bg-surface)',
-                    color: 'var(--text-secondary)',
-                  }}
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
+          <TopBar
+            mode="sticky"
+            surface="tinted"
+            onBack={closeEditorModal}
+            backLabel="ফিরে যান"
+            title={editingRoutine ? 'রুটিন সম্পাদনা' : 'নতুন রুটিন তৈরি'}
+            subtitle={
+              editingRoutine
+                ? 'রুটিনের সূরা, দুআ ও সাপ্তাহিক সময়সূচি আপডেট করুন।'
+                : 'দৈনিক বা সাপ্তাহিক তিলাওয়াত ও দুআর তালিকা সাজান।'
+            }
+          />
 
-            <form
-              onSubmit={handleSave}
-              noValidate
-              className="flex flex-col flex-1 min-h-0"
-            >
-              <div className="flex-1 min-h-0 overflow-y-auto">
-                <div className="w-full min-h-full flex flex-col">
-                  <div className="px-5 pt-2 pb-4 space-y-5">
+          <form
+            onSubmit={handleSave}
+            noValidate
+            className="flex flex-col flex-1 min-h-0"
+          >
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
+              <div className="w-full max-w-2xl mx-auto min-h-full flex flex-col">
+                <div className="px-5 pt-5 pb-4 space-y-5">
                     {/* Title */}
                     <div className="space-y-1.5">
                       <label className="block text-xs font-medium">রুটিনের নাম</label>
@@ -2992,14 +2971,16 @@ export function RoutinesView({
               </div>
 
               {formError && (
-                <div
-                  className="mx-5 mb-2 px-3.5 py-2 rounded-xl text-xs font-medium shrink-0"
-                  style={{
-                    color: 'var(--danger)',
-                    backgroundColor: 'var(--danger-soft)',
-                  }}
-                >
-                  {formError}
+                <div className="w-full max-w-2xl mx-auto px-5 pb-2 shrink-0">
+                  <div
+                    className="px-3.5 py-2 rounded-xl text-xs font-medium"
+                    style={{
+                      color: 'var(--danger)',
+                      backgroundColor: 'var(--danger-soft)',
+                    }}
+                  >
+                    {formError}
+                  </div>
                 </div>
               )}
 
@@ -3007,14 +2988,14 @@ export function RoutinesView({
               <div
                 className="shrink-0 safe-bottom border-t"
                 style={{
-                  borderColor: 'var(--glass-border)',
-                  backgroundColor: 'color-mix(in srgb, var(--bg-page) 55%, transparent)',
+                  borderColor: 'var(--border-subtle)',
+                  backgroundColor: 'var(--bg-page)',
                 }}
               >
-                <div className="px-5 py-3 flex gap-2.5">
+                <div className="max-w-2xl mx-auto px-5 py-3 flex gap-2.5">
                   <button
                     type="button"
-                    onClick={() => setIsModalOpen(false)}
+                    onClick={closeEditorModal}
                     className="flex-1 py-2.5 rounded-2xl text-xs font-medium transition-opacity active:opacity-80 cursor-pointer"
                     style={{
                       backgroundColor: 'var(--bg-surface)',
@@ -3036,7 +3017,6 @@ export function RoutinesView({
                 </div>
               </div>
             </form>
-          </div>
         </div>
       )}
     </div>

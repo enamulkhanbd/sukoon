@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   ArrowRight,
@@ -54,7 +54,11 @@ export function RoutineDetailView({
   const { customDuaMap } = useCustomDuas();
   const toast = useToast();
   const clock = useIslamicClock(settings);
-  const [expandedIndex, setExpandedIndex] = useState<number | null>(0);
+  const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
+
+  useEffect(() => {
+    setExpandedIndex(null);
+  }, [routineId]);
 
   const routine = useLiveQuery(
     async () => (await db.routines.get(routineId)) ?? null,
@@ -249,11 +253,14 @@ export function RoutineDetailView({
                     className="w-9 h-10 -ml-2 shrink-0 flex items-center justify-center cursor-pointer"
                   >
                     <span
-                      className="w-5 h-5 rounded-md flex items-center justify-center transition-colors"
+                      className="w-5 h-5 rounded-md border-[1.5px] flex items-center justify-center transition-colors"
                       style={{
                         backgroundColor: isChecked
                           ? 'var(--accent)'
-                          : 'var(--bg-surface)',
+                          : 'var(--bg-elevated)',
+                        borderColor: isChecked
+                          ? 'var(--accent)'
+                          : 'var(--text-muted)',
                         color: 'var(--accent-text)',
                       }}
                     >

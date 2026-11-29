@@ -73,11 +73,12 @@ describe('contentCatalog offline-first merge logic', () => {
   });
 
   it('merges custom chapters and supports overriding/hiding built-in chapters', () => {
+    const nextChapterId = DUA_CHAPTERS.length + 1;
     const chapters = mergeChapters([
       {
-        id: 14,
+        id: nextChapterId,
         titleBangla: 'রিজিক ও বরকতের দুআ',
-        subtitleBangla: 'চতুর্দশ অধ্যায়',
+        subtitleBangla: 'পঞ্চদশ অধ্যায়',
         searchAliases: ['rizq', 'barkat'],
         updatedAt: 1000,
       },
@@ -90,7 +91,7 @@ describe('contentCatalog offline-first merge logic', () => {
     ]);
 
     expect(chapters.length).toBe(DUA_CHAPTERS.length + 1);
-    expect(chapters.find((c) => c.id === 14)?.source).toBe('remote');
+    expect(chapters.find((c) => c.id === nextChapterId)?.source).toBe('remote');
     expect(chapters.find((c) => c.id === 1)?.titleBangla).toBe(
       'সকাল ও সন্ধ্যার জিকির (আপডেটেড)'
     );

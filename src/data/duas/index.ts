@@ -9,17 +9,28 @@ import {
   SALAH_FAJR_SPECIAL_IDS,
   SALAH_MAGHRIB_SPECIAL_IDS,
 } from './chapter13';
+import {
+  DUAS_CHAPTER_14,
+  SALAH_GUIDE_SECTIONS,
+  SALAH_INSIDE_COMMON_IDS,
+  type SalahGuideGroupKey,
+  type SalahGuideSectionMeta,
+  type SalahGuideSurahLink,
+} from './chapter14';
 import { DUAS_CHAPTERS_1_TO_3 } from './chapters1to3';
 import { DUAS_CHAPTERS_4_TO_5 } from './chapters4to5';
 import { DUAS_CHAPTERS_7_TO_8 } from './chapters7to8';
 import type { DuaChapter, DuaItem } from './types';
 
 export type { DuaChapter, DuaItem, QuranRef } from './types';
+export type { SalahGuideGroupKey, SalahGuideSectionMeta, SalahGuideSurahLink };
 export {
   RUQYAH_QURAN_ITEM_IDS,
   SALAH_COMMON_DUA_IDS,
   SALAH_FAJR_SPECIAL_IDS,
   SALAH_MAGHRIB_SPECIAL_IDS,
+  SALAH_GUIDE_SECTIONS,
+  SALAH_INSIDE_COMMON_IDS,
 };
 
 export const DUA_CHAPTERS: DuaChapter[] = [
@@ -88,6 +99,11 @@ export const DUA_CHAPTERS: DuaChapter[] = [
     titleBangla: 'প্রতি ওয়াক্ত নামাজের পরের দুআ ও আমল',
     subtitleBangla: 'ত্রয়োদশ অধ্যায় • ৫ ওয়াক্ত ফরজ সালাত, ফজর ও মাগরিবের আমল',
   },
+  {
+    id: 14,
+    titleBangla: 'নামাজের ভেতরের দুআ ও ওয়াক্তভিত্তিক গাইড',
+    subtitleBangla: 'চতুর্দশ অধ্যায় • তাকবীর থেকে সালাম পর্যন্ত সকল দুআ ও ৫ ওয়াক্তের বিশেষ আমল',
+  },
 ];
 
 export const DUAS: DuaItem[] = [
@@ -100,6 +116,7 @@ export const DUAS: DuaItem[] = [
   ...DUAS_CHAPTER_11,
   ...DUAS_CHAPTER_12,
   ...DUAS_CHAPTER_13,
+  ...DUAS_CHAPTER_14,
 ];
 
 export const DUA_CHAPTER_MAP: Record<number, DuaChapter> = Object.fromEntries(

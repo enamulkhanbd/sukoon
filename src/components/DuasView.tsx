@@ -1,13 +1,30 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Bookmark,
+  BookOpen,
+  ChevronDown,
   ChevronRight,
+  CloudSun,
   HeartHandshake,
+  Layers,
+  MoonStar,
   Plus,
   Search,
+  Sparkles,
+  Sun,
+  Sunrise,
+  Sunset,
   X,
 } from 'lucide-react';
-import type { DuaItem } from '../data/duas';
+import {
+  SALAH_COMMON_DUA_IDS,
+  SALAH_FAJR_SPECIAL_IDS,
+  SALAH_GUIDE_SECTIONS,
+  SALAH_MAGHRIB_SPECIAL_IDS,
+  type DuaItem,
+  type SalahGuideGroupKey,
+  type SalahGuideSurahLink,
+} from '../data/duas';
 import type { Settings } from '../db/database';
 import { useDuasCatalog } from '../services/contentCatalog';
 import { searchCustomDuas, useCustomDuas } from '../services/customDuas';
@@ -33,6 +50,7 @@ interface DuasViewProps {
   onOpenMenu: () => void;
   onSelectChapter?: (chapterId: number | null) => void;
   onOpenDua: (dua: DuaItem) => void;
+  onOpenSurah?: (surahId: number, initialAyah?: number) => void;
   onToggleBookmark: (duaId: string) => void;
 }
 
@@ -48,6 +66,7 @@ export function DuasView({
   onOpenMenu,
   onSelectChapter,
   onOpenDua,
+  onOpenSurah,
   onToggleBookmark,
 }: DuasViewProps) {
   const {
@@ -55,6 +74,7 @@ export function DuasView({
     chapters: DUA_CHAPTERS,
     chapterMap: DUA_CHAPTER_MAP,
     duas: DUAS,
+    duaMap: DUA_MAP,
     duasByChapter: DUAS_BY_CHAPTER,
   } = useDuasCatalog();
   const { customDuaItems, version: customVersion } = useCustomDuas();
@@ -62,6 +82,15 @@ export function DuasView({
   const [query, setQuery] = useState('');
   const [chapterSearchOpen, setChapterSearchOpen] = useState(false);
   const [chapterQuery, setChapterQuery] = useState('');
+  const [salahGuideTab, setSalahGuideTab] =
+    useState<SalahGuideGroupKey>('common');
+  const [openAccordionKeys, setOpenAccordionKeys] = useState<
+    Record<string, boolean>
+  >({});
+
+  const toggleAccordionKey = (key: string) => {
+    setOpenAccordionKeys((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
   const [filter, setFilter] = useState<ViewFilter>(() =>
     activeSubTab === 'custom' ? 'custom' : 'chapters'
   );
@@ -95,7 +124,13 @@ export function DuasView({
   useEffect(() => {
     setChapterSearchOpen(false);
     setChapterQuery('');
+    setSalahGuideTab('common');
+    setOpenAccordionKeys({});
   }, [selectedChapterId]);
+
+  useEffect(() => {
+    setOpenAccordionKeys({});
+  }, [salahGuideTab]);
 
   const setSelectedChapterId = (chapterId: number | null) => {
     if (onSelectChapter) {
@@ -173,9 +208,14 @@ export function DuasView({
       filter === 'all' ||
       filter === 'saved');
 
-  const renderSystemDuaRow = (dua: DuaItem, showChapterTag: boolean) => {
+  const renderSystemDuaRow = (
+    dua: DuaItem,
+    showChapterTag: boolean,
+    displayIndex?: number
+  ) => {
     const isBookmarked = bookmarkedSet.has(dua.id);
     const ch = DUA_CHAPTER_MAP[dua.chapterId];
+    const rowNumber = displayIndex ?? dua.order;
 
     return (
       <div
@@ -201,7 +241,7 @@ export function DuasView({
               className="w-6 text-xs font-medium tabular-nums shrink-0 pt-0.5"
               style={{ color: 'var(--accent)' }}
             >
-              {toBanglaDigits(dua.order)}.
+              {toBanglaDigits(rowNumber)}.
             </span>
             <div className="min-w-0 space-y-1">
               <h3 className="font-semibold text-sm leading-snug">
@@ -400,6 +440,58 @@ export function DuasView({
         />
 
         <div className="max-w-2xl mx-auto px-5 pt-4">
+          {activeChapter.id === 14 && !normalizedChapterQuery && (
+            <div className="mb-5 -mx-5 px-5 overflow-x-auto no-scrollbar">
+              <div
+                className="inline-flex items-center gap-2 pb-1"
+                role="tablist"
+                aria-label="ওয়াক্ত ও বিভাগ নির্বাচন"
+              >
+                {SALAH_GUIDE_SECTIONS.map((sec) => {
+                  const isActive = salahGuideTab === sec.key;
+                  const TabIcon =
+                    sec.key === 'common'
+                      ? Layers
+                      : sec.key === 'fajr'
+                        ? Sunrise
+                        : sec.key === 'dhuhr'
+                          ? Sun
+                          : sec.key === 'asr'
+                            ? CloudSun
+                            : sec.key === 'maghrib'
+                              ? Sunset
+                              : sec.key === 'isha'
+                                ? MoonStar
+                                : Sparkles;
+                  return (
+                    <button
+                      key={sec.key}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      onClick={() => setSalahGuideTab(sec.key)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer"
+                      style={{
+                        backgroundColor: isActive
+                          ? 'var(--accent)'
+                          : 'var(--bg-elevated)',
+                        color: isActive
+                          ? 'var(--accent-text)'
+                          : 'var(--text-secondary)',
+                        border: isActive
+                          ? '1px solid var(--accent)'
+                          : '1px solid var(--border-subtle)',
+                      }}
+                    >
+                      <TabIcon className="w-3.5 h-3.5 shrink-0" />
+                      <span>{sec.tabLabelBangla}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {matchingSystemDuas.length === 0 ? (
             <div
               className="py-12 text-center text-xs"
@@ -407,6 +499,357 @@ export function DuasView({
             >
               এই অধ্যায়ে কোনো দুআ পাওয়া যায়নি।
             </div>
+          ) : activeChapter.id === 14 && !normalizedChapterQuery ? (
+            (() => {
+              const renderSurahPills = (
+                keyPrefix: string,
+                surahLinks?: SalahGuideSurahLink[]
+              ) => {
+                if (!onOpenSurah || !surahLinks || surahLinks.length === 0) {
+                  return null;
+                }
+                return (
+                  <div className="py-2">
+                    {surahLinks.map((link) => (
+                      <button
+                        key={`${keyPrefix}-surah-${link.surahId}`}
+                        type="button"
+                        onClick={() => onOpenSurah(link.surahId, 1)}
+                        className="w-full py-3 border-b last:border-b-0 flex items-center justify-between gap-3 text-left transition-opacity active:opacity-70 cursor-pointer group"
+                        style={{
+                          borderColor:
+                            'color-mix(in srgb, var(--border-subtle) 65%, transparent)',
+                        }}
+                      >
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <BookOpen
+                            className="w-4 h-4 shrink-0 mt-0.5"
+                            style={{ color: 'var(--accent)' }}
+                          />
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="font-semibold text-sm leading-snug">
+                                {link.labelBangla}
+                              </span>
+                              <span
+                                className="px-2 py-0.5 rounded-full text-[10px] font-medium"
+                                style={{
+                                  backgroundColor: 'var(--accent-soft)',
+                                  color: 'var(--accent)',
+                                }}
+                              >
+                                সূরা পেজ
+                              </span>
+                            </div>
+                            <p
+                              className="text-[11px] leading-snug"
+                              style={{ color: 'var(--text-muted)' }}
+                            >
+                              {link.noteBangla}
+                            </p>
+                          </div>
+                        </div>
+                        <ChevronRight
+                          className="w-4 h-4 shrink-0 transition-transform group-hover:translate-x-0.5"
+                          style={{ color: 'var(--text-muted)' }}
+                        />
+                      </button>
+                    ))}
+                  </div>
+                );
+              };
+
+              const renderPlainAccordionSection = (opts: {
+                key: string;
+                badge?: string;
+                title: string;
+                subtitle?: string;
+                items: DuaItem[];
+                surahLinks?: SalahGuideSurahLink[];
+                collapsible?: boolean;
+                expanded?: boolean;
+                onToggle?: () => void;
+              }) => {
+                const linksCount =
+                  onOpenSurah && opts.surahLinks ? opts.surahLinks.length : 0;
+                const totalCount = opts.items.length + linksCount;
+                if (totalCount === 0) return null;
+                const isOpen = opts.collapsible ? Boolean(opts.expanded) : true;
+
+                const headerContent = (
+                  <div className="flex items-center justify-between gap-3 w-full">
+                    <div className="min-w-0 space-y-0.5 text-left">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {opts.badge && (
+                          <span
+                            className="text-[11px] font-semibold"
+                            style={{ color: 'var(--accent)' }}
+                          >
+                            {opts.badge}
+                          </span>
+                        )}
+                        <h2
+                          className="text-sm font-semibold leading-snug"
+                          style={{ color: 'var(--text-primary)' }}
+                        >
+                          {opts.title}
+                        </h2>
+                      </div>
+                      {opts.subtitle && (
+                        <p
+                          className="text-[11px] leading-relaxed"
+                          style={{ color: 'var(--text-muted)' }}
+                        >
+                          {opts.subtitle}
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span
+                        className="text-[11px] font-medium tabular-nums"
+                        style={{ color: 'var(--text-muted)' }}
+                      >
+                        {toBanglaDigits(totalCount)}টি
+                      </span>
+                      {opts.collapsible && (
+                        <ChevronDown
+                          className={`w-4 h-4 transition-transform duration-200 ${
+                            isOpen ? 'rotate-180' : ''
+                          }`}
+                          style={{ color: 'var(--text-muted)' }}
+                        />
+                      )}
+                    </div>
+                  </div>
+                );
+
+                return (
+                  <section
+                    key={opts.key}
+                    className="border-b last:border-b-0"
+                    style={{ borderColor: 'var(--border-subtle)' }}
+                  >
+                    {opts.collapsible ? (
+                      <button
+                        type="button"
+                        onClick={opts.onToggle}
+                        aria-expanded={isOpen}
+                        className="w-full py-3.5 transition-opacity active:opacity-75 cursor-pointer"
+                      >
+                        {headerContent}
+                      </button>
+                    ) : (
+                      <div className="py-3.5">{headerContent}</div>
+                    )}
+
+                    {isOpen && (
+                      <div className="pb-2 pl-1">
+                        {renderSurahPills(opts.key, opts.surahLinks)}
+                        {opts.items.length > 0 && (
+                          <div
+                            style={{
+                              borderTop:
+                                linksCount > 0
+                                  ? '1px solid color-mix(in srgb, var(--border-subtle) 65%, transparent)'
+                                  : 'none',
+                            }}
+                          >
+                            {opts.items.map((dua, idx) =>
+                              renderSystemDuaRow(dua, false, idx + 1)
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </section>
+                );
+              };
+
+              // 1) COMMON TAB: Plain editorial accordions for the 4 sequential steps of Salah
+              if (salahGuideTab === 'common') {
+                const commonItems = matchingSystemDuas.filter(
+                  (d) => d.groupKey === 'common'
+                );
+                const commonSection = SALAH_GUIDE_SECTIONS.find(
+                  (s) => s.key === 'common'
+                );
+                const qiyamIds = new Set([
+                  'ch14-takbir-tahrimah',
+                  'ch14-sana-subhanaka',
+                  'ch14-sana-baid',
+                  'ch14-taawwudh-tasmiyah',
+                ]);
+                const rukuIds = new Set([
+                  'ch14-ruku-tasbih',
+                  'ch14-ruku-extra-dua',
+                  'ch14-qawmah-tahmid',
+                ]);
+                const sajdahIds = new Set([
+                  'ch14-sajdah-tasbih',
+                  'ch14-sajdah-extra-dua',
+                  'ch14-between-sajdah',
+                ]);
+                const tashahhudIds = new Set([
+                  'ch14-tashahhud',
+                  'ch14-durood-ibrahim',
+                  'ch14-dua-masurah',
+                  'ch14-four-fitnah',
+                  'ch14-salam-exit',
+                ]);
+
+                const knownCommonIds = new Set([
+                  ...qiyamIds,
+                  ...rukuIds,
+                  ...sajdahIds,
+                  ...tashahhudIds,
+                ]);
+                const extraCommon = commonItems.filter(
+                  (d) => !knownCommonIds.has(d.id)
+                );
+
+                return (
+                  <div>
+                    <p
+                      className="text-xs leading-relaxed pb-3 border-b"
+                      style={{
+                        color: 'var(--text-muted)',
+                        borderColor: 'var(--border-subtle)',
+                      }}
+                    >
+                      ৫ ওয়াক্ত ফরজ, সুন্নাত ও নফল — সব নামাজের ভেতরে তাকবীরে
+                      তাহরীমা থেকে সালাম পর্যন্ত পঠিত ধারাবাহিক দুআসমূহ।
+                    </p>
+
+                    {renderPlainAccordionSection({
+                      key: 'step-qiyam',
+                      badge: 'ধাপ ১ •',
+                      title: 'কিয়াম (দাঁড়িয়ে শুরু)',
+                      subtitle: 'তাকবীরে তাহরীমা, সানা, তাআউয ও সূরা ফাতিহা',
+                      items: commonItems.filter((d) => qiyamIds.has(d.id)),
+                      surahLinks: commonSection?.recommendedSurahs,
+                      collapsible: true,
+                      expanded: Boolean(openAccordionKeys['step-qiyam']),
+                      onToggle: () => toggleAccordionKey('step-qiyam'),
+                    })}
+
+                    {renderPlainAccordionSection({
+                      key: 'step-ruku',
+                      badge: 'ধাপ ২ •',
+                      title: 'রুকু ও কওমা',
+                      subtitle: 'রুকুর তাসবীহ ও রুকু থেকে সোজা হয়ে দাঁড়ানো',
+                      items: commonItems.filter((d) => rukuIds.has(d.id)),
+                      collapsible: true,
+                      expanded: Boolean(openAccordionKeys['step-ruku']),
+                      onToggle: () => toggleAccordionKey('step-ruku'),
+                    })}
+
+                    {renderPlainAccordionSection({
+                      key: 'step-sajdah',
+                      badge: 'ধাপ ৩ •',
+                      title: 'সিজদা ও জলসা',
+                      subtitle: 'সিজদার তাসবীহ, দুআ ও দুই সিজদার মাঝের দুআ',
+                      items: commonItems.filter((d) => sajdahIds.has(d.id)),
+                      collapsible: true,
+                      expanded: Boolean(openAccordionKeys['step-sajdah']),
+                      onToggle: () => toggleAccordionKey('step-sajdah'),
+                    })}
+
+                    {renderPlainAccordionSection({
+                      key: 'step-tashahhud',
+                      badge: 'ধাপ ৪ •',
+                      title: 'বৈঠক ও সালাম',
+                      subtitle: 'তাশাহহুদ, দরূদ, সালামের আগের দুআ ও সালাম',
+                      items: commonItems.filter((d) => tashahhudIds.has(d.id)),
+                      collapsible: true,
+                      expanded: Boolean(openAccordionKeys['step-tashahhud']),
+                      onToggle: () => toggleAccordionKey('step-tashahhud'),
+                    })}
+
+                    {renderPlainAccordionSection({
+                      key: 'step-extra',
+                      title: 'অতিরিক্ত সাধারণ দুআ',
+                      items: extraCommon,
+                      collapsible: true,
+                      expanded: Boolean(openAccordionKeys['step-extra']),
+                      onToggle: () => toggleAccordionKey('step-extra'),
+                    })}
+                  </div>
+                );
+              }
+
+              // 2) WAKTO & SPECIAL TABS: Plain wakto section + plain collapsible common & after-salah accordions
+              const activeSection = SALAH_GUIDE_SECTIONS.find(
+                (s) => s.key === salahGuideTab
+              );
+              const commonSection = SALAH_GUIDE_SECTIONS.find(
+                (s) => s.key === 'common'
+              );
+              const primaryItems = matchingSystemDuas.filter(
+                (d) => d.groupKey === salahGuideTab
+              );
+              const commonItems = activeSection?.includeCommonInside
+                ? matchingSystemDuas.filter((d) => d.groupKey === 'common')
+                : [];
+
+              const afterSalahIds =
+                activeSection?.afterSalahGroup === 'fajr'
+                  ? [...SALAH_FAJR_SPECIAL_IDS, ...SALAH_COMMON_DUA_IDS]
+                  : activeSection?.afterSalahGroup === 'maghrib'
+                    ? [...SALAH_MAGHRIB_SPECIAL_IDS, ...SALAH_COMMON_DUA_IDS]
+                    : activeSection?.afterSalahGroup === 'common'
+                      ? SALAH_COMMON_DUA_IDS
+                      : [];
+              const afterSalahItems = afterSalahIds
+                .map((id) => DUA_MAP[id])
+                .filter((d): d is NonNullable<typeof d> => Boolean(d));
+
+              return (
+                <div>
+                  {renderPlainAccordionSection({
+                    key: `wakto-${salahGuideTab}`,
+                    badge:
+                      salahGuideTab === 'special'
+                        ? 'বিশেষ সালাত •'
+                        : `${activeSection?.tabLabelBangla ?? ''} বিশেষ •`,
+                    title: activeSection?.titleBangla ?? 'বিশেষ দুআ',
+                    subtitle: activeSection?.subtitleBangla,
+                    items: primaryItems,
+                    surahLinks: activeSection?.recommendedSurahs,
+                  })}
+
+                  {renderPlainAccordionSection({
+                    key: `wakto-common-${salahGuideTab}`,
+                    badge: 'ভেতরের কমন •',
+                    title: 'নামাজের ভেতরের সাধারণ দুআ (তাকবীর থেকে সালাম)',
+                    subtitle: 'সব ওয়াক্তের নামাজে পঠিত ধারাবাহিক দুআসমূহ',
+                    items: commonItems,
+                    surahLinks: activeSection?.includeCommonInside
+                      ? commonSection?.recommendedSurahs
+                      : undefined,
+                    collapsible: true,
+                    expanded: Boolean(
+                      openAccordionKeys[`wakto-common-${salahGuideTab}`]
+                    ),
+                    onToggle: () =>
+                      toggleAccordionKey(`wakto-common-${salahGuideTab}`),
+                  })}
+
+                  {renderPlainAccordionSection({
+                    key: `wakto-after-${salahGuideTab}`,
+                    badge: 'সালামের পর •',
+                    title: 'সালাম ফেরানোর পরের আমল (অধ্যায় ১৩)',
+                    subtitle: 'এই ওয়াক্তের ফরজ সালাত শেষে পঠিত জিকির ও দুআ',
+                    items: afterSalahItems,
+                    collapsible: true,
+                    expanded: Boolean(
+                      openAccordionKeys[`wakto-after-${salahGuideTab}`]
+                    ),
+                    onToggle: () =>
+                      toggleAccordionKey(`wakto-after-${salahGuideTab}`),
+                  })}
+                </div>
+              );
+            })()
           ) : (
             <div>
               {matchingSystemDuas.map((dua) => renderSystemDuaRow(dua, false))}

@@ -123,6 +123,8 @@ export function mergeDuas(
         remote.occasionNote !== undefined
           ? remote.occasionNote || undefined
           : builtIn.occasionNote,
+      groupKey: builtIn.groupKey,
+      groupTitleBangla: builtIn.groupTitleBangla,
       arabic: remote.arabic?.trim() || builtIn.arabic,
       transliteration:
         remote.transliteration !== undefined

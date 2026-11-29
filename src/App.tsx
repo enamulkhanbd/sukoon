@@ -896,6 +896,7 @@ export function App() {
             )
           }
           onOpenDua={handleOpenDua}
+          onOpenSurah={handleOpenSurah}
           onToggleBookmark={handleToggleDuaBookmark}
         />
       )}

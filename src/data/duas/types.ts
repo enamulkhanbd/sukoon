@@ -26,6 +26,8 @@ export interface DuaItem {
   titleBangla: string;
   repeatCount?: number;
   occasionNote?: string;
+  groupKey?: string;
+  groupTitleBangla?: string;
   arabic: string;
   transliteration?: string;
   translationBangla: string;

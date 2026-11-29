@@ -11,6 +11,7 @@ import {
   Edit3,
   GripVertical,
   Minus,
+  MoreVertical,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -192,6 +193,7 @@ export function RoutinesView({
 
   // Reorder Mode state
   const [isReordering, setIsReordering] = useState(false);
+  const [openMenuRoutineId, setOpenMenuRoutineId] = useState<string | null>(null);
   const [reorderDraftIds, setReorderDraftIds] = useState<string[]>([]);
   const [dragSession, setDragSession] = useState<{
     id: string;
@@ -629,6 +631,28 @@ export function RoutinesView({
     await resetRoutineProgressForToday(routine.id, clock.islamicDayKey);
     toast.info(`“${routine.title}”-এর অগ্রগতি রিসেট করা হয়েছে`);
   };
+
+  useEffect(() => {
+    if (!openMenuRoutineId) return;
+    const handlePointerDown = (e: PointerEvent) => {
+      if (!(e.target as HTMLElement).closest('[data-routine-menu]')) {
+        setOpenMenuRoutineId(null);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenMenuRoutineId(null);
+    };
+    window.addEventListener('pointerdown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('pointerdown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [openMenuRoutineId]);
+
+  useEffect(() => {
+    setOpenMenuRoutineId(null);
+  }, [activeTab, isReordering]);
 
   useEffect(() => {
     if (isReordering && (activeTab !== 'mine' || (routines?.length ?? 0) < 2)) {
@@ -1496,9 +1520,14 @@ export function RoutinesView({
                 prog
               ).length;
               const percentage = prog?.percentage ?? 0;
-              const itemLabels = routineItems
-                .map((item) => formatNormalizedRoutineItemLabel(item))
-                .filter(Boolean);
+              const isMenuOpen = openMenuRoutineId === routine.id;
+              const hasProgress = Boolean(prog && prog.completedAyahsCount > 0);
+              const scheduleText =
+                routine.assignedDays.length === 7
+                  ? 'প্রতিদিন'
+                  : routine.assignedDays.length === 0
+                    ? 'ম্যানুয়াল'
+                    : routine.assignedDays.map((d) => DAY_SHORT_BN[d]).join(', ');
 
               return (
                 <div
@@ -1512,16 +1541,16 @@ export function RoutinesView({
                       onOpenRoutineDetails(routine);
                     }
                   }}
-                  className="py-5 first:pt-0 last:pb-0 border-b last:border-b-0 space-y-2.5 transition-opacity active:opacity-75 cursor-pointer group"
+                  className="py-3.5 first:pt-1 last:pb-0 border-b last:border-b-0 space-y-2 transition-opacity active:opacity-75 cursor-pointer group"
                   style={{
                     borderColor:
                       'color-mix(in srgb, var(--border-subtle) 70%, transparent)',
                   }}
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <h2 className="font-semibold text-base truncate">
+                        <h2 className="font-semibold text-[15px] leading-snug truncate">
                           {routine.title}
                         </h2>
                         {routine.sourceTemplateId &&
@@ -1550,103 +1579,132 @@ export function RoutinesView({
                           )}
                       </div>
                       <p
-                        className="text-xs mt-0.5"
-                        style={{ color: 'var(--text-secondary)' }}
+                        className="text-xs mt-0.5 truncate"
+                        style={{ color: 'var(--text-muted)' }}
                       >
-                        {routine.assignedDays.length === 7
-                          ? 'প্রতিদিন'
-                          : routine.assignedDays.length === 0
-                            ? 'ম্যানুয়াল রুটিন'
-                            : routine.assignedDays.map((d) => DAY_SHORT_BN[d]).join(', ')}
-                        {' • '}
-                        মোট {formatRoutineSummaryBn(summary)}
+                        {scheduleText} • {formatRoutineSummaryBn(summary)}
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-0.5 shrink-0 -mr-1.5">
-                      {prog && prog.completedAyahsCount > 0 && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            void handleResetProgress(routine);
+                    <div
+                      className="flex items-center gap-1 shrink-0 -mr-1.5 relative"
+                      data-routine-menu
+                    >
+                      <span
+                        className="text-xs font-medium tabular-nums pr-0.5"
+                        style={{
+                          color:
+                            percentage >= 100
+                              ? 'var(--accent)'
+                              : 'var(--text-muted)',
+                        }}
+                      >
+                        {toBanglaDigits(completedItemsCount)}/
+                        {toBanglaDigits(routineItems.length)}
+                      </span>
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setOpenMenuRoutineId((prev) =>
+                            prev === routine.id ? null : routine.id
+                          );
+                        }}
+                        title="আরও অপশন"
+                        aria-label={`${routine.title} অপশন`}
+                        aria-expanded={isMenuOpen}
+                        aria-haspopup="menu"
+                        className="p-1.5 rounded-full transition-opacity active:opacity-60 cursor-pointer"
+                        style={{
+                          color: isMenuOpen
+                            ? 'var(--accent)'
+                            : 'var(--text-muted)',
+                        }}
+                      >
+                        <MoreVertical className="w-4 h-4" />
+                      </button>
+
+                      {isMenuOpen && (
+                        <div
+                          role="menu"
+                          onClick={(e) => e.stopPropagation()}
+                          className="absolute right-0 top-full mt-1 z-30 min-w-[168px] rounded-2xl border py-1.5 shadow-lg"
+                          style={{
+                            backgroundColor: 'var(--bg-elevated)',
+                            borderColor: 'var(--border-subtle)',
                           }}
-                          title="অগ্রগতি রিসেট করুন"
-                          aria-label="অগ্রগতি রিসেট করুন"
-                          className="p-2 rounded-full transition-opacity active:opacity-60 cursor-pointer"
-                          style={{ color: 'var(--text-muted)' }}
                         >
-                          <RotateCcw className="w-4 h-4" />
-                        </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setOpenMenuRoutineId(null);
+                              openEditModal(routine);
+                            }}
+                            className="w-full px-3.5 py-2 text-left text-xs font-medium flex items-center gap-2.5 cursor-pointer transition-opacity active:opacity-70"
+                            style={{ color: 'var(--text-primary)' }}
+                          >
+                            <Edit3
+                              className="w-3.5 h-3.5 shrink-0"
+                              style={{ color: 'var(--text-muted)' }}
+                            />
+                            সম্পাদনা করুন
+                          </button>
+                          {hasProgress && (
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setOpenMenuRoutineId(null);
+                                void handleResetProgress(routine);
+                              }}
+                              className="w-full px-3.5 py-2 text-left text-xs font-medium flex items-center gap-2.5 cursor-pointer transition-opacity active:opacity-70"
+                              style={{ color: 'var(--text-primary)' }}
+                            >
+                              <RotateCcw
+                                className="w-3.5 h-3.5 shrink-0"
+                                style={{ color: 'var(--text-muted)' }}
+                              />
+                              অগ্রগতি রিসেট
+                            </button>
+                          )}
+                          <div
+                            className="my-1 border-t"
+                            style={{ borderColor: 'var(--border-subtle)' }}
+                          />
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setOpenMenuRoutineId(null);
+                              void handleDelete(routine);
+                            }}
+                            className="w-full px-3.5 py-2 text-left text-xs font-medium flex items-center gap-2.5 cursor-pointer transition-opacity active:opacity-70"
+                            style={{ color: 'var(--danger)' }}
+                          >
+                            <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                            মুছে ফেলুন
+                          </button>
+                        </div>
                       )}
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          openEditModal(routine);
-                        }}
-                        title="সম্পাদনা করুন"
-                        aria-label="সম্পাদনা করুন"
-                        className="p-2 rounded-full transition-opacity active:opacity-60 cursor-pointer"
-                        style={{ color: 'var(--text-muted)' }}
-                      >
-                        <Edit3 className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void handleDelete(routine);
-                        }}
-                        title="মুছে ফেলুন"
-                        aria-label="মুছে ফেলুন"
-                        className="p-2 rounded-full transition-opacity active:opacity-60 cursor-pointer"
-                        style={{ color: 'var(--text-muted)' }}
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
                     </div>
                   </div>
 
-                  {/* Clean prose preview of routine items */}
-                  {itemLabels.length > 0 && (
-                    <p
-                      className="text-xs leading-relaxed line-clamp-2"
-                      style={{ color: 'var(--text-muted)' }}
-                    >
-                      {itemLabels.join(' • ')}
-                    </p>
-                  )}
-
-                  {/* Slim Editorial Progress + Subtle Chevron */}
-                  <div className="flex items-center justify-between gap-4 pt-1">
-                    <div className="flex-1 space-y-1.5">
-                      <div
-                        className="text-[11px] tabular-nums"
-                        style={{ color: 'var(--text-muted)' }}
-                      >
-                        {toBanglaDigits(completedItemsCount)}/
-                        {toBanglaDigits(routineItems.length)}টি অংশ সম্পন্ন
-                      </div>
-                      <div
-                        className="h-[3px] rounded-full overflow-hidden"
-                        style={{
-                          backgroundColor:
-                            'color-mix(in srgb, var(--text-primary) 10%, transparent)',
-                        }}
-                      >
-                        <div
-                          className="h-full rounded-full transition-all duration-300"
-                          style={{
-                            width: `${percentage}%`,
-                            backgroundColor: 'var(--accent)',
-                          }}
-                        />
-                      </div>
-                    </div>
-                    <ChevronRight
-                      className="w-4 h-4 shrink-0 transition-transform group-hover:translate-x-0.5"
-                      style={{ color: 'var(--text-muted)' }}
+                  {/* Ultra-Slim Editorial Progress Bar */}
+                  <div
+                    className="h-[2.5px] rounded-full overflow-hidden"
+                    style={{
+                      backgroundColor:
+                        'color-mix(in srgb, var(--text-primary) 8%, transparent)',
+                    }}
+                  >
+                    <div
+                      className="h-full rounded-full transition-all duration-300"
+                      style={{
+                        width: `${percentage}%`,
+                        backgroundColor: 'var(--accent)',
+                      }}
                     />
                   </div>
                 </div>

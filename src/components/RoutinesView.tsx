@@ -193,10 +193,24 @@ export function RoutinesView({
   // Reorder Mode state
   const [isReordering, setIsReordering] = useState(false);
   const [reorderDraftIds, setReorderDraftIds] = useState<string[]>([]);
-  const [draggingId, setDraggingId] = useState<string | null>(null);
-  const [dragOffsetY, setDragOffsetY] = useState(0);
+  const [dragSession, setDragSession] = useState<{
+    id: string;
+    fromIndex: number;
+    targetIndex: number;
+    stepY: number;
+  } | null>(null);
   const reorderRowRefs = useRef<Map<string, HTMLDivElement | null>>(new Map());
-  const dragStateRef = useRef<{ id: string; startY: number } | null>(null);
+  const dragStateRef = useRef<{
+    id: string;
+    fromIndex: number;
+    targetIndex: number;
+    startY: number;
+    draggedMidY: number;
+    stepY: number;
+    minDy: number;
+    maxDy: number;
+    rects: Array<{ top: number; height: number; midY: number }>;
+  } | null>(null);
 
   const progressMap = useMemo(() => {
     const map = new Map<string, RoutineProgress>();
@@ -619,8 +633,7 @@ export function RoutinesView({
   useEffect(() => {
     if (isReordering && (activeTab !== 'mine' || (routines?.length ?? 0) < 2)) {
       setIsReordering(false);
-      setDraggingId(null);
-      setDragOffsetY(0);
+      setDragSession(null);
       dragStateRef.current = null;
     }
   }, [isReordering, activeTab, routines?.length]);
@@ -628,16 +641,14 @@ export function RoutinesView({
   const enterReorderMode = () => {
     if (!routines || routines.length < 2) return;
     setReorderDraftIds(routines.map((r) => r.id));
-    setDraggingId(null);
-    setDragOffsetY(0);
+    setDragSession(null);
     dragStateRef.current = null;
     setIsReordering(true);
   };
 
   const cancelReorderMode = () => {
     setIsReordering(false);
-    setDraggingId(null);
-    setDragOffsetY(0);
+    setDragSession(null);
     dragStateRef.current = null;
   };
 
@@ -654,63 +665,129 @@ export function RoutinesView({
 
   const handleDragPointerDown = (
     id: string,
-    e: ReactPointerEvent<HTMLButtonElement>
+    e: ReactPointerEvent<HTMLElement>
   ) => {
+    if ((e.target as HTMLElement).closest('button[data-reorder-nudge]')) {
+      return;
+    }
+    const fromIndex = reorderDraftIds.indexOf(id);
+    if (fromIndex === -1) return;
+
+    const rects = reorderDraftIds.map((rowId) => {
+      const el = reorderRowRefs.current.get(rowId);
+      const rect = el?.getBoundingClientRect();
+      return rect
+        ? { top: rect.top, height: rect.height, midY: rect.top + rect.height / 2 }
+        : { top: 0, height: 60, midY: 30 };
+    });
+
+    const gap =
+      rects.length >= 2
+        ? Math.max(0, rects[1].top - (rects[0].top + rects[0].height))
+        : 8;
+    const draggedRect = rects[fromIndex];
+    const stepY = draggedRect.height + gap;
+    const minDy = rects[0].top - draggedRect.top;
+    const maxDy =
+      rects[rects.length - 1].top +
+      rects[rects.length - 1].height -
+      (draggedRect.top + draggedRect.height);
+
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
-    dragStateRef.current = { id, startY: e.clientY };
-    setDraggingId(id);
-    setDragOffsetY(0);
+
+    dragStateRef.current = {
+      id,
+      fromIndex,
+      targetIndex: fromIndex,
+      startY: e.clientY,
+      draggedMidY: draggedRect.midY,
+      stepY,
+      minDy,
+      maxDy,
+      rects,
+    };
+    setDragSession({ id, fromIndex, targetIndex: fromIndex, stepY });
+
+    const draggedEl = reorderRowRefs.current.get(id);
+    if (draggedEl) {
+      draggedEl.style.transform = 'translate3d(0, 0px, 0) scale(1.015)';
+    }
   };
 
-  const handleDragPointerMove = (e: ReactPointerEvent<HTMLButtonElement>) => {
+  const handleDragPointerMove = (e: ReactPointerEvent<HTMLElement>) => {
     const state = dragStateRef.current;
     if (!state) return;
 
-    const deltaY = e.clientY - state.startY;
-    setDragOffsetY(deltaY);
+    const rawDy = e.clientY - state.startY;
+    const dy = Math.max(state.minDy - 10, Math.min(state.maxDy + 10, rawDy));
 
-    setReorderDraftIds((prev) => {
-      const currentIdx = prev.indexOf(state.id);
-      if (currentIdx === -1) return prev;
+    // Direct 60/120fps GPU transform on the dragged row (zero React re-renders per pixel)
+    const draggedEl = reorderRowRefs.current.get(state.id);
+    if (draggedEl) {
+      draggedEl.style.transform = `translate3d(0, ${dy}px, 0) scale(1.015)`;
+    }
 
-      if (deltaY > 0 && currentIdx < prev.length - 1) {
-        const nextId = prev[currentIdx + 1];
-        const nextEl = reorderRowRefs.current.get(nextId);
-        if (nextEl) {
-          const rect = nextEl.getBoundingClientRect();
-          if (e.clientY > rect.top + rect.height / 2) {
-            const updated = [...prev];
-            updated[currentIdx] = nextId;
-            updated[currentIdx + 1] = state.id;
-            state.startY += rect.height + 8;
-            setDragOffsetY(e.clientY - state.startY);
-            return updated;
-          }
-        }
-      } else if (deltaY < 0 && currentIdx > 0) {
-        const prevId = prev[currentIdx - 1];
-        const prevEl = reorderRowRefs.current.get(prevId);
-        if (prevEl) {
-          const rect = prevEl.getBoundingClientRect();
-          if (e.clientY < rect.top + rect.height / 2) {
-            const updated = [...prev];
-            updated[currentIdx] = prevId;
-            updated[currentIdx - 1] = state.id;
-            state.startY -= rect.height + 8;
-            setDragOffsetY(e.clientY - state.startY);
-            return updated;
-          }
+    const currentMidY = state.draggedMidY + dy;
+    let nextTarget = state.fromIndex;
+    if (dy > 0) {
+      for (let i = state.fromIndex + 1; i < state.rects.length; i++) {
+        if (currentMidY > state.rects[i].midY) {
+          nextTarget = i;
         }
       }
-      return prev;
-    });
+    } else if (dy < 0) {
+      for (let i = state.fromIndex - 1; i >= 0; i--) {
+        if (currentMidY < state.rects[i].midY) {
+          nextTarget = i;
+        }
+      }
+    }
+
+    if (nextTarget !== state.targetIndex) {
+      state.targetIndex = nextTarget;
+      setDragSession((prev) =>
+        prev ? { ...prev, targetIndex: nextTarget } : null
+      );
+      if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+        try {
+          navigator.vibrate(8);
+        } catch {
+          // Ignore unsupported haptic APIs
+        }
+      }
+    }
   };
 
   const handleDragPointerEnd = () => {
+    const state = dragStateRef.current;
+    if (!state) return;
+
+    const draggedEl = reorderRowRefs.current.get(state.id);
+    if (draggedEl) {
+      draggedEl.style.transform = '';
+    }
+
+    const { fromIndex, targetIndex } = state;
     dragStateRef.current = null;
-    setDraggingId(null);
-    setDragOffsetY(0);
+    setDragSession(null);
+
+    if (targetIndex !== fromIndex) {
+      setReorderDraftIds((prev) => {
+        if (
+          fromIndex < 0 ||
+          fromIndex >= prev.length ||
+          targetIndex < 0 ||
+          targetIndex >= prev.length
+        ) {
+          return prev;
+        }
+        const next = [...prev];
+        const [moved] = next.splice(fromIndex, 1);
+        next.splice(targetIndex, 0, moved);
+        return next;
+      });
+    }
   };
 
   const handleSaveReorder = async () => {
@@ -1323,7 +1400,30 @@ export function RoutinesView({
               {reorderDraftIds.map((id, idx) => {
                 const routine = routinesById.get(id);
                 if (!routine) return null;
-                const isDragging = draggingId === id;
+                const isDragging = dragSession?.id === id;
+
+                let shiftY = 0;
+                let displayIndex = idx;
+                if (dragSession) {
+                  if (isDragging) {
+                    displayIndex = dragSession.targetIndex;
+                  } else if (
+                    dragSession.fromIndex < dragSession.targetIndex &&
+                    idx > dragSession.fromIndex &&
+                    idx <= dragSession.targetIndex
+                  ) {
+                    shiftY = -dragSession.stepY;
+                    displayIndex = idx - 1;
+                  } else if (
+                    dragSession.fromIndex > dragSession.targetIndex &&
+                    idx >= dragSession.targetIndex &&
+                    idx < dragSession.fromIndex
+                  ) {
+                    shiftY = dragSession.stepY;
+                    displayIndex = idx + 1;
+                  }
+                }
+
                 const itemCount = getRoutineItems(routine).length;
                 const scheduleText =
                   routine.assignedDays.length === 7
@@ -1338,8 +1438,14 @@ export function RoutinesView({
                     ref={(el) => {
                       reorderRowRefs.current.set(id, el);
                     }}
-                    className={`relative rounded-2xl px-3 py-3 border flex items-center gap-2.5 select-none ${
-                      isDragging ? 'z-20 shadow-lg' : 'transition-colors'
+                    onPointerDown={(e) => handleDragPointerDown(id, e)}
+                    onPointerMove={handleDragPointerMove}
+                    onPointerUp={handleDragPointerEnd}
+                    onPointerCancel={handleDragPointerEnd}
+                    className={`relative rounded-2xl px-3 py-3 border flex items-center gap-2.5 select-none touch-none ${
+                      isDragging
+                        ? 'z-20 shadow-xl cursor-grabbing'
+                        : 'z-0 cursor-grab'
                     }`}
                     style={{
                       backgroundColor: isDragging
@@ -1348,23 +1454,25 @@ export function RoutinesView({
                       borderColor: isDragging
                         ? 'var(--accent)'
                         : 'var(--border-subtle)',
-                      transform: isDragging
-                        ? `translate3d(0, ${dragOffsetY}px, 0) scale(1.01)`
-                        : undefined,
+                      ...(isDragging
+                        ? { willChange: 'transform' }
+                        : dragSession
+                          ? {
+                              transform: `translate3d(0, ${shiftY}px, 0)`,
+                              transition:
+                                'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)',
+                              willChange: 'transform',
+                            }
+                          : undefined),
                     }}
                   >
-                    <button
-                      type="button"
-                      aria-label={`${routine.title} টেনে সরান`}
-                      onPointerDown={(e) => handleDragPointerDown(id, e)}
-                      onPointerMove={handleDragPointerMove}
-                      onPointerUp={handleDragPointerEnd}
-                      onPointerCancel={handleDragPointerEnd}
-                      className="p-1.5 -ml-1 rounded-xl touch-none cursor-grab active:cursor-grabbing shrink-0"
+                    <span
+                      aria-hidden="true"
+                      className="p-1.5 -ml-1 rounded-xl shrink-0"
                       style={{ color: isDragging ? 'var(--accent)' : 'var(--text-muted)' }}
                     >
                       <GripVertical className="w-4 h-4" />
-                    </button>
+                    </span>
 
                     <span
                       className="w-6 h-6 rounded-full text-[11px] font-semibold tabular-nums flex items-center justify-center shrink-0"
@@ -1373,7 +1481,7 @@ export function RoutinesView({
                         color: 'var(--accent)',
                       }}
                     >
-                      {toBanglaDigits(idx + 1)}
+                      {toBanglaDigits(displayIndex + 1)}
                     </span>
 
                     <div className="min-w-0 flex-1">
@@ -1391,8 +1499,12 @@ export function RoutinesView({
                     <div className="flex items-center gap-0.5 shrink-0">
                       <button
                         type="button"
-                        disabled={idx === 0}
-                        onClick={() => moveReorderItem(idx, -1)}
+                        data-reorder-nudge="up"
+                        disabled={idx === 0 || Boolean(dragSession)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          moveReorderItem(idx, -1);
+                        }}
                         aria-label="উপরে তুলুন"
                         title="উপরে তুলুন"
                         className="p-1.5 rounded-full cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed transition-opacity active:opacity-60"
@@ -1402,8 +1514,12 @@ export function RoutinesView({
                       </button>
                       <button
                         type="button"
-                        disabled={idx === reorderDraftIds.length - 1}
-                        onClick={() => moveReorderItem(idx, 1)}
+                        data-reorder-nudge="down"
+                        disabled={idx === reorderDraftIds.length - 1 || Boolean(dragSession)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          moveReorderItem(idx, 1);
+                        }}
                         aria-label="নিচে নামান"
                         title="নিচে নামান"
                         className="p-1.5 rounded-full cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed transition-opacity active:opacity-60"

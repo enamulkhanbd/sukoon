@@ -8,7 +8,7 @@ import {
   serverTimestamp,
   setDoc,
   where,
-} from 'firebase/firestore';
+} from 'firebase/firestore/lite';
 import type {
   CmsCollectionName,
   CmsSyncMeta,
@@ -28,7 +28,7 @@ import { hydrateCatalogFromDb } from './contentCatalog';
 import { getFirestoreDb, isFirebaseConfigured } from './firebase';
 import { syncHijriCalendarConfig } from './hijriCalendarService';
 
-const AUTO_SYNC_COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes between silent background checks
+const AUTO_SYNC_COOLDOWN_MS = 6 * 60 * 60 * 1000; // 6 hours between silent background CMS checks
 
 export interface CmsSyncState {
   syncing: boolean;

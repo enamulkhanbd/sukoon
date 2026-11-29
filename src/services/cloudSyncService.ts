@@ -7,7 +7,7 @@ import {
   serverTimestamp,
   setDoc,
   writeBatch,
-} from 'firebase/firestore';
+} from 'firebase/firestore/lite';
 import {
   DEFAULT_SETTINGS,
   db,

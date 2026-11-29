@@ -1,13 +1,13 @@
 import {
   collection,
   doc,
-  getCountFromServer,
+  getCount,
   query,
   serverTimestamp,
   setDoc,
   updateDoc,
   where,
-} from 'firebase/firestore';
+} from 'firebase/firestore/lite';
 import type { ThemeMode } from '../db/database';
 import { getFirestoreDb, isFirebaseConfigured } from './firebase';
 
@@ -194,7 +194,7 @@ export async function recordDailyUserHeartbeat(theme: ThemeMode = 'paper'): Prom
 }
 
 /**
- * Admin-only aggregation reader using Firestore `getCountFromServer()`.
+ * Admin-only aggregation reader using Firestore Lite `getCount()`.
  * Uses automatic single-field indexes and costs only 1 read per 1,000 matched docs.
  */
 export async function fetchUserTelemetrySummary(): Promise<UserTelemetrySummary> {
@@ -216,13 +216,13 @@ export async function fetchUserTelemetrySummary(): Promise<UserTelemetrySummary>
     iosSnap,
     desktopSnap,
   ] = await Promise.all([
-    getCountFromServer(colRef),
-    getCountFromServer(query(colRef, where('lastActiveDay', '==', todayKey))),
-    getCountFromServer(query(colRef, where('lastActiveDay', '>=', sevenDaysAgoKey))),
-    getCountFromServer(query(colRef, where('isPwa', '==', true))),
-    getCountFromServer(query(colRef, where('platform', '==', 'android'))),
-    getCountFromServer(query(colRef, where('platform', '==', 'ios'))),
-    getCountFromServer(query(colRef, where('platform', '==', 'desktop'))),
+    getCount(colRef),
+    getCount(query(colRef, where('lastActiveDay', '==', todayKey))),
+    getCount(query(colRef, where('lastActiveDay', '>=', sevenDaysAgoKey))),
+    getCount(query(colRef, where('isPwa', '==', true))),
+    getCount(query(colRef, where('platform', '==', 'android'))),
+    getCount(query(colRef, where('platform', '==', 'ios'))),
+    getCount(query(colRef, where('platform', '==', 'desktop'))),
   ]);
 
   return {

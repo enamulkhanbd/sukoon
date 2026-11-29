@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc } from 'firebase/firestore/lite';
 import {
   getHijriCalendarRegion,
   type FastingLocation,
@@ -27,6 +27,7 @@ export interface HijriCalendarConfig {
 export const HIJRI_CALENDAR_STORAGE_KEY = 'sukoon_hijri_calendar_v1';
 export const HIJRI_CALENDAR_FETCHED_AT_KEY = 'sukoon_hijri_calendar_fetched_at';
 const SYNC_COOLDOWN_MS = 6 * 60 * 60 * 1000; // 6 hours
+const FALLBACK_FETCH_TIMEOUT_MS = 10_000;
 const VALID_REGIONS = new Set<HijriCalendarRegion>(['bd', 'sa', 'default']);
 
 const DEFAULT_HIJRI_CALENDAR_URL = '/hijri-calendar.json';
@@ -324,10 +325,19 @@ export async function syncHijriCalendarConfig(options?: {
           : [DEFAULT_HIJRI_CALENDAR_URL];
 
       for (const baseUrl of candidateUrls) {
+        const controller =
+          typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timeoutId = controller
+          ? globalThis.setTimeout(
+              () => controller.abort(),
+              FALLBACK_FETCH_TIMEOUT_MS
+            )
+          : null;
         try {
           const requestUrl = force ? withCacheBuster(baseUrl) : baseUrl;
           const response = await fetch(requestUrl, {
             cache: 'no-cache',
+            ...(controller ? { signal: controller.signal } : {}),
           });
           if (!response.ok) continue;
           const json: unknown = await response.json();
@@ -338,6 +348,10 @@ export async function syncHijriCalendarConfig(options?: {
           return true;
         } catch {
           // Try next fallback URL
+        } finally {
+          if (timeoutId !== null) {
+            globalThis.clearTimeout(timeoutId);
+          }
         }
       }
       return false;

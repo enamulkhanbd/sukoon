@@ -377,17 +377,17 @@ describe('cloudSyncMerge — smart-merge, tombstones & multi-account safety', ()
       })
     ).toBe(true);
 
-    // Tab switch within 15m visibility cooldown -> skipped
+    // Tab switch within 5m visibility cooldown -> skipped
     expect(
       shouldRunAutoSyncCheck({
         reason: 'visibility',
-        nowMs: t0 + 5 * 60 * 1000,
+        nowMs: t0 + 2 * 60 * 1000,
         lastCheckAtMs: t0,
         hasLocalDirty: true,
       })
     ).toBe(false);
 
-    // Tab resume after 15m -> allowed
+    // Tab resume after 5m -> allowed
     expect(
       shouldRunAutoSyncCheck({
         reason: 'visibility',
@@ -396,6 +396,24 @@ describe('cloudSyncMerge — smart-merge, tombstones & multi-account safety', ()
         hasLocalDirty: false,
       })
     ).toBe(true);
+
+    // Debounced dirty-flush runs iff localDirty is true
+    expect(
+      shouldRunAutoSyncCheck({
+        reason: 'dirty-flush',
+        nowMs: t0 + 1000,
+        lastCheckAtMs: t0,
+        hasLocalDirty: true,
+      })
+    ).toBe(true);
+    expect(
+      shouldRunAutoSyncCheck({
+        reason: 'dirty-flush',
+        nowMs: t0 + 1000,
+        lastCheckAtMs: t0,
+        hasLocalDirty: false,
+      })
+    ).toBe(false);
 
     // Reconnect with pending offline edits -> bypasses cooldown immediately
     expect(

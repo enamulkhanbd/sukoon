@@ -206,6 +206,28 @@ let personalHooksAttached = false;
 let syncInFlight = false;
 let autoSyncEnabled = false;
 let localMutationSeq = 0;
+let dirtyFlushTimer: ReturnType<typeof setTimeout> | null = null;
+
+const DIRTY_FLUSH_DEBOUNCE_MS = 15 * 1000;
+
+function clearDirtyFlushTimer(): void {
+  if (dirtyFlushTimer !== null) {
+    clearTimeout(dirtyFlushTimer);
+    dirtyFlushTimer = null;
+  }
+}
+
+function scheduleDebouncedDirtyFlush(): void {
+  if (!autoSyncEnabled || !state.user || state.pendingAccountConflict) return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+  clearDirtyFlushTimer();
+  dirtyFlushTimer = setTimeout(() => {
+    dirtyFlushTimer = null;
+    if (autoSyncEnabled && state.user && hasPendingLocalChanges()) {
+      void triggerAutoCloudSync('dirty-flush');
+    }
+  }, DIRTY_FLUSH_DEBOUNCE_MS);
+}
 
 // Track local changes so the next explicit sync prefers those edits.
 const dirtyHistoryDatesWhileSynced = new Set<string>();
@@ -278,6 +300,8 @@ function ensurePersonalMutationObserver(): void {
       syncMeta = nextMeta;
       saveSyncMeta(syncMeta);
     }
+
+    scheduleDebouncedDirtyFlush();
   });
 }
 
@@ -1215,6 +1239,9 @@ export async function triggerAutoCloudSync(
       hasLocalDirty,
     })
   ) {
+    if (import.meta.env.DEV) {
+      console.info(`[AutoCloudSync] skip (${reason}): cooldown active`);
+    }
     return false;
   }
 
@@ -1241,6 +1268,11 @@ export async function triggerAutoCloudSync(
       ) {
         syncMeta = { ...syncMeta, lastAutoCheckAt: Date.now() };
         saveSyncMeta(syncMeta);
+        if (import.meta.env.DEV) {
+          console.info(
+            `[AutoCloudSync] skip (${reason}): 1-read gate up-to-date (cloud=${preloadedRoot.rootUpdatedAtMs})`
+          );
+        }
         return false;
       }
     }
@@ -1253,6 +1285,12 @@ export async function triggerAutoCloudSync(
     autoCheckInFlight = false;
   }
 
+  clearDirtyFlushTimer();
+  if (import.meta.env.DEV) {
+    console.info(
+      `[AutoCloudSync] running (${reason}, mode=${mode}, dirty=${hasPendingLocalChanges()})`
+    );
+  }
   return performCloudSync(mode, {
     silent: true,
     preloadedRoot,
@@ -1260,20 +1298,10 @@ export async function triggerAutoCloudSync(
   });
 }
 
-function hasStoredAuthSessionHint(): boolean {
-  if (syncMeta.authHintSignedIn || syncMeta.lastSyncedUid !== null) {
-    return true;
-  }
-  try {
-    return window.sessionStorage.getItem(REDIRECT_PENDING_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
 /**
- * Starts non-realtime lifecycle auto-sync (app startup + tab visibility resume + reconnect).
- * Preserves lazy-loading of `firebase/auth` for users who have never signed in on this device.
+ * Starts non-realtime lifecycle auto-sync:
+ * - Pull/merge on app startup, tab visibility resume (with cooldown), and network reconnect
+ * - Debounced push (15s after last edit) + background flush when leaving the tab/app
  */
 export function initAutoCloudSync(): () => void {
   ensurePersonalMutationObserver();
@@ -1282,16 +1310,25 @@ export function initAutoCloudSync(): () => void {
   if (isFirebaseConfigured()) {
     if (state.user) {
       void triggerAutoCloudSync('startup');
-    } else if (hasStoredAuthSessionHint()) {
+    } else {
+      // Always check existing Firebase Auth session in the background after DB is ready
+      // so users already logged in on this browser always get startup auto-sync.
       void ensureCloudAuthReady();
     }
   }
 
   const handleVisibility = () => {
+    if (document.visibilityState === 'hidden') {
+      if (state.user && hasPendingLocalChanges()) {
+        clearDirtyFlushTimer();
+        void triggerAutoCloudSync('dirty-flush');
+      }
+      return;
+    }
     if (document.visibilityState !== 'visible') return;
     if (state.user) {
       void triggerAutoCloudSync('visibility');
-    } else if (hasStoredAuthSessionHint()) {
+    } else if (isFirebaseConfigured()) {
       void ensureCloudAuthReady();
     }
   };
@@ -1299,7 +1336,7 @@ export function initAutoCloudSync(): () => void {
   const handleOnline = () => {
     if (state.user) {
       void triggerAutoCloudSync('online');
-    } else if (hasStoredAuthSessionHint()) {
+    } else if (isFirebaseConfigured()) {
       void ensureCloudAuthReady();
     }
   };
@@ -1309,6 +1346,7 @@ export function initAutoCloudSync(): () => void {
 
   return () => {
     autoSyncEnabled = false;
+    clearDirtyFlushTimer();
     document.removeEventListener('visibilitychange', handleVisibility);
     window.removeEventListener('online', handleOnline);
   };

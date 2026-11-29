@@ -81,12 +81,17 @@ export interface CloudRootDoc {
   updatedAt?: unknown;
 }
 
-export type AutoSyncReason = 'startup' | 'visibility' | 'online';
+export type AutoSyncReason =
+  | 'startup'
+  | 'visibility'
+  | 'online'
+  | 'dirty-flush';
 
 export const AUTO_SYNC_COOLDOWN_MS: Readonly<Record<AutoSyncReason, number>> = {
-  startup: 30 * 1000, // 30s guard against rapid reload spam
-  visibility: 15 * 60 * 1000, // 15m cooldown when returning to an open tab
+  startup: 5 * 1000, // 5s guard against rapid reload spam
+  visibility: 5 * 60 * 1000, // 5m cooldown when returning to an open tab
   online: 60 * 1000, // 1m cooldown on reconnect (bypassed if local changes exist)
+  'dirty-flush': 0, // Debounced push of pending local edits (no extra cooldown)
 };
 
 export type SignInSyncDecision =
@@ -1015,6 +1020,9 @@ export function shouldRunAutoSyncCheck(input: {
   lastCheckAtMs: number | null;
   hasLocalDirty: boolean;
 }): boolean {
+  if (input.reason === 'dirty-flush') {
+    return input.hasLocalDirty;
+  }
   if (input.reason === 'online' && input.hasLocalDirty) {
     return true;
   }

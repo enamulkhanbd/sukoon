@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowUp,
   Check,
   ChevronDown,
   ChevronRight,
   Edit3,
+  Minus,
   Plus,
+  RefreshCw,
   RotateCcw,
   Sparkles,
   Trash2,
@@ -23,14 +26,15 @@ import {
 import type { ActiveRoutineTemplate } from '../data/cmsTypes';
 import { SURAH_MAP, SURAHS } from '../data/surahs';
 import {
-  computeRoutineProgressMetrics,
   db,
   getCompletedItemIndexes,
   getRoutineItems,
   getRoutineSummaryCounts,
   isDuaRoutineItem,
   isRoutineProgressCurrent,
+  remapRoutineProgressAfterItemUpdate,
   resetRoutineProgressForToday,
+  type NormalizedRoutineItem,
   type Routine,
   type RoutineItem,
   type RoutineProgress,
@@ -554,9 +558,9 @@ export function RoutinesView({
       items: validatedItems,
       ...(editingRoutine?.sourceTemplateId
         ? {
-            sourceTemplateId: editingRoutine.sourceTemplateId,
-            sourceTemplateVersion: editingRoutine.sourceTemplateVersion,
-          }
+          sourceTemplateId: editingRoutine.sourceTemplateId,
+          sourceTemplateVersion: editingRoutine.sourceTemplateVersion,
+        }
         : {}),
       createdAt: editingRoutine ? editingRoutine.createdAt : nowTs,
       updatedAt: nowTs,
@@ -564,117 +568,15 @@ export function RoutinesView({
 
     await db.routines.put(routine);
 
-    // Recalculate existing progress if routine items changed
-    const existingProg = await db.routineProgress.get(routine.id);
-    if (existingProg) {
-      if (
-        !isRoutineProgressCurrent(
-          existingProg,
-          clock.islamicDayKey,
-          settings.fastingLocation,
-          settings.fastingMethod
-        )
-      ) {
-        await db.routineProgress.delete(routine.id);
-      } else {
-        const normalized = getRoutineItems(routine);
-        const oldItems = editingRoutine ? getRoutineItems(editingRoutine) : [];
-        const oldCompleted = editingRoutine
-          ? getCompletedItemIndexes(editingRoutine, existingProg)
-          : [];
-        const oldCompletedSet = new Set(oldCompleted);
-
-        const remappedCompleted: number[] = [];
-        const remappedEarnedDhikir: Record<string, number> = {};
-        const remappedEarnedDuas: Record<string, number> = {};
-        const remappedEarnedAyahs: Record<string, number> = {};
-        const remappedManualGranted: NonNullable<typeof existingProg.manualGrantedByItem> = {};
-        const usedNew = new Set<number>();
-
-        for (let oldIdx = 0; oldIdx < oldItems.length; oldIdx++) {
-          const oldIt = oldItems[oldIdx];
-          if (!oldIt) continue;
-          const matchedNewIdx = normalized.findIndex((newIt, idx) => {
-            if (usedNew.has(idx)) return false;
-            if (oldIt.kind === 'dua' && newIt.kind === 'dua') {
-              return oldIt.duaId === newIt.duaId;
-            }
-            if (oldIt.kind === 'surah' && newIt.kind === 'surah') {
-              return (
-                oldIt.surahId === newIt.surahId &&
-                oldIt.startAyah === newIt.startAyah &&
-                oldIt.endAyah === newIt.endAyah
-              );
-            }
-            return false;
-          });
-          if (matchedNewIdx === -1) continue;
-          usedNew.add(matchedNewIdx);
-          const oldKey = String(oldIdx);
-          const newKey = String(matchedNewIdx);
-          if (oldCompletedSet.has(oldIdx)) {
-            remappedCompleted.push(matchedNewIdx);
-          }
-          if (existingProg.itemEarnedDhikir?.[oldKey]) {
-            remappedEarnedDhikir[newKey] = existingProg.itemEarnedDhikir[oldKey];
-          }
-          if (existingProg.itemEarnedDuas?.[oldKey]) {
-            remappedEarnedDuas[newKey] = existingProg.itemEarnedDuas[oldKey];
-          }
-          if (existingProg.itemEarnedAyahs?.[oldKey]) {
-            remappedEarnedAyahs[newKey] = existingProg.itemEarnedAyahs[oldKey];
-          }
-          if (existingProg.manualGrantedByItem?.[oldKey]) {
-            remappedManualGranted[newKey] = existingProg.manualGrantedByItem[oldKey];
-          }
-        }
-        remappedCompleted.sort((a, b) => a - b);
-
-        let matchedLastIdx = -1;
-        if (existingProg.lastReadDuaId) {
-          matchedLastIdx = normalized.findIndex(
-            (it) => it.kind === 'dua' && it.duaId === existingProg.lastReadDuaId
-          );
-        } else if (existingProg.lastReadSurah > 0) {
-          matchedLastIdx = normalized.findIndex(
-            (it) =>
-              it.kind === 'surah' &&
-              it.surahId === existingProg.lastReadSurah &&
-              existingProg.lastReadAyah >= it.startAyah &&
-              existingProg.lastReadAyah <= it.endAyah
-          );
-        }
-
-        if (matchedLastIdx === -1 && remappedCompleted.length === 0) {
-          await db.routineProgress.delete(routine.id);
-        } else {
-          const partialSurah =
-            matchedLastIdx !== -1 &&
-            normalized[matchedLastIdx]?.kind === 'surah' &&
-            !remappedCompleted.includes(matchedLastIdx)
-              ? { itemIndex: matchedLastIdx, ayahNumber: existingProg.lastReadAyah }
-              : undefined;
-          const { completedUnits, totalUnits, percentage } =
-            computeRoutineProgressMetrics(routine, remappedCompleted, partialSurah);
-
-          await db.routineProgress.update(routine.id, {
-            lastReadItemIndex: matchedLastIdx !== -1 ? matchedLastIdx : undefined,
-            lastReadSurah: matchedLastIdx !== -1 ? existingProg.lastReadSurah : 0,
-            lastReadAyah: matchedLastIdx !== -1 ? existingProg.lastReadAyah : 0,
-            lastReadDuaId: matchedLastIdx !== -1 ? existingProg.lastReadDuaId : undefined,
-            lastItemCompleted:
-              matchedLastIdx !== -1 && remappedCompleted.includes(matchedLastIdx),
-            completedItemIndexes: remappedCompleted,
-            itemEarnedDhikir: remappedEarnedDhikir,
-            itemEarnedDuas: remappedEarnedDuas,
-            itemEarnedAyahs: remappedEarnedAyahs,
-            manualGrantedByItem: remappedManualGranted,
-            completedAyahsCount: completedUnits,
-            totalAyahsCount: totalUnits,
-            percentage,
-          });
-        }
-      }
+    // Remap today's progress safely if this routine was edited
+    if (editingRoutine) {
+      await remapRoutineProgressAfterItemUpdate({
+        prevRoutine: editingRoutine,
+        nextRoutine: routine,
+        currentDayKey: clock.islamicDayKey,
+        location: settings.fastingLocation,
+        method: settings.fastingMethod,
+      });
     }
 
     setIsModalOpen(false);
@@ -778,12 +680,24 @@ export function RoutinesView({
     tpl: ActiveRoutineTemplate
   ) => {
     const { items: tplItems, surahIds } = templateToRoutineItems(tpl);
-    await db.routines.put({
+    if (tplItems.length === 0) {
+      toast.warning('এই টেমপ্লেটে কোনো বৈধ আইটেম পাওয়া যায়নি।');
+      return;
+    }
+    const updatedRoutine: Routine = {
       ...routine,
       surahIds,
       items: tplItems,
       sourceTemplateVersion: tpl.version,
       updatedAt: Date.now(),
+    };
+    await db.routines.put(updatedRoutine);
+    await remapRoutineProgressAfterItemUpdate({
+      prevRoutine: routine,
+      nextRoutine: updatedRoutine,
+      currentDayKey: clock.islamicDayKey,
+      location: settings.fastingLocation,
+      method: settings.fastingMethod,
     });
     setUpdateCandidate(null);
     toast.success(`“${routine.title}” নতুন ভার্সনে আপডেট হয়েছে`);
@@ -830,6 +744,132 @@ export function RoutinesView({
     })).filter((group) => group.duas.length > 0);
   }, [filteredDuas, DUA_CHAPTERS]);
 
+  useEffect(() => {
+    if (!updateCandidate) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setUpdateCandidate(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [updateCandidate]);
+
+  const templateDiff = useMemo(() => {
+    if (!updateCandidate) return null;
+    const oldItems = getRoutineItems(updateCandidate.routine);
+    const { items: tplRawItems, surahIds: tplSurahIds } = templateToRoutineItems(
+      updateCandidate.template
+    );
+    const newItems = getRoutineItems({
+      surahIds: tplSurahIds,
+      items: tplRawItems,
+    });
+
+    const formatDetail = (it: NormalizedRoutineItem): string =>
+      it.kind === 'dua'
+        ? `${toBanglaDigits(it.targetCount)} বার`
+        : `আয়াত ${toBanglaDigits(it.startAyah)}–${toBanglaDigits(it.endAyah)}`;
+
+    const matchedOld = new Set<number>();
+    const matchedNew = new Set<number>();
+    const modified: Array<{ label: string; from: string; to: string }> = [];
+
+    // Pass 1: exact item matches (same surahId+range or same duaId)
+    for (let i = 0; i < oldItems.length; i++) {
+      const o = oldItems[i];
+      const matchIdx = newItems.findIndex((n, j) => {
+        if (matchedNew.has(j) || o.kind !== n.kind) return false;
+        if (o.kind === 'dua' && n.kind === 'dua') return o.duaId === n.duaId;
+        if (o.kind === 'surah' && n.kind === 'surah') {
+          return (
+            o.surahId === n.surahId &&
+            o.startAyah === n.startAyah &&
+            o.endAyah === n.endAyah
+          );
+        }
+        return false;
+      });
+      if (matchIdx !== -1) {
+        matchedOld.add(i);
+        matchedNew.add(matchIdx);
+        const n = newItems[matchIdx];
+        if (o.kind === 'dua' && n.kind === 'dua' && o.targetCount !== n.targetCount) {
+          modified.push({
+            label: formatNormalizedRoutineItemLabel(n),
+            from: formatDetail(o),
+            to: formatDetail(n),
+          });
+        }
+      }
+    }
+
+    // Pass 2: same surahId with updated ayah range
+    for (let i = 0; i < oldItems.length; i++) {
+      if (matchedOld.has(i)) continue;
+      const o = oldItems[i];
+      if (o.kind !== 'surah') continue;
+      const matchIdx = newItems.findIndex(
+        (n, j) => !matchedNew.has(j) && n.kind === 'surah' && n.surahId === o.surahId
+      );
+      if (matchIdx !== -1) {
+        matchedOld.add(i);
+        matchedNew.add(matchIdx);
+        const n = newItems[matchIdx];
+        modified.push({
+          label: `সূরা ${SURAH_MAP[n.kind === 'surah' ? n.surahId : 1]?.nameBangla ?? ''}`,
+          from: formatDetail(o),
+          to: formatDetail(n),
+        });
+      }
+    }
+
+    const added = newItems
+      .filter((_, j) => !matchedNew.has(j))
+      .map((it) => ({
+        label: formatNormalizedRoutineItemLabel(it),
+        detail: formatDetail(it),
+      }));
+
+    const removed = oldItems
+      .filter((_, i) => !matchedOld.has(i))
+      .map((it) => ({
+        label: formatNormalizedRoutineItemLabel(it),
+        detail: formatDetail(it),
+        isPersonalCustomDua: it.kind === 'dua' && isCustomDuaId(it.duaId),
+      }));
+
+    const reordered =
+      added.length === 0 &&
+      removed.length === 0 &&
+      modified.length === 0 &&
+      oldItems.length === newItems.length &&
+      oldItems.some((o, idx) => {
+        const n = newItems[idx];
+        if (!n || o.kind !== n.kind) return true;
+        return o.kind === 'dua' && n.kind === 'dua'
+          ? o.duaId !== n.duaId
+          : o.kind === 'surah' && n.kind === 'surah'
+            ? o.surahId !== n.surahId
+            : false;
+      });
+
+    const hasPersonalCustomRemoval = removed.some((r) => r.isPersonalCustomDua);
+    const hasChanges =
+      added.length > 0 || removed.length > 0 || modified.length > 0 || reordered;
+
+    return {
+      oldCount: oldItems.length,
+      newCount: newItems.length,
+      added,
+      removed,
+      modified,
+      reordered,
+      hasPersonalCustomRemoval,
+      hasChanges,
+    };
+  }, [updateCandidate]);
+
   const draftSummary = useMemo(
     () =>
       getRoutineSummaryCounts(
@@ -837,11 +877,11 @@ export function RoutinesView({
           it.kind === 'dua'
             ? { kind: 'dua', duaId: it.duaId, targetCount: it.targetCount }
             : {
-                kind: 'surah',
-                surahId: it.surahId,
-                startAyah: it.startAyah,
-                endAyah: it.endAyah,
-              }
+              kind: 'surah',
+              surahId: it.surahId,
+              startAyah: it.startAyah,
+              endAyah: it.endAyah,
+            }
         )
       ),
     [items]
@@ -1060,7 +1100,7 @@ export function RoutinesView({
                         {routine.sourceTemplateId &&
                           routineTemplateMap[routine.sourceTemplateId] &&
                           routineTemplateMap[routine.sourceTemplateId].version >
-                            (routine.sourceTemplateVersion ?? 0) && (
+                          (routine.sourceTemplateVersion ?? 0) && (
                             <button
                               type="button"
                               onClick={(e) => {
@@ -1296,38 +1336,258 @@ export function RoutinesView({
       )}
 
       {/* Non-Destructive Template Update Confirmation Modal */}
-      {updateCandidate && (
+      {updateCandidate && templateDiff && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-[2px]"
           style={{ backgroundColor: 'var(--backdrop-scrim)' }}
           onClick={() => setUpdateCandidate(null)}
         >
           <div
-            className="w-full max-w-md rounded-3xl border p-5 space-y-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="template-update-modal-title"
+            className="w-full max-w-md rounded-3xl border overflow-hidden shadow-xl flex flex-col max-h-[85dvh] sukoon-glass-sheet"
             style={{
-              backgroundColor: 'var(--bg-elevated)',
-              borderColor: 'var(--border-subtle)',
+              borderColor: 'var(--glass-border)',
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="space-y-1">
-              <p
-                className="text-[11px] font-semibold"
-                style={{ color: 'var(--accent)' }}
+            {/* Header */}
+            <div
+              className="px-5 pt-4 pb-3.5 border-b flex items-start justify-between gap-3 shrink-0"
+              style={{ borderColor: 'var(--border-subtle)' }}
+            >
+              <div className="flex items-start gap-3 min-w-0">
+                <span
+                  className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 mt-0.5"
+                  style={{
+                    backgroundColor: 'var(--accent-soft)',
+                    color: 'var(--accent)',
+                  }}
+                >
+                  <Sparkles className="w-4 h-4" />
+                </span>
+                <div className="min-w-0 space-y-1">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span
+                      className="text-[11px] font-semibold px-2 py-0.5 rounded-full tabular-nums"
+                      style={{
+                        backgroundColor: 'var(--accent-soft)',
+                        color: 'var(--accent)',
+                      }}
+                    >
+                      ভার্সন {toBanglaDigits(updateCandidate.routine.sourceTemplateVersion ?? 1)} →{' '}
+                      {toBanglaDigits(updateCandidate.template.version)}
+                    </span>
+                    <span
+                      className="text-[11px] tabular-nums"
+                      style={{ color: 'var(--text-muted)' }}
+                    >
+                      {toBanglaDigits(templateDiff.oldCount)}টি →{' '}
+                      {toBanglaDigits(templateDiff.newCount)}টি অংশ
+                    </span>
+                  </div>
+                  <h3
+                    id="template-update-modal-title"
+                    className="text-base font-semibold leading-snug"
+                  >
+                    “{updateCandidate.routine.title}” আপডেট করবেন?
+                  </h3>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setUpdateCandidate(null)}
+                aria-label="বন্ধ করুন"
+                className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer transition-colors active:scale-95 shrink-0"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  color: 'var(--text-secondary)',
+                }}
               >
-                টেমপ্লেট আপডেট (ভার্সন {toBanglaDigits(updateCandidate.template.version)})
-              </p>
-              <h3 className="text-base font-semibold">
-                “{updateCandidate.routine.title}” আপডেট করবেন?
-              </h3>
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Body: Change Preview & Reassurance */}
+            <div className="px-5 py-4 space-y-3.5 overflow-y-auto overscroll-contain">
               <p
                 className="text-xs leading-relaxed"
                 style={{ color: 'var(--text-secondary)' }}
               >
-                সাজেস্টেড রুটিনটির নতুন ভার্সন প্রকাশিত হয়েছে। আপডেট করলে সূরা ও দুআর তালিকা নতুন ভার্সন অনুযায়ী সাজানো হবে; আপনার নিজের কাস্টমাইজেশন রাখতে চাইলে “এখন না” চাপুন।
+                অ্যাডমিন থেকে এই রুটিনের নতুন সংস্করণ প্রকাশিত হয়েছে। আপনার রুটিনের নাম, সময়সূচি ও আজকের পড়া অংশগুলো সংরক্ষিত থাকবে।
               </p>
+
+              {templateDiff.hasChanges ? (
+                <div
+                  className="rounded-2xl border p-3 space-y-2.5"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--border-subtle)',
+                  }}
+                >
+                  {templateDiff.added.length > 0 && (
+                    <div className="space-y-1.5">
+                      <p
+                        className="text-[11px] font-semibold"
+                        style={{ color: 'var(--accent)' }}
+                      >
+                        নতুন যুক্ত হয়েছে ({toBanglaDigits(templateDiff.added.length)}টি)
+                      </p>
+                      <div className="space-y-1">
+                        {templateDiff.added.map((entry, idx) => (
+                          <div
+                            key={`add-${idx}`}
+                            className="flex items-center justify-between gap-2 text-xs py-1 px-2 rounded-xl"
+                            style={{ backgroundColor: 'var(--accent-soft)' }}
+                          >
+                            <span className="flex items-center gap-1.5 min-w-0 font-medium">
+                              <Plus
+                                className="w-3.5 h-3.5 shrink-0"
+                                style={{ color: 'var(--accent)' }}
+                              />
+                              <span className="truncate">{entry.label}</span>
+                            </span>
+                            <span
+                              className="text-[11px] shrink-0 tabular-nums"
+                              style={{ color: 'var(--text-secondary)' }}
+                            >
+                              {entry.detail}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {templateDiff.modified.length > 0 && (
+                    <div className="space-y-1.5">
+                      <p
+                        className="text-[11px] font-semibold"
+                        style={{ color: 'var(--gold)' }}
+                      >
+                        পরিবর্তিত হয়েছে ({toBanglaDigits(templateDiff.modified.length)}টি)
+                      </p>
+                      <div className="space-y-1">
+                        {templateDiff.modified.map((entry, idx) => (
+                          <div
+                            key={`mod-${idx}`}
+                            className="flex items-center justify-between gap-2 text-xs py-1 px-2 rounded-xl"
+                            style={{ backgroundColor: 'var(--bg-elevated)' }}
+                          >
+                            <span className="flex items-center gap-1.5 min-w-0 font-medium">
+                              <RefreshCw
+                                className="w-3 h-3 shrink-0"
+                                style={{ color: 'var(--gold)' }}
+                              />
+                              <span className="truncate">{entry.label}</span>
+                            </span>
+                            <span
+                              className="text-[11px] shrink-0 tabular-nums"
+                              style={{ color: 'var(--text-muted)' }}
+                            >
+                              {entry.from} → {entry.to}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {templateDiff.removed.length > 0 && (
+                    <div className="space-y-1.5">
+                      <p
+                        className="text-[11px] font-semibold"
+                        style={{ color: 'var(--text-muted)' }}
+                      >
+                        নতুন তালিকায় থাকছে না ({toBanglaDigits(templateDiff.removed.length)}টি)
+                      </p>
+                      <div className="space-y-1">
+                        {templateDiff.removed.map((entry, idx) => (
+                          <div
+                            key={`rem-${idx}`}
+                            className="flex items-center justify-between gap-2 text-xs py-1 px-2 rounded-xl"
+                            style={{
+                              backgroundColor: entry.isPersonalCustomDua
+                                ? 'var(--danger-soft)'
+                                : 'var(--bg-elevated)',
+                            }}
+                          >
+                            <span className="flex items-center gap-1.5 min-w-0">
+                              <Minus
+                                className="w-3.5 h-3.5 shrink-0"
+                                style={{
+                                  color: entry.isPersonalCustomDua
+                                    ? 'var(--danger)'
+                                    : 'var(--text-muted)',
+                                }}
+                              />
+                              <span className="truncate">
+                                {entry.label}
+                                {entry.isPersonalCustomDua ? ' (আমার দুআ)' : ''}
+                              </span>
+                            </span>
+                            <span
+                              className="text-[11px] shrink-0 tabular-nums"
+                              style={{ color: 'var(--text-muted)' }}
+                            >
+                              {entry.detail}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {templateDiff.reordered && (
+                    <p
+                      className="text-xs flex items-center gap-1.5"
+                      style={{ color: 'var(--text-secondary)' }}
+                    >
+                      <RefreshCw className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent)' }} />
+                      <span>সূরা ও দুআর ক্রম নতুন সংস্করণ অনুযায়ী সাজানো হবে।</span>
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <div
+                  className="rounded-2xl border p-3 text-xs"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--border-subtle)',
+                    color: 'var(--text-secondary)',
+                  }}
+                >
+                  তালিকার আইটেমগুলো একই রয়েছে (কেবল টেমপ্লেট বিবরণ বা সময়সূচি হালনাগাদ হয়েছে)।
+                </div>
+              )}
+
+              {templateDiff.hasPersonalCustomRemoval && (
+                <div
+                  className="rounded-2xl px-3 py-2.5 text-[11px] leading-relaxed flex items-start gap-2 border"
+                  style={{
+                    backgroundColor: 'var(--gold-soft)',
+                    borderColor: 'color-mix(in srgb, var(--gold) 28%, transparent)',
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  <AlertTriangle
+                    className="w-4 h-4 shrink-0 mt-0.5"
+                    style={{ color: 'var(--gold)' }}
+                  />
+                  <span>
+                    এই রুটিনে আপনার যোগ করা <strong>আমার দুআ</strong> রয়েছে। আপডেট করলে রুটিনটি মূল টেমপ্লেটে ফিরে যাবে; নিজের সংস্করণ ধরে রাখতে <strong>“নিজেরটা রাখুন”</strong> চাপুন।
+                  </span>
+                </div>
+              )}
             </div>
-            <div className="flex items-center justify-end gap-2">
+
+            {/* Footer Actions */}
+            <div
+              className="px-5 py-3.5 border-t flex items-center gap-2.5 shrink-0"
+              style={{ borderColor: 'var(--border-subtle)' }}
+            >
               <button
                 type="button"
                 onClick={() =>
@@ -1336,10 +1596,11 @@ export function RoutinesView({
                     updateCandidate.template
                   )
                 }
-                className="px-3.5 py-2 rounded-full text-xs font-medium border cursor-pointer"
+                className="flex-1 py-2.5 px-3 rounded-2xl text-xs font-medium border cursor-pointer transition-opacity active:opacity-80"
                 style={{
                   backgroundColor: 'var(--bg-surface)',
                   borderColor: 'var(--border-subtle)',
+                  color: 'var(--text-primary)',
                 }}
               >
                 নিজেরটা রাখুন
@@ -1352,13 +1613,13 @@ export function RoutinesView({
                     updateCandidate.template
                   )
                 }
-                className="px-4 py-2 rounded-full text-xs font-medium cursor-pointer"
+                className="flex-1 py-2.5 px-3 rounded-2xl text-xs font-semibold cursor-pointer transition-opacity active:opacity-85"
                 style={{
                   backgroundColor: 'var(--accent)',
                   color: 'var(--accent-text)',
                 }}
               >
-                নতুন ভার্সনে আপডেট করুন
+                নতুন ভার্সনে আপডেট
               </button>
             </div>
           </div>
@@ -1368,9 +1629,8 @@ export function RoutinesView({
       {/* Create / Edit Routine Bottom Sheet (-72px from top over dimmed overlay) */}
       {sheetMounted && (
         <div
-          className={`fixed inset-0 z-50 flex items-end justify-center backdrop-blur-[2px] pt-[72px] sm:px-4 sukoon-sheet-backdrop ${
-            sheetVisible ? '' : 'pointer-events-none'
-          }`}
+          className={`fixed inset-0 z-50 flex items-end justify-center backdrop-blur-[2px] pt-[72px] sm:px-4 sukoon-sheet-backdrop ${sheetVisible ? '' : 'pointer-events-none'
+            }`}
           style={{
             ...sheetBackdropStyle,
             backgroundColor: 'var(--backdrop-scrim)',
@@ -1382,9 +1642,8 @@ export function RoutinesView({
             role="dialog"
             aria-modal="true"
             aria-labelledby="routine-sheet-title"
-            className={`w-full max-w-2xl h-full max-h-[calc(100dvh-72px)] rounded-t-[28px] flex flex-col overflow-hidden sukoon-sheet-panel sukoon-glass-sheet ${
-              sheetDragging ? 'sukoon-sheet-panel--dragging' : ''
-            }`}
+            className={`w-full max-w-2xl h-full max-h-[calc(100dvh-72px)] rounded-t-[28px] flex flex-col overflow-hidden sukoon-sheet-panel sukoon-glass-sheet ${sheetDragging ? 'sukoon-sheet-panel--dragging' : ''
+              }`}
             style={{
               transform: sheetTransform,
             }}
@@ -1440,746 +1699,744 @@ export function RoutinesView({
               <div className="flex-1 min-h-0 overflow-y-auto">
                 <div className="w-full min-h-full flex flex-col">
                   <div className="px-5 pt-2 pb-4 space-y-5">
-              {/* Title */}
-              <div className="space-y-1.5">
-                <label className="block text-xs font-medium">রুটিনের নাম</label>
-                <input
-                  type="text"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="যেমন: জুমুআ রুটিন, দৈনিক মাগরিব..."
-                  className="w-full px-3.5 py-2.5 rounded-2xl text-sm outline-none"
-                  style={{
-                    backgroundColor: 'var(--bg-surface)',
-                    color: 'var(--text-primary)',
-                  }}
-                />
-              </div>
-
-              {/* Days of week */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-medium">সাপ্তাহিক দিন</label>
-                  <div className="flex gap-2.5 text-[11px] font-medium">
-                    <button
-                      type="button"
-                      onClick={() => setAssignedDays([0, 1, 2, 3, 4, 5, 6])}
-                      className="cursor-pointer transition-opacity active:opacity-70"
-                      style={{ color: 'var(--accent)' }}
-                    >
-                      প্রতিদিন
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setAssignedDays([5])}
-                      className="cursor-pointer transition-opacity active:opacity-70"
-                      style={{ color: 'var(--accent)' }}
-                    >
-                      শুক্রবার
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setAssignedDays([])}
-                      className="cursor-pointer transition-opacity active:opacity-70"
-                      style={{ color: 'var(--text-muted)' }}
-                    >
-                      ম্যানুয়াল
-                    </button>
-                  </div>
-                </div>
-                <div
-                  className="grid grid-cols-7 gap-1 p-1 rounded-2xl"
-                  style={{ backgroundColor: 'var(--bg-surface)' }}
-                >
-                  {DAY_SHORT_BN.map((dayLabel, idx) => {
-                    const active = assignedDays.includes(idx);
-                    return (
-                      <button
-                        key={dayLabel}
-                        type="button"
-                        onClick={() => toggleDay(idx)}
-                        className="py-2 rounded-xl text-xs font-medium transition-colors cursor-pointer"
+                    {/* Title */}
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-medium">রুটিনের নাম</label>
+                      <input
+                        type="text"
+                        value={title}
+                        onChange={(e) => setTitle(e.target.value)}
+                        placeholder="যেমন: জুমুআ রুটিন, দৈনিক মাগরিব..."
+                        className="w-full px-3.5 py-2.5 rounded-2xl text-sm outline-none"
                         style={{
-                          backgroundColor: active
-                            ? 'var(--accent)'
-                            : 'transparent',
-                          color: active ? 'var(--accent-text)' : 'var(--text-secondary)',
+                          backgroundColor: 'var(--bg-surface)',
+                          color: 'var(--text-primary)',
                         }}
-                      >
-                        {dayLabel}
-                      </button>
-                    );
-                  })}
-                </div>
-                <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                  কোনো দিন নির্বাচন না করলে এটি ম্যানুয়াল রুটিন হিসেবে থাকবে।
-                </p>
-              </div>
+                      />
+                    </div>
 
-              {/* Selected Surahs & Duas */}
-              {items.length > 0 && (
-                <div className="space-y-2">
-                  <label
-                    className="block text-xs font-medium"
-                    style={{ color: 'var(--text-secondary)' }}
-                  >
-                    নির্বাচিত অংশ ({toBanglaDigits(items.length)}টি •{' '}
-                    {formatRoutineSummaryBn(draftSummary)})
-                  </label>
-                  <div className="space-y-2">
-                    {items.map((item, idx) => {
-                      if (item.kind === 'dua') {
-                        const dua = lookupDua(item.duaId);
-                        if (!dua) return null;
-                        const isCustom = isCustomDuaId(dua.id);
-                        const ch = isCustom
-                          ? undefined
-                          : DUA_CHAPTER_MAP[dua.chapterId];
-                        return (
-                          <div
-                            key={item.uid}
-                            className="rounded-2xl px-3.5 py-2.5 text-xs space-y-2"
-                            style={{ backgroundColor: 'var(--bg-surface)' }}
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="font-semibold truncate inline-flex items-center gap-1.5 min-w-0">
-                                <Sparkles
-                                  className="w-3.5 h-3.5 shrink-0"
-                                  style={{ color: 'var(--accent)' }}
-                                />
-                                <span className="truncate">
-                                  {toBanglaDigits(idx + 1)}. {dua.titleBangla}
-                                </span>
-                              </span>
-                              <div className="flex items-center gap-1 shrink-0">
-                                <button
-                                  type="button"
-                                  onClick={() => moveItem(idx, -1)}
-                                  disabled={idx === 0}
-                                  className="p-1 rounded disabled:opacity-30 cursor-pointer"
-                                >
-                                  <ArrowUp className="w-3.5 h-3.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => moveItem(idx, 1)}
-                                  disabled={idx === items.length - 1}
-                                  className="p-1 rounded disabled:opacity-30 cursor-pointer"
-                                >
-                                  <ArrowDown className="w-3.5 h-3.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => removeItem(idx)}
-                                  className="p-1 rounded cursor-pointer"
-                                  style={{ color: 'var(--text-muted)' }}
-                                >
-                                  <X className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
-                            </div>
-
-                            <div className="flex items-center justify-between flex-wrap gap-2">
-                              <span
-                                className="text-[11px] truncate"
-                                style={{ color: 'var(--text-muted)' }}
-                              >
-                                {isCustom
-                                  ? 'আমার দুআ'
-                                  : ch?.titleBangla ?? 'দুআ ও জিকির'}
-                              </span>
-                              <div className="flex items-center gap-1.5 text-[11px]">
-                                <span style={{ color: 'var(--text-muted)' }}>পড়ার সংখ্যা:</span>
-                                <input
-                                  type="text"
-                                  inputMode="numeric"
-                                  value={item.countText}
-                                  onChange={(e) =>
-                                    handleDuaCountChange(idx, e.target.value)
-                                  }
-                                  onBlur={() => normalizeDuaCountOnBlur(idx)}
-                                  aria-label="পড়ার সংখ্যা"
-                                  className="w-14 px-2 py-1 rounded-lg text-center outline-none tabular-nums"
-                                  style={{ backgroundColor: 'var(--bg-elevated)' }}
-                                />
-                                <span>বার</span>
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      }
-
-                      const s = SURAH_MAP[item.surahId];
-                      if (!s) return null;
-                      const isFullSurah =
-                        item.startAyah === 1 && item.endAyah === s.versesCount;
-                      const span = Math.max(1, item.endAyah - item.startAyah + 1);
-                      return (
-                        <div
-                          key={item.uid}
-                          className="rounded-2xl px-3.5 py-2.5 text-xs space-y-2"
-                          style={{ backgroundColor: 'var(--bg-surface)' }}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-semibold truncate">
-                              {toBanglaDigits(idx + 1)}. {s.nameBangla}{' '}
-                              <span
-                                className="font-normal"
-                                style={{ color: 'var(--text-muted)' }}
-                              >
-                                ({toBanglaDigits(span)} আয়াত)
-                              </span>
-                            </span>
-                            <div className="flex items-center gap-1 shrink-0">
-                              <button
-                                type="button"
-                                onClick={() => moveItem(idx, -1)}
-                                disabled={idx === 0}
-                                className="p-1 rounded disabled:opacity-30 cursor-pointer"
-                              >
-                                <ArrowUp className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => moveItem(idx, 1)}
-                                disabled={idx === items.length - 1}
-                                className="p-1 rounded disabled:opacity-30 cursor-pointer"
-                              >
-                                <ArrowDown className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => removeItem(idx)}
-                                className="p-1 rounded cursor-pointer"
-                                style={{ color: 'var(--text-muted)' }}
-                              >
-                                <X className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          </div>
-
-                          {/* Full Surah vs Specific Ayah Range Controls */}
-                          <div className="flex items-center flex-wrap gap-2">
-                            <button
-                              type="button"
-                              onClick={() => setItemFullSurah(idx)}
-                              className="px-2.5 py-1 rounded-xl text-[11px] font-medium cursor-pointer transition-colors"
-                              style={{
-                                backgroundColor: isFullSurah
-                                  ? 'var(--accent)'
-                                  : 'var(--bg-elevated)',
-                                color: isFullSurah
-                                  ? 'var(--accent-text)'
-                                  : 'var(--text-secondary)',
-                              }}
-                            >
-                              সম্পূর্ণ সূরা
-                            </button>
-
-                            <div className="flex items-center gap-1.5 text-[11px]">
-                              <span style={{ color: 'var(--text-muted)' }}>আয়াত:</span>
-                              <input
-                                type="text"
-                                inputMode="numeric"
-                                value={item.startText}
-                                onChange={(e) =>
-                                  handleRangeTextChange(idx, 'start', e.target.value)
-                                }
-                                onBlur={() => normalizeItemRangeOnBlur(idx)}
-                                aria-label="শুরুর আয়াত"
-                                className="w-14 px-2 py-1 rounded-lg text-center outline-none tabular-nums"
-                                style={{ backgroundColor: 'var(--bg-elevated)' }}
-                              />
-                              <span>–</span>
-                              <input
-                                type="text"
-                                inputMode="numeric"
-                                value={item.endText}
-                                onChange={(e) =>
-                                  handleRangeTextChange(idx, 'end', e.target.value)
-                                }
-                                onBlur={() => normalizeItemRangeOnBlur(idx)}
-                                aria-label="শেষ আয়াত"
-                                className="w-14 px-2 py-1 rounded-lg text-center outline-none tabular-nums"
-                                style={{ backgroundColor: 'var(--bg-elevated)' }}
-                              />
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* Surah / Dua Tonal Picker Header */}
-              <div className="space-y-3">
-                <label
-                  className="block text-xs font-medium"
-                  style={{ color: 'var(--text-secondary)' }}
-                >
-                  সূরা বা দুআ যুক্ত করুন
-                </label>
-
-                <UnderlineTabs
-                  value={pickerTab}
-                  onChange={setPickerTab}
-                  ariaLabel="সূরা বা দুআ নির্বাচন"
-                  tabs={[
-                    { id: 'surah', label: 'সূরা', count: toBanglaDigits(SURAHS.length) },
-                    {
-                      id: 'dua',
-                      label: 'দুআ ও জিকির',
-                      count: toBanglaDigits(DUAS.length + customDuaItems.length),
-                    },
-                  ]}
-                />
-
-                <SoftSearchInput
-                  compact
-                  value={pickerQuery}
-                  onChange={setPickerQuery}
-                  placeholder={
-                    pickerTab === 'surah'
-                      ? 'সূরা খুঁজুন (যুক্ত করার পর উপরে আয়াত রেঞ্জ সেট করুন)...'
-                      : 'দুআ বা অধ্যায় খুঁজুন (সাইয়েদুল ইস্তেগফার, ঘুম, রুকইয়া, দরুদ)...'
-                  }
-                />
-              </div>
-            </div>
-
-                {/* Borderless Tonal Picker List */}
-                <div className="flex-1 px-5 pb-4 space-y-1.5">
-                  {pickerTab === 'surah' ? (
-                    filteredSurahs.map((s) => {
-                      const countInList = items.filter(
-                        (it) => it.kind === 'surah' && it.surahId === s.id
-                      ).length;
-                      return (
-                        <div
-                          key={s.id}
-                          className="w-full rounded-2xl flex items-center justify-between px-3.5 py-2.5 text-left text-xs transition-colors"
-                          style={{
-                            backgroundColor:
-                              countInList > 0 ? 'var(--accent-soft)' : 'var(--bg-surface)',
-                          }}
-                        >
+                    {/* Days of week */}
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-medium">সাপ্তাহিক দিন</label>
+                        <div className="flex gap-2.5 text-[11px] font-medium">
                           <button
                             type="button"
-                            onClick={() => toggleSurahInPicker(s.id)}
-                            className="flex-1 flex items-center justify-between gap-2 text-left cursor-pointer"
+                            onClick={() => setAssignedDays([0, 1, 2, 3, 4, 5, 6])}
+                            className="cursor-pointer transition-opacity active:opacity-70"
+                            style={{ color: 'var(--accent)' }}
                           >
-                            <span>
-                              {toBanglaDigits(s.id)}. {s.nameBangla}{' '}
-                              <span style={{ color: 'var(--text-muted)' }}>
-                                ({toBanglaDigits(s.versesCount)})
-                              </span>
-                            </span>
-                            <span
-                              className="font-surah-names font-surah-names-tight text-2xl leading-none select-none"
-                              aria-hidden="true"
-                            >
-                              {String(s.id).padStart(3, '0')}
-                            </span>
+                            প্রতিদিন
                           </button>
-
-                          {countInList > 0 ? (
-                            <div className="flex items-center gap-1.5 shrink-0">
-                              <button
-                                type="button"
-                                onClick={() => addSurahItem(s.id)}
-                                title="একই সূরার আরেকটি আয়াত অংশ যোগ করুন"
-                                className="inline-flex items-center gap-0.5 text-[11px] font-medium px-2 py-0.5 rounded-full cursor-pointer"
-                                style={{
-                                  backgroundColor: 'var(--bg-elevated)',
-                                  color: 'var(--accent)',
-                                }}
-                              >
-                                <Plus className="w-3 h-3" />
-                                অংশ
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => toggleSurahInPicker(s.id)}
-                                title="তালিকা থেকে সরান"
-                                className="inline-flex items-center gap-0.5 text-[11px] font-medium px-1.5 py-0.5 rounded-full cursor-pointer"
-                                style={{
-                                  backgroundColor: 'var(--accent)',
-                                  color: 'var(--accent-text)',
-                                }}
-                              >
-                                <Check className="w-3 h-3" />
-                                {countInList > 1 ? toBanglaDigits(countInList) : ''}
-                              </button>
-                            </div>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => addSurahItem(s.id)}
-                              aria-label={`${s.nameBangla} যুক্ত করুন`}
-                              className="p-1 cursor-pointer shrink-0"
-                              style={{ color: 'var(--text-muted)' }}
-                            >
-                              <Plus className="w-3.5 h-3.5" />
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            onClick={() => setAssignedDays([5])}
+                            className="cursor-pointer transition-opacity active:opacity-70"
+                            style={{ color: 'var(--accent)' }}
+                          >
+                            শুক্রবার
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setAssignedDays([])}
+                            className="cursor-pointer transition-opacity active:opacity-70"
+                            style={{ color: 'var(--text-muted)' }}
+                          >
+                            ম্যানুয়াল
+                          </button>
                         </div>
-                      );
-                    })
-                  ) : groupedDuaCategories.length === 0 &&
-                    filteredCustomDuas.length === 0 ? (
-                    <div
-                      className="px-4 py-8 text-center text-xs"
-                      style={{ color: 'var(--text-muted)' }}
-                    >
-                      কোনো দুআ পাওয়া যায়নি।
+                      </div>
+                      <div
+                        className="grid grid-cols-7 gap-1 p-1 rounded-2xl"
+                        style={{ backgroundColor: 'var(--bg-surface)' }}
+                      >
+                        {DAY_SHORT_BN.map((dayLabel, idx) => {
+                          const active = assignedDays.includes(idx);
+                          return (
+                            <button
+                              key={dayLabel}
+                              type="button"
+                              onClick={() => toggleDay(idx)}
+                              className="py-2 rounded-xl text-xs font-medium transition-colors cursor-pointer"
+                              style={{
+                                backgroundColor: active
+                                  ? 'var(--accent)'
+                                  : 'transparent',
+                                color: active ? 'var(--accent-text)' : 'var(--text-secondary)',
+                              }}
+                            >
+                              {dayLabel}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                        কোনো দিন নির্বাচন না করলে এটি ম্যানুয়াল রুটিন হিসেবে থাকবে।
+                      </p>
                     </div>
-                  ) : (
-                    <>
-                      {/* Clearly Separated Personal "আমার দুআ" Section */}
-                      {filteredCustomDuas.length > 0 && (() => {
-                        const isSearching = pickerQuery.trim().length > 0;
-                        const isCustomExpanded =
-                          isSearching || expandedDuaCategoryId === 'custom';
-                        const customIdsSet = new Set(
-                          filteredCustomDuas.map((d) => d.id)
-                        );
-                        const selectedInCustom = items.filter(
-                          (it) => it.kind === 'dua' && customIdsSet.has(it.duaId)
-                        ).length;
 
+                    {/* Selected Surahs & Duas */}
+                    {items.length > 0 && (
+                      <div className="space-y-2">
+                        <label
+                          className="block text-xs font-medium"
+                          style={{ color: 'var(--text-secondary)' }}
+                        >
+                          নির্বাচিত অংশ ({toBanglaDigits(items.length)}টি •{' '}
+                          {formatRoutineSummaryBn(draftSummary)})
+                        </label>
+                        <div className="space-y-2">
+                          {items.map((item, idx) => {
+                            if (item.kind === 'dua') {
+                              const dua = lookupDua(item.duaId);
+                              if (!dua) return null;
+                              const isCustom = isCustomDuaId(dua.id);
+                              const ch = isCustom
+                                ? undefined
+                                : DUA_CHAPTER_MAP[dua.chapterId];
+                              return (
+                                <div
+                                  key={item.uid}
+                                  className="rounded-2xl px-3.5 py-2.5 text-xs space-y-2"
+                                  style={{ backgroundColor: 'var(--bg-surface)' }}
+                                >
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="font-semibold truncate inline-flex items-center gap-1.5 min-w-0">
+                                      <Sparkles
+                                        className="w-3.5 h-3.5 shrink-0"
+                                        style={{ color: 'var(--accent)' }}
+                                      />
+                                      <span className="truncate">
+                                        {toBanglaDigits(idx + 1)}. {dua.titleBangla}
+                                      </span>
+                                    </span>
+                                    <div className="flex items-center gap-1 shrink-0">
+                                      <button
+                                        type="button"
+                                        onClick={() => moveItem(idx, -1)}
+                                        disabled={idx === 0}
+                                        className="p-1 rounded disabled:opacity-30 cursor-pointer"
+                                      >
+                                        <ArrowUp className="w-3.5 h-3.5" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => moveItem(idx, 1)}
+                                        disabled={idx === items.length - 1}
+                                        className="p-1 rounded disabled:opacity-30 cursor-pointer"
+                                      >
+                                        <ArrowDown className="w-3.5 h-3.5" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => removeItem(idx)}
+                                        className="p-1 rounded cursor-pointer"
+                                        style={{ color: 'var(--text-muted)' }}
+                                      >
+                                        <X className="w-3.5 h-3.5" />
+                                      </button>
+                                    </div>
+                                  </div>
+
+                                  <div className="flex items-center justify-between flex-wrap gap-2">
+                                    <span
+                                      className="text-[11px] truncate"
+                                      style={{ color: 'var(--text-muted)' }}
+                                    >
+                                      {isCustom
+                                        ? 'আমার দুআ'
+                                        : ch?.titleBangla ?? 'দুআ ও জিকির'}
+                                    </span>
+                                    <div className="flex items-center gap-1.5 text-[11px]">
+                                      <span style={{ color: 'var(--text-muted)' }}>পড়ার সংখ্যা:</span>
+                                      <input
+                                        type="text"
+                                        inputMode="numeric"
+                                        value={item.countText}
+                                        onChange={(e) =>
+                                          handleDuaCountChange(idx, e.target.value)
+                                        }
+                                        onBlur={() => normalizeDuaCountOnBlur(idx)}
+                                        aria-label="পড়ার সংখ্যা"
+                                        className="w-14 px-2 py-1 rounded-lg text-center outline-none tabular-nums"
+                                        style={{ backgroundColor: 'var(--bg-elevated)' }}
+                                      />
+                                      <span>বার</span>
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            }
+
+                            const s = SURAH_MAP[item.surahId];
+                            if (!s) return null;
+                            const isFullSurah =
+                              item.startAyah === 1 && item.endAyah === s.versesCount;
+                            const span = Math.max(1, item.endAyah - item.startAyah + 1);
+                            return (
+                              <div
+                                key={item.uid}
+                                className="rounded-2xl px-3.5 py-2.5 text-xs space-y-2"
+                                style={{ backgroundColor: 'var(--bg-surface)' }}
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="font-semibold truncate">
+                                    {toBanglaDigits(idx + 1)}. {s.nameBangla}{' '}
+                                    <span
+                                      className="font-normal"
+                                      style={{ color: 'var(--text-muted)' }}
+                                    >
+                                      ({toBanglaDigits(span)} আয়াত)
+                                    </span>
+                                  </span>
+                                  <div className="flex items-center gap-1 shrink-0">
+                                    <button
+                                      type="button"
+                                      onClick={() => moveItem(idx, -1)}
+                                      disabled={idx === 0}
+                                      className="p-1 rounded disabled:opacity-30 cursor-pointer"
+                                    >
+                                      <ArrowUp className="w-3.5 h-3.5" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => moveItem(idx, 1)}
+                                      disabled={idx === items.length - 1}
+                                      className="p-1 rounded disabled:opacity-30 cursor-pointer"
+                                    >
+                                      <ArrowDown className="w-3.5 h-3.5" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => removeItem(idx)}
+                                      className="p-1 rounded cursor-pointer"
+                                      style={{ color: 'var(--text-muted)' }}
+                                    >
+                                      <X className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                </div>
+
+                                {/* Full Surah vs Specific Ayah Range Controls */}
+                                <div className="flex items-center flex-wrap gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => setItemFullSurah(idx)}
+                                    className="px-2.5 py-1 rounded-xl text-[11px] font-medium cursor-pointer transition-colors"
+                                    style={{
+                                      backgroundColor: isFullSurah
+                                        ? 'var(--accent)'
+                                        : 'var(--bg-elevated)',
+                                      color: isFullSurah
+                                        ? 'var(--accent-text)'
+                                        : 'var(--text-secondary)',
+                                    }}
+                                  >
+                                    সম্পূর্ণ সূরা
+                                  </button>
+
+                                  <div className="flex items-center gap-1.5 text-[11px]">
+                                    <span style={{ color: 'var(--text-muted)' }}>আয়াত:</span>
+                                    <input
+                                      type="text"
+                                      inputMode="numeric"
+                                      value={item.startText}
+                                      onChange={(e) =>
+                                        handleRangeTextChange(idx, 'start', e.target.value)
+                                      }
+                                      onBlur={() => normalizeItemRangeOnBlur(idx)}
+                                      aria-label="শুরুর আয়াত"
+                                      className="w-14 px-2 py-1 rounded-lg text-center outline-none tabular-nums"
+                                      style={{ backgroundColor: 'var(--bg-elevated)' }}
+                                    />
+                                    <span>–</span>
+                                    <input
+                                      type="text"
+                                      inputMode="numeric"
+                                      value={item.endText}
+                                      onChange={(e) =>
+                                        handleRangeTextChange(idx, 'end', e.target.value)
+                                      }
+                                      onBlur={() => normalizeItemRangeOnBlur(idx)}
+                                      aria-label="শেষ আয়াত"
+                                      className="w-14 px-2 py-1 rounded-lg text-center outline-none tabular-nums"
+                                      style={{ backgroundColor: 'var(--bg-elevated)' }}
+                                    />
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Surah / Dua Tonal Picker Header */}
+                    <div className="space-y-3">
+                      <label
+                        className="block text-xs font-medium"
+                        style={{ color: 'var(--text-secondary)' }}
+                      >
+                        সূরা বা দুআ যুক্ত করুন
+                      </label>
+
+                      <UnderlineTabs
+                        value={pickerTab}
+                        onChange={setPickerTab}
+                        ariaLabel="সূরা বা দুআ নির্বাচন"
+                        tabs={[
+                          { id: 'surah', label: 'সূরা', count: toBanglaDigits(SURAHS.length) },
+                          {
+                            id: 'dua',
+                            label: 'দুআ ও জিকির',
+                            count: toBanglaDigits(DUAS.length + customDuaItems.length),
+                          },
+                        ]}
+                      />
+
+                      <SoftSearchInput
+                        compact
+                        value={pickerQuery}
+                        onChange={setPickerQuery}
+                        placeholder={
+                          pickerTab === 'surah'
+                            ? 'সূরা খুঁজুন (যুক্ত করার পর উপরে আয়াত রেঞ্জ সেট করুন)...'
+                            : 'দুআ বা অধ্যায় খুঁজুন (সাইয়েদুল ইস্তেগফার, ঘুম, রুকইয়া, দরুদ)...'
+                        }
+                      />
+                    </div>
+                  </div>
+
+                  {/* Borderless Tonal Picker List */}
+                  <div className="flex-1 px-5 pb-4 space-y-1.5">
+                    {pickerTab === 'surah' ? (
+                      filteredSurahs.map((s) => {
+                        const countInList = items.filter(
+                          (it) => it.kind === 'surah' && it.surahId === s.id
+                        ).length;
                         return (
                           <div
-                            className="rounded-2xl overflow-hidden border"
+                            key={s.id}
+                            className="w-full rounded-2xl flex items-center justify-between px-3.5 py-2.5 text-left text-xs transition-colors"
                             style={{
-                              backgroundColor: 'var(--bg-surface)',
-                              borderColor:
-                                'color-mix(in srgb, var(--accent) 28%, var(--border-subtle))',
+                              backgroundColor:
+                                countInList > 0 ? 'var(--accent-soft)' : 'var(--bg-surface)',
                             }}
                           >
                             <button
                               type="button"
-                              onClick={() =>
-                                setExpandedDuaCategoryId((prev) =>
-                                  prev === 'custom' ? null : 'custom'
-                                )
-                              }
-                              aria-expanded={isCustomExpanded}
-                              className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left cursor-pointer transition-colors"
+                              onClick={() => toggleSurahInPicker(s.id)}
+                              className="flex-1 flex items-center justify-between gap-2 text-left cursor-pointer"
                             >
-                              <div className="min-w-0 flex-1">
-                                <div className="text-xs font-semibold leading-snug flex items-center gap-1.5">
-                                  <Sparkles
-                                    className="w-3.5 h-3.5 shrink-0"
-                                    style={{ color: 'var(--accent)' }}
-                                  />
-                                  <span>আমার দুআ</span>
-                                  <span
-                                    className="text-[10px] font-medium px-1.5 py-0.5 rounded-full"
-                                    style={{
-                                      backgroundColor: 'var(--accent-soft)',
-                                      color: 'var(--accent)',
-                                    }}
-                                  >
-                                    ব্যক্তিগত
-                                  </span>
-                                </div>
-                                <div
-                                  className="text-[11px] mt-0.5 flex items-center gap-1.5 flex-wrap"
-                                  style={{ color: 'var(--text-muted)' }}
-                                >
-                                  <span>
-                                    {toBanglaDigits(filteredCustomDuas.length)}টি ব্যক্তিগত দুআ
-                                  </span>
-                                  {selectedInCustom > 0 && (
-                                    <span
-                                      className="font-semibold"
-                                      style={{ color: 'var(--accent)' }}
-                                    >
-                                      • {toBanglaDigits(selectedInCustom)}টি নির্বাচিত
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-
-                              <ChevronDown
-                                className={`w-4 h-4 shrink-0 transition-transform duration-200 ${
-                                  isCustomExpanded ? 'rotate-180' : ''
-                                }`}
-                                style={{ color: 'var(--text-muted)' }}
-                              />
+                              <span>
+                                {toBanglaDigits(s.id)}. {s.nameBangla}{' '}
+                                <span style={{ color: 'var(--text-muted)' }}>
+                                  ({toBanglaDigits(s.versesCount)})
+                                </span>
+                              </span>
+                              <span
+                                className="font-surah-names font-surah-names-tight text-2xl leading-none select-none"
+                                aria-hidden="true"
+                              >
+                                {String(s.id).padStart(3, '0')}
+                              </span>
                             </button>
 
-                            {isCustomExpanded && (
-                              <div className="px-2.5 pb-2.5 space-y-1.5">
-                                {filteredCustomDuas.map((dua) => {
-                                  const countInList = items.filter(
-                                    (it) => it.kind === 'dua' && it.duaId === dua.id
-                                  ).length;
-                                  return (
-                                    <div
-                                      key={dua.id}
-                                      className="w-full rounded-xl flex items-center justify-between gap-3 px-3 py-2.5 text-left text-xs transition-colors"
-                                      style={{
-                                        backgroundColor:
-                                          countInList > 0
-                                            ? 'var(--accent-soft)'
-                                            : 'var(--bg-elevated)',
-                                      }}
-                                    >
-                                      <button
-                                        type="button"
-                                        onClick={() => toggleDuaInPicker(dua.id)}
-                                        className="flex-1 min-w-0 text-left cursor-pointer space-y-0.5"
-                                      >
-                                        <div className="font-medium leading-snug">
-                                          {dua.titleBangla}
-                                        </div>
-                                        {dua.repeatCount && dua.repeatCount > 1 && (
-                                          <div
-                                            className="text-[11px]"
-                                            style={{ color: 'var(--text-muted)' }}
-                                          >
-                                            {toBanglaDigits(dua.repeatCount)} বার
-                                          </div>
-                                        )}
-                                      </button>
-
-                                      {countInList > 0 ? (
-                                        <button
-                                          type="button"
-                                          onClick={() => toggleDuaInPicker(dua.id)}
-                                          title="তালিকা থেকে সরান"
-                                          className="inline-flex items-center gap-0.5 text-[11px] font-medium px-1.5 py-0.5 rounded-full shrink-0 cursor-pointer"
-                                          style={{
-                                            backgroundColor: 'var(--accent)',
-                                            color: 'var(--accent-text)',
-                                          }}
-                                        >
-                                          <Check className="w-3 h-3" />
-                                        </button>
-                                      ) : (
-                                        <button
-                                          type="button"
-                                          onClick={() => addDuaItem(dua.id)}
-                                          aria-label={`${dua.titleBangla} যুক্ত করুন`}
-                                          className="p-1 cursor-pointer shrink-0"
-                                          style={{ color: 'var(--text-muted)' }}
-                                        >
-                                          <Plus className="w-3.5 h-3.5" />
-                                        </button>
-                                      )}
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })()}
-
-                      {groupedDuaCategories.map(({ chapter, duas }) => {
-                      const isSearching = pickerQuery.trim().length > 0;
-                      const isExpanded =
-                        isSearching || expandedDuaCategoryId === chapter.id;
-                      const chapterDuaIds = new Set(duas.map((d) => d.id));
-                      const selectedInChapter = items.filter(
-                        (it) => it.kind === 'dua' && chapterDuaIds.has(it.duaId)
-                      ).length;
-
-                      return (
-                        <div
-                          key={chapter.id}
-                          className="rounded-2xl overflow-hidden"
-                          style={{ backgroundColor: 'var(--bg-surface)' }}
-                        >
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setExpandedDuaCategoryId((prev) =>
-                                prev === chapter.id ? null : chapter.id
-                              )
-                            }
-                            aria-expanded={isExpanded}
-                            className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left cursor-pointer transition-colors"
-                          >
-                            <div className="min-w-0 flex-1">
-                              <div className="text-xs font-medium leading-snug">
-                                {chapter.titleBangla}
-                              </div>
-                              <div
-                                className="text-[11px] mt-0.5 flex items-center gap-1.5 flex-wrap"
-                                style={{ color: 'var(--text-muted)' }}
-                              >
-                                <span>{toBanglaDigits(duas.length)}টি দুআ</span>
-                                {selectedInChapter > 0 && (
-                                  <span
-                                    className="font-semibold"
-                                    style={{ color: 'var(--accent)' }}
-                                  >
-                                    • {toBanglaDigits(selectedInChapter)}টি নির্বাচিত
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-
-                            <ChevronDown
-                              className={`w-4 h-4 shrink-0 transition-transform duration-200 ${
-                                isExpanded ? 'rotate-180' : ''
-                              }`}
-                              style={{ color: 'var(--text-muted)' }}
-                            />
-                          </button>
-
-                          {isExpanded && (
-                            <div className="px-2.5 pb-2.5 space-y-1.5">
-                              {chapter.id === 10 && !isSearching && (
+                            {countInList > 0 ? (
+                              <div className="flex items-center gap-1.5 shrink-0">
                                 <button
                                   type="button"
-                                  onClick={() =>
-                                    addBulkDuas(
-                                      RUQYAH_QURAN_ITEM_IDS,
-                                      'রুকইয়া অংশ',
-                                      'সব রুকইয়া আয়াত ইতিমধ্যে তালিকায় রয়েছে'
-                                    )
-                                  }
-                                  className="w-full py-2 px-3 rounded-xl text-[11px] font-medium flex items-center justify-center gap-1.5 cursor-pointer"
+                                  onClick={() => addSurahItem(s.id)}
+                                  title="একই সূরার আরেকটি আয়াত অংশ যোগ করুন"
+                                  className="inline-flex items-center gap-0.5 text-[11px] font-medium px-2 py-0.5 rounded-full cursor-pointer"
                                   style={{
-                                    backgroundColor: 'var(--accent-soft)',
+                                    backgroundColor: 'var(--bg-elevated)',
                                     color: 'var(--accent)',
                                   }}
                                 >
-                                  <Plus className="w-3.5 h-3.5" />
-                                  সব রুকইয়া আয়াত একসাথে যুক্ত করুন (২০টি)
+                                  <Plus className="w-3 h-3" />
+                                  অংশ
                                 </button>
-                              )}
+                                <button
+                                  type="button"
+                                  onClick={() => toggleSurahInPicker(s.id)}
+                                  title="তালিকা থেকে সরান"
+                                  className="inline-flex items-center gap-0.5 text-[11px] font-medium px-1.5 py-0.5 rounded-full cursor-pointer"
+                                  style={{
+                                    backgroundColor: 'var(--accent)',
+                                    color: 'var(--accent-text)',
+                                  }}
+                                >
+                                  <Check className="w-3 h-3" />
+                                  {countInList > 1 ? toBanglaDigits(countInList) : ''}
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => addSurahItem(s.id)}
+                                aria-label={`${s.nameBangla} যুক্ত করুন`}
+                                className="p-1 cursor-pointer shrink-0"
+                                style={{ color: 'var(--text-muted)' }}
+                              >
+                                <Plus className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })
+                    ) : groupedDuaCategories.length === 0 &&
+                      filteredCustomDuas.length === 0 ? (
+                      <div
+                        className="px-4 py-8 text-center text-xs"
+                        style={{ color: 'var(--text-muted)' }}
+                      >
+                        কোনো দুআ পাওয়া যায়নি।
+                      </div>
+                    ) : (
+                      <>
+                        {/* Clearly Separated Personal "আমার দুআ" Section */}
+                        {filteredCustomDuas.length > 0 && (() => {
+                          const isSearching = pickerQuery.trim().length > 0;
+                          const isCustomExpanded =
+                            isSearching || expandedDuaCategoryId === 'custom';
+                          const customIdsSet = new Set(
+                            filteredCustomDuas.map((d) => d.id)
+                          );
+                          const selectedInCustom = items.filter(
+                            (it) => it.kind === 'dua' && customIdsSet.has(it.duaId)
+                          ).length;
 
-                              {chapter.id === 13 && !isSearching && (
-                                <div className="flex flex-wrap gap-1.5">
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      addBulkDuas(
-                                        SALAH_COMMON_DUA_IDS,
-                                        'নামাজ পরবর্তী সাধারণ আমল',
-                                        'সব সাধারণ আমল ইতিমধ্যে তালিকায় রয়েছে'
-                                      )
-                                    }
-                                    className="flex-1 min-w-[140px] py-2 px-2.5 rounded-xl text-[11px] font-medium flex items-center justify-center gap-1 cursor-pointer"
-                                    style={{
-                                      backgroundColor: 'var(--accent-soft)',
-                                      color: 'var(--accent)',
-                                    }}
-                                  >
-                                    <Plus className="w-3.5 h-3.5 shrink-0" />
-                                    ৫ ওয়াক্ত সাধারণ (১০টি)
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      addBulkDuas(
-                                        SALAH_FAJR_SPECIAL_IDS,
-                                        'ফজরের বিশেষ আমল',
-                                        'ফজরের বিশেষ আমলগুলো ইতিমধ্যে তালিকায় রয়েছে'
-                                      )
-                                    }
-                                    className="py-2 px-2.5 rounded-xl text-[11px] font-medium flex items-center justify-center gap-1 cursor-pointer"
-                                    style={{
-                                      backgroundColor: 'var(--bg-elevated)',
-                                      color: 'var(--accent)',
-                                    }}
-                                  >
-                                    <Plus className="w-3.5 h-3.5 shrink-0" />
-                                    ফজর ({toBanglaDigits(SALAH_FAJR_SPECIAL_IDS.length)}টি)
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      addBulkDuas(
-                                        SALAH_MAGHRIB_SPECIAL_IDS,
-                                        'মাগরিবের বিশেষ আমল',
-                                        'মাগরিবের বিশেষ আমলগুলো ইতিমধ্যে তালিকায় রয়েছে'
-                                      )
-                                    }
-                                    className="py-2 px-2.5 rounded-xl text-[11px] font-medium flex items-center justify-center gap-1 cursor-pointer"
-                                    style={{
-                                      backgroundColor: 'var(--bg-elevated)',
-                                      color: 'var(--accent)',
-                                    }}
-                                  >
-                                    <Plus className="w-3.5 h-3.5 shrink-0" />
-                                    মাগরিব (২টি)
-                                  </button>
-                                </div>
-                              )}
-
-                              {duas.map((dua) => {
-                                const countInList = items.filter(
-                                  (it) => it.kind === 'dua' && it.duaId === dua.id
-                                ).length;
-                                return (
-                                  <div
-                                    key={dua.id}
-                                    className="w-full rounded-xl flex items-center justify-between gap-3 px-3 py-2.5 text-left text-xs transition-colors"
-                                    style={{
-                                      backgroundColor:
-                                        countInList > 0
-                                          ? 'var(--accent-soft)'
-                                          : 'var(--bg-elevated)',
-                                    }}
-                                  >
-                                    <button
-                                      type="button"
-                                      onClick={() => toggleDuaInPicker(dua.id)}
-                                      className="flex-1 min-w-0 text-left cursor-pointer space-y-0.5"
+                          return (
+                            <div
+                              className="rounded-2xl overflow-hidden border"
+                              style={{
+                                backgroundColor: 'var(--bg-surface)',
+                                borderColor:
+                                  'color-mix(in srgb, var(--accent) 28%, var(--border-subtle))',
+                              }}
+                            >
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setExpandedDuaCategoryId((prev) =>
+                                    prev === 'custom' ? null : 'custom'
+                                  )
+                                }
+                                aria-expanded={isCustomExpanded}
+                                className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left cursor-pointer transition-colors"
+                              >
+                                <div className="min-w-0 flex-1">
+                                  <div className="text-xs font-semibold leading-snug flex items-center gap-1.5">
+                                    <Sparkles
+                                      className="w-3.5 h-3.5 shrink-0"
+                                      style={{ color: 'var(--accent)' }}
+                                    />
+                                    <span>আমার দুআ</span>
+                                    <span
+                                      className="text-[10px] font-medium px-1.5 py-0.5 rounded-full"
+                                      style={{
+                                        backgroundColor: 'var(--accent-soft)',
+                                        color: 'var(--accent)',
+                                      }}
                                     >
-                                      <div className="font-medium leading-snug">
-                                        {dua.titleBangla}
-                                      </div>
-                                      {dua.repeatCount && dua.repeatCount > 1 && (
-                                        <div
-                                          className="text-[11px]"
-                                          style={{ color: 'var(--text-muted)' }}
-                                        >
-                                          {toBanglaDigits(dua.repeatCount)} বার
-                                        </div>
-                                      )}
-                                    </button>
-
-                                    {countInList > 0 ? (
-                                      <button
-                                        type="button"
-                                        onClick={() => toggleDuaInPicker(dua.id)}
-                                        title="তালিকা থেকে সরান"
-                                        className="inline-flex items-center gap-0.5 text-[11px] font-medium px-1.5 py-0.5 rounded-full shrink-0 cursor-pointer"
-                                        style={{
-                                          backgroundColor: 'var(--accent)',
-                                          color: 'var(--accent-text)',
-                                        }}
+                                      ব্যক্তিগত
+                                    </span>
+                                  </div>
+                                  <div
+                                    className="text-[11px] mt-0.5 flex items-center gap-1.5 flex-wrap"
+                                    style={{ color: 'var(--text-muted)' }}
+                                  >
+                                    <span>
+                                      {toBanglaDigits(filteredCustomDuas.length)}টি ব্যক্তিগত দুআ
+                                    </span>
+                                    {selectedInCustom > 0 && (
+                                      <span
+                                        className="font-semibold"
+                                        style={{ color: 'var(--accent)' }}
                                       >
-                                        <Check className="w-3 h-3" />
-                                      </button>
-                                    ) : (
-                                      <button
-                                        type="button"
-                                        onClick={() => addDuaItem(dua.id)}
-                                        aria-label={`${dua.titleBangla} যুক্ত করুন`}
-                                        className="p-1 cursor-pointer shrink-0"
-                                        style={{ color: 'var(--text-muted)' }}
-                                      >
-                                        <Plus className="w-3.5 h-3.5" />
-                                      </button>
+                                        • {toBanglaDigits(selectedInCustom)}টি নির্বাচিত
+                                      </span>
                                     )}
                                   </div>
-                                );
-                              })}
+                                </div>
+
+                                <ChevronDown
+                                  className={`w-4 h-4 shrink-0 transition-transform duration-200 ${isCustomExpanded ? 'rotate-180' : ''
+                                    }`}
+                                  style={{ color: 'var(--text-muted)' }}
+                                />
+                              </button>
+
+                              {isCustomExpanded && (
+                                <div className="px-2.5 pb-2.5 space-y-1.5">
+                                  {filteredCustomDuas.map((dua) => {
+                                    const countInList = items.filter(
+                                      (it) => it.kind === 'dua' && it.duaId === dua.id
+                                    ).length;
+                                    return (
+                                      <div
+                                        key={dua.id}
+                                        className="w-full rounded-xl flex items-center justify-between gap-3 px-3 py-2.5 text-left text-xs transition-colors"
+                                        style={{
+                                          backgroundColor:
+                                            countInList > 0
+                                              ? 'var(--accent-soft)'
+                                              : 'var(--bg-elevated)',
+                                        }}
+                                      >
+                                        <button
+                                          type="button"
+                                          onClick={() => toggleDuaInPicker(dua.id)}
+                                          className="flex-1 min-w-0 text-left cursor-pointer space-y-0.5"
+                                        >
+                                          <div className="font-medium leading-snug">
+                                            {dua.titleBangla}
+                                          </div>
+                                          {dua.repeatCount && dua.repeatCount > 1 && (
+                                            <div
+                                              className="text-[11px]"
+                                              style={{ color: 'var(--text-muted)' }}
+                                            >
+                                              {toBanglaDigits(dua.repeatCount)} বার
+                                            </div>
+                                          )}
+                                        </button>
+
+                                        {countInList > 0 ? (
+                                          <button
+                                            type="button"
+                                            onClick={() => toggleDuaInPicker(dua.id)}
+                                            title="তালিকা থেকে সরান"
+                                            className="inline-flex items-center gap-0.5 text-[11px] font-medium px-1.5 py-0.5 rounded-full shrink-0 cursor-pointer"
+                                            style={{
+                                              backgroundColor: 'var(--accent)',
+                                              color: 'var(--accent-text)',
+                                            }}
+                                          >
+                                            <Check className="w-3 h-3" />
+                                          </button>
+                                        ) : (
+                                          <button
+                                            type="button"
+                                            onClick={() => addDuaItem(dua.id)}
+                                            aria-label={`${dua.titleBangla} যুক্ত করুন`}
+                                            className="p-1 cursor-pointer shrink-0"
+                                            style={{ color: 'var(--text-muted)' }}
+                                          >
+                                            <Plus className="w-3.5 h-3.5" />
+                                          </button>
+                                        )}
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              )}
                             </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                    </>
-                  )}
+                          );
+                        })()}
+
+                        {groupedDuaCategories.map(({ chapter, duas }) => {
+                          const isSearching = pickerQuery.trim().length > 0;
+                          const isExpanded =
+                            isSearching || expandedDuaCategoryId === chapter.id;
+                          const chapterDuaIds = new Set(duas.map((d) => d.id));
+                          const selectedInChapter = items.filter(
+                            (it) => it.kind === 'dua' && chapterDuaIds.has(it.duaId)
+                          ).length;
+
+                          return (
+                            <div
+                              key={chapter.id}
+                              className="rounded-2xl overflow-hidden"
+                              style={{ backgroundColor: 'var(--bg-surface)' }}
+                            >
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setExpandedDuaCategoryId((prev) =>
+                                    prev === chapter.id ? null : chapter.id
+                                  )
+                                }
+                                aria-expanded={isExpanded}
+                                className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left cursor-pointer transition-colors"
+                              >
+                                <div className="min-w-0 flex-1">
+                                  <div className="text-xs font-medium leading-snug">
+                                    {chapter.titleBangla}
+                                  </div>
+                                  <div
+                                    className="text-[11px] mt-0.5 flex items-center gap-1.5 flex-wrap"
+                                    style={{ color: 'var(--text-muted)' }}
+                                  >
+                                    <span>{toBanglaDigits(duas.length)}টি দুআ</span>
+                                    {selectedInChapter > 0 && (
+                                      <span
+                                        className="font-semibold"
+                                        style={{ color: 'var(--accent)' }}
+                                      >
+                                        • {toBanglaDigits(selectedInChapter)}টি নির্বাচিত
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+
+                                <ChevronDown
+                                  className={`w-4 h-4 shrink-0 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''
+                                    }`}
+                                  style={{ color: 'var(--text-muted)' }}
+                                />
+                              </button>
+
+                              {isExpanded && (
+                                <div className="px-2.5 pb-2.5 space-y-1.5">
+                                  {chapter.id === 10 && !isSearching && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        addBulkDuas(
+                                          RUQYAH_QURAN_ITEM_IDS,
+                                          'রুকইয়া অংশ',
+                                          'সব রুকইয়া আয়াত ইতিমধ্যে তালিকায় রয়েছে'
+                                        )
+                                      }
+                                      className="w-full py-2 px-3 rounded-xl text-[11px] font-medium flex items-center justify-center gap-1.5 cursor-pointer"
+                                      style={{
+                                        backgroundColor: 'var(--accent-soft)',
+                                        color: 'var(--accent)',
+                                      }}
+                                    >
+                                      <Plus className="w-3.5 h-3.5" />
+                                      সব রুকইয়া আয়াত একসাথে যুক্ত করুন (২০টি)
+                                    </button>
+                                  )}
+
+                                  {chapter.id === 13 && !isSearching && (
+                                    <div className="flex flex-wrap gap-1.5">
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          addBulkDuas(
+                                            SALAH_COMMON_DUA_IDS,
+                                            'নামাজ পরবর্তী সাধারণ আমল',
+                                            'সব সাধারণ আমল ইতিমধ্যে তালিকায় রয়েছে'
+                                          )
+                                        }
+                                        className="flex-1 min-w-[140px] py-2 px-2.5 rounded-xl text-[11px] font-medium flex items-center justify-center gap-1 cursor-pointer"
+                                        style={{
+                                          backgroundColor: 'var(--accent-soft)',
+                                          color: 'var(--accent)',
+                                        }}
+                                      >
+                                        <Plus className="w-3.5 h-3.5 shrink-0" />
+                                        ৫ ওয়াক্ত সাধারণ (১০টি)
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          addBulkDuas(
+                                            SALAH_FAJR_SPECIAL_IDS,
+                                            'ফজরের বিশেষ আমল',
+                                            'ফজরের বিশেষ আমলগুলো ইতিমধ্যে তালিকায় রয়েছে'
+                                          )
+                                        }
+                                        className="py-2 px-2.5 rounded-xl text-[11px] font-medium flex items-center justify-center gap-1 cursor-pointer"
+                                        style={{
+                                          backgroundColor: 'var(--bg-elevated)',
+                                          color: 'var(--accent)',
+                                        }}
+                                      >
+                                        <Plus className="w-3.5 h-3.5 shrink-0" />
+                                        ফজর ({toBanglaDigits(SALAH_FAJR_SPECIAL_IDS.length)}টি)
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          addBulkDuas(
+                                            SALAH_MAGHRIB_SPECIAL_IDS,
+                                            'মাগরিবের বিশেষ আমল',
+                                            'মাগরিবের বিশেষ আমলগুলো ইতিমধ্যে তালিকায় রয়েছে'
+                                          )
+                                        }
+                                        className="py-2 px-2.5 rounded-xl text-[11px] font-medium flex items-center justify-center gap-1 cursor-pointer"
+                                        style={{
+                                          backgroundColor: 'var(--bg-elevated)',
+                                          color: 'var(--accent)',
+                                        }}
+                                      >
+                                        <Plus className="w-3.5 h-3.5 shrink-0" />
+                                        মাগরিব (২টি)
+                                      </button>
+                                    </div>
+                                  )}
+
+                                  {duas.map((dua) => {
+                                    const countInList = items.filter(
+                                      (it) => it.kind === 'dua' && it.duaId === dua.id
+                                    ).length;
+                                    return (
+                                      <div
+                                        key={dua.id}
+                                        className="w-full rounded-xl flex items-center justify-between gap-3 px-3 py-2.5 text-left text-xs transition-colors"
+                                        style={{
+                                          backgroundColor:
+                                            countInList > 0
+                                              ? 'var(--accent-soft)'
+                                              : 'var(--bg-elevated)',
+                                        }}
+                                      >
+                                        <button
+                                          type="button"
+                                          onClick={() => toggleDuaInPicker(dua.id)}
+                                          className="flex-1 min-w-0 text-left cursor-pointer space-y-0.5"
+                                        >
+                                          <div className="font-medium leading-snug">
+                                            {dua.titleBangla}
+                                          </div>
+                                          {dua.repeatCount && dua.repeatCount > 1 && (
+                                            <div
+                                              className="text-[11px]"
+                                              style={{ color: 'var(--text-muted)' }}
+                                            >
+                                              {toBanglaDigits(dua.repeatCount)} বার
+                                            </div>
+                                          )}
+                                        </button>
+
+                                        {countInList > 0 ? (
+                                          <button
+                                            type="button"
+                                            onClick={() => toggleDuaInPicker(dua.id)}
+                                            title="তালিকা থেকে সরান"
+                                            className="inline-flex items-center gap-0.5 text-[11px] font-medium px-1.5 py-0.5 rounded-full shrink-0 cursor-pointer"
+                                            style={{
+                                              backgroundColor: 'var(--accent)',
+                                              color: 'var(--accent-text)',
+                                            }}
+                                          >
+                                            <Check className="w-3 h-3" />
+                                          </button>
+                                        ) : (
+                                          <button
+                                            type="button"
+                                            onClick={() => addDuaItem(dua.id)}
+                                            aria-label={`${dua.titleBangla} যুক্ত করুন`}
+                                            className="p-1 cursor-pointer shrink-0"
+                                            style={{ color: 'var(--text-muted)' }}
+                                          >
+                                            <Plus className="w-3.5 h-3.5" />
+                                          </button>
+                                        )}
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </>
+                    )}
                   </div>
                 </div>
               </div>

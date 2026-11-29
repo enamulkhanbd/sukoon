@@ -1176,6 +1176,198 @@ export function computeRoutineProgressMetrics(
   return { completedUnits, totalUnits, percentage };
 }
 
+/**
+ * Pure helper that remaps today's RoutineProgress (completed indexes, earned counts,
+ * manual grants, and last-read pointer) after a routine's item list changes via
+ * user editing or applying a published template update.
+ */
+export function computeRemappedRoutineProgress(params: {
+  prevRoutine: Pick<Routine, 'surahIds' | 'items'>;
+  nextRoutine: Pick<Routine, 'id' | 'surahIds' | 'items'>;
+  existingProg: RoutineProgress;
+  now?: number;
+}): RoutineProgress | null {
+  const { prevRoutine, nextRoutine, existingProg, now = Date.now() } = params;
+  const oldItems = getRoutineItems(prevRoutine);
+  const normalized = getRoutineItems(nextRoutine);
+  const oldCompletedSet = new Set(
+    getCompletedItemIndexes(prevRoutine, existingProg)
+  );
+
+  const remappedCompleted: number[] = [];
+  const remappedEarnedDhikir: Record<string, number> = {};
+  const remappedEarnedDuas: Record<string, number> = {};
+  const remappedEarnedAyahs: Record<string, number> = {};
+  const remappedManualGranted: Record<string, RoutineItemManualGrant> = {};
+  const usedNew = new Set<number>();
+
+  for (let oldIdx = 0; oldIdx < oldItems.length; oldIdx++) {
+    const oldIt = oldItems[oldIdx];
+    if (!oldIt) continue;
+    const matchedNewIdx = normalized.findIndex((newIt, idx) => {
+      if (usedNew.has(idx)) return false;
+      if (oldIt.kind === 'dua' && newIt.kind === 'dua') {
+        return oldIt.duaId === newIt.duaId;
+      }
+      if (oldIt.kind === 'surah' && newIt.kind === 'surah') {
+        return (
+          oldIt.surahId === newIt.surahId &&
+          oldIt.startAyah === newIt.startAyah &&
+          oldIt.endAyah === newIt.endAyah
+        );
+      }
+      return false;
+    });
+    if (matchedNewIdx === -1) continue;
+    usedNew.add(matchedNewIdx);
+    const oldKey = String(oldIdx);
+    const newKey = String(matchedNewIdx);
+    if (oldCompletedSet.has(oldIdx)) {
+      remappedCompleted.push(matchedNewIdx);
+    }
+    if (existingProg.itemEarnedDhikir?.[oldKey]) {
+      remappedEarnedDhikir[newKey] = existingProg.itemEarnedDhikir[oldKey];
+    }
+    if (existingProg.itemEarnedDuas?.[oldKey]) {
+      remappedEarnedDuas[newKey] = existingProg.itemEarnedDuas[oldKey];
+    }
+    if (existingProg.itemEarnedAyahs?.[oldKey]) {
+      remappedEarnedAyahs[newKey] = existingProg.itemEarnedAyahs[oldKey];
+    }
+    if (existingProg.manualGrantedByItem?.[oldKey]) {
+      remappedManualGranted[newKey] = existingProg.manualGrantedByItem[oldKey];
+    }
+  }
+  remappedCompleted.sort((a, b) => a - b);
+
+  let matchedLastIdx = -1;
+  if (existingProg.lastReadDuaId) {
+    matchedLastIdx = normalized.findIndex(
+      (it) => it.kind === 'dua' && it.duaId === existingProg.lastReadDuaId
+    );
+  } else if (existingProg.lastReadSurah > 0) {
+    matchedLastIdx = normalized.findIndex(
+      (it) =>
+        it.kind === 'surah' &&
+        it.surahId === existingProg.lastReadSurah &&
+        existingProg.lastReadAyah >= it.startAyah &&
+        existingProg.lastReadAyah <= it.endAyah
+    );
+  }
+
+  const hasAnyEarned =
+    Object.keys(remappedEarnedDhikir).length > 0 ||
+    Object.keys(remappedEarnedDuas).length > 0 ||
+    Object.keys(remappedEarnedAyahs).length > 0 ||
+    Object.keys(remappedManualGranted).length > 0;
+
+  if (matchedLastIdx === -1 && remappedCompleted.length === 0 && !hasAnyEarned) {
+    return null;
+  }
+
+  const partialSurah =
+    matchedLastIdx !== -1 &&
+    normalized[matchedLastIdx]?.kind === 'surah' &&
+    !remappedCompleted.includes(matchedLastIdx)
+      ? { itemIndex: matchedLastIdx, ayahNumber: existingProg.lastReadAyah }
+      : undefined;
+  const { completedUnits, totalUnits, percentage } =
+    computeRoutineProgressMetrics(nextRoutine, remappedCompleted, partialSurah);
+
+  return {
+    routineId: nextRoutine.id,
+    dayKey: existingProg.dayKey,
+    lastReadItemIndex: matchedLastIdx !== -1 ? matchedLastIdx : undefined,
+    lastReadSurah: matchedLastIdx !== -1 ? existingProg.lastReadSurah : 0,
+    lastReadAyah: matchedLastIdx !== -1 ? existingProg.lastReadAyah : 0,
+    lastReadDuaId: matchedLastIdx !== -1 ? existingProg.lastReadDuaId : undefined,
+    lastItemCompleted:
+      matchedLastIdx !== -1 && remappedCompleted.includes(matchedLastIdx),
+    completedItemIndexes: remappedCompleted,
+    itemEarnedDhikir: remappedEarnedDhikir,
+    itemEarnedDuas: remappedEarnedDuas,
+    itemEarnedAyahs: remappedEarnedAyahs,
+    manualGrantedByItem: remappedManualGranted,
+    completedAyahsCount: completedUnits,
+    totalAyahsCount: totalUnits,
+    percentage,
+    lastUpdated: now,
+  };
+}
+
+/**
+ * Remaps or clears `routineProgress` and reconciles today's `readingHistory.routinesCompleted`
+ * whenever an existing routine's items change (user edit or template update).
+ */
+export async function remapRoutineProgressAfterItemUpdate(params: {
+  prevRoutine?: Routine;
+  nextRoutine: Routine;
+  currentDayKey?: string;
+  location?: FastingLocation;
+  method?: FastingCalculationMethod;
+}): Promise<void> {
+  const {
+    prevRoutine,
+    nextRoutine,
+    currentDayKey = getTodayDateKey(),
+    location = activeIslamicLocation,
+    method = activeIslamicMethod,
+  } = params;
+
+  await db.transaction(
+    'rw',
+    [db.routineProgress, db.readingHistory],
+    async () => {
+      const existingProg = await db.routineProgress.get(nextRoutine.id);
+      if (!existingProg) return;
+
+      if (
+        !prevRoutine ||
+        !isRoutineProgressCurrent(existingProg, currentDayKey, location, method)
+      ) {
+        await db.routineProgress.delete(nextRoutine.id);
+        return;
+      }
+
+      const remapped = computeRemappedRoutineProgress({
+        prevRoutine,
+        nextRoutine,
+        existingProg,
+      });
+
+      if (!remapped) {
+        await db.routineProgress.delete(nextRoutine.id);
+      } else {
+        await db.routineProgress.put({
+          ...remapped,
+          dayKey: existingProg.dayKey ?? currentDayKey,
+        });
+      }
+
+      const newPercentage = remapped?.percentage ?? 0;
+      const existingHistory = await db.readingHistory.get(currentDayKey);
+      const hasRoutineLogged = Boolean(
+        existingHistory?.routinesCompleted?.includes(nextRoutine.id)
+      );
+      if (newPercentage >= 100 && !hasRoutineLogged) {
+        const record = normalizeHistoryRecord(currentDayKey, existingHistory);
+        await db.readingHistory.put({
+          ...record,
+          routinesCompleted: [...record.routinesCompleted, nextRoutine.id],
+        });
+      } else if (newPercentage < 100 && hasRoutineLogged && existingHistory) {
+        const record = normalizeHistoryRecord(currentDayKey, existingHistory);
+        await db.readingHistory.put({
+          ...record,
+          routinesCompleted: record.routinesCompleted.filter(
+            (id) => id !== nextRoutine.id
+          ),
+        });
+      }
+    }
+  );
+}
+
 export async function toggleRoutineItemCompleted(params: {
   routineId: string;
   itemIndex: number;

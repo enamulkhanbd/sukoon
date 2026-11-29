@@ -558,44 +558,51 @@ export function StatsDashboard({ settings }: StatsDashboardProps) {
 
         {/* Quiet Prose-Style Streak & Consistency Bar */}
         <div
-          className="flex items-center justify-center flex-wrap gap-x-4 gap-y-1 py-2.5 border-y text-[11px]"
+          className="py-2.5 border-y text-[11px] space-y-1.5"
           style={{
             borderColor: 'var(--border-subtle)',
             color: 'var(--text-secondary)',
           }}
         >
-          <span className="inline-flex items-center gap-1">
-            <Flame className="w-3.5 h-3.5" style={{ color: 'var(--gold)' }} />
-            চলমান ধারা{' '}
-            <strong style={{ color: 'var(--text-primary)' }}>
-              {toBanglaDigits(streaks.currentStreak)} দিন
-            </strong>
-          </span>
-          <span className="opacity-30">•</span>
-          <span>
-            সেরা{' '}
-            <strong style={{ color: 'var(--text-primary)' }}>
-              {toBanglaDigits(streaks.bestStreak)} দিন
-            </strong>
-          </span>
-          <span className="opacity-30">•</span>
-          <span>
-            সক্রিয়{' '}
-            <strong style={{ color: 'var(--text-primary)' }}>
-              {toBanglaDigits(activeTotals.activeDays)} দিন
-            </strong>
-          </span>
-          {activeTotals.readingSeconds > 0 && (
-            <>
-              <span className="opacity-30">•</span>
-              <span>
-                তিলাওয়াত{' '}
-                <strong style={{ color: 'var(--accent)' }}>
-                  {formatReadingDurationBn(activeTotals.readingSeconds)}
-                </strong>
-              </span>
-            </>
-          )}
+          <div className="flex items-center justify-center flex-wrap gap-x-3 gap-y-1">
+            <span className="inline-flex items-center gap-1">
+              <Flame className="w-3.5 h-3.5" style={{ color: 'var(--gold)' }} />
+              টানা{' '}
+              <strong style={{ color: 'var(--text-primary)' }}>
+                {toBanglaDigits(streaks.currentStreak)} দিন
+              </strong>
+            </span>
+            <span className="opacity-30" aria-hidden="true">•</span>
+            <span>
+              সর্বোচ্চ{' '}
+              <strong style={{ color: 'var(--text-primary)' }}>
+                {toBanglaDigits(streaks.bestStreak)} দিন
+              </strong>
+            </span>
+          </div>
+          <div className="flex items-center justify-center flex-wrap gap-x-3 gap-y-1">
+            <span>
+              {period === 'weekly'
+                ? 'এই সপ্তাহে সক্রিয়'
+                : period === 'monthly'
+                  ? 'এই মাসে সক্রিয়'
+                  : 'এই বছরে সক্রিয়'}{' '}
+              <strong style={{ color: 'var(--text-primary)' }}>
+                {toBanglaDigits(activeTotals.activeDays)} দিন
+              </strong>
+            </span>
+            {activeTotals.readingSeconds > 0 && (
+              <>
+                <span className="opacity-30" aria-hidden="true">•</span>
+                <span>
+                  তিলাওয়াত{' '}
+                  <strong style={{ color: 'var(--accent)' }}>
+                    {formatReadingDurationBn(activeTotals.readingSeconds)}
+                  </strong>
+                </span>
+              </>
+            )}
+          </div>
         </div>
       </section>
 

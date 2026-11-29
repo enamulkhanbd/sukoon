@@ -494,7 +494,7 @@ export function HomeView({
               >
                 <Flame className="w-3 h-3 shrink-0" />
                 <span className="translate-y-[1px]">
-                  {toBanglaDigits(streaks.currentStreak)} দিন
+                  টানা {toBanglaDigits(streaks.currentStreak)} দিন
                 </span>
               </span>
             )}
@@ -556,7 +556,7 @@ export function HomeView({
                       }}
                     >
                       <Check className="w-2.5 h-2.5 stroke-[3]" />
-                      পূর্ণ
+                      সম্পন্ন
                     </span>
                   )}
                 </span>

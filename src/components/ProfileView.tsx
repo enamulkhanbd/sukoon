@@ -10,7 +10,6 @@ import {
   buildDayMetrics,
   buildHistoryMap,
   computeStreaks,
-  getRecordDuaTotal,
 } from '../utils/stats';
 import { DailyGoalSheet } from './DailyGoalSheet';
 import {
@@ -55,20 +54,12 @@ export function ProfileView({
   const historyRows = useLiveQuery(() => db.readingHistory.toArray(), []);
   const fastingLocation = settings.fastingLocation ?? DEFAULT_FASTING_LOCATION;
 
-  const { historyMap, streaks, activeDaysCount } = useMemo(() => {
+  const { historyMap, streaks } = useMemo(() => {
     const rows = historyRows ?? [];
     const map = buildHistoryMap(rows);
-    const activeDays = rows.filter(
-      (h) =>
-        h.ayahsCount > 0 ||
-        (h.dhikirCount ?? 0) > 0 ||
-        getRecordDuaTotal(h) > 0 ||
-        (h.routinesCompleted?.length ?? 0) > 0
-    ).length;
     return {
       historyMap: map,
       streaks: computeStreaks(map, clock.islamicDate),
-      activeDaysCount: activeDays,
     };
   }, [historyRows, clock.islamicDate]);
 
@@ -97,13 +88,7 @@ export function ProfileView({
   const goalCompleted =
     dailyGoalMinutes > 0 && todayStats.readingSeconds >= goalTargetSeconds;
 
-  const subtitleParts: string[] = [];
-  if (streaks.currentStreak > 0) {
-    subtitleParts.push(`${toBanglaDigits(streaks.currentStreak)} দিন ধারা`);
-  }
-  subtitleParts.push(`${toBanglaDigits(activeDaysCount)} সক্রিয় দিন`);
-  subtitleParts.push(fastingLocation.nameBn);
-  const profileSubtitle = subtitleParts.join(' • ');
+  const profileSubtitle = `মোট ${toBanglaDigits(streaks.totalActiveDays)} দিন সক্রিয় • ${fastingLocation.nameBn}`;
 
   return (
     <div className="pb-28">
@@ -127,7 +112,7 @@ export function ProfileView({
       <main className="max-w-2xl mx-auto px-5 pt-5 space-y-5">
         {/* Elevated Daily Quran Recitation Goal Card */}
         <section
-          className="rounded-2xl px-4 py-3.5 border space-y-2.5"
+          className="rounded-2xl p-4 border space-y-2.5"
           style={{
             backgroundColor: 'var(--bg-elevated)',
             borderColor: 'var(--border-subtle)',

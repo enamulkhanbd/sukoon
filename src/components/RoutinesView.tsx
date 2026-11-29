@@ -644,15 +644,6 @@ export function RoutinesView({
     return [...unadopted, ...adopted];
   }, [routineTemplates, adoptedRoutineByTemplateId]);
 
-  const unadoptedTemplateCount = useMemo(
-    () =>
-      routineTemplates.reduce(
-        (count, tpl) => (adoptedRoutineByTemplateId.has(tpl.id) ? count : count + 1),
-        0
-      ),
-    [routineTemplates, adoptedRoutineByTemplateId]
-  );
-
   const templateToRoutineItems = (
     tpl: ActiveRoutineTemplate
   ): { items: RoutineItem[]; surahIds: number[] } => {
@@ -970,42 +961,15 @@ export function RoutinesView({
               },
               {
                 id: 'suggested',
-                label: 'সাজেস্টেড',
-                count:
-                  unadoptedTemplateCount > 0
-                    ? (routines ?? []).length === 0
-                      ? toBanglaDigits(unadoptedTemplateCount)
-                      : `${toBanglaDigits(unadoptedTemplateCount)} নতুন`
-                    : undefined,
+                label: 'সাজেস্টেড রুটিন',
+                count: toBanglaDigits(routineTemplates.length),
               },
             ]}
           />
         )}
 
         {activeTab === 'suggested' && routineTemplates.length > 0 ? (
-          <section className="space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <h2 className="text-sm font-semibold flex items-center gap-1.5">
-                  <Sparkles className="w-4 h-4" style={{ color: 'var(--accent)' }} />
-                  সাজেস্টেড রুটিন
-                </h2>
-                <p
-                  className="text-xs mt-0.5"
-                  style={{ color: 'var(--text-muted)' }}
-                >
-                  ১ ট্যাপে নিজের রুটিনে যোগ করে নিজের মতো সাজিয়ে নিন
-                </p>
-              </div>
-              <span
-                className="text-[11px] tabular-nums"
-                style={{ color: 'var(--text-muted)' }}
-              >
-                {toBanglaDigits(routineTemplates.length)}টি
-              </span>
-            </div>
-
-            <div className="space-y-2.5">
+          <section className="space-y-2.5">
               {sortedRoutineTemplates.map((tpl) => {
                 const isAdopted = adoptedRoutineByTemplateId.has(tpl.id);
                 const { items: tplItems } = templateToRoutineItems(tpl);
@@ -1089,7 +1053,6 @@ export function RoutinesView({
                   </div>
                 );
               })}
-            </div>
           </section>
         ) : (routines ?? []).length === 0 ? (
           <div className="py-12 text-center space-y-4">

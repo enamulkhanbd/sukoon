@@ -1246,90 +1246,102 @@ export function RoutinesView({
         )}
 
         {activeTab === 'suggested' && routineTemplates.length > 0 ? (
-          <section className="space-y-2.5">
-              {sortedRoutineTemplates.map((tpl) => {
-                const isAdopted = adoptedRoutineByTemplateId.has(tpl.id);
-                const { items: tplItems } = templateToRoutineItems(tpl);
-                const summary = getRoutineSummaryCounts(tplItems);
-                return (
-                  <div
-                    key={tpl.id}
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => setPreviewTemplate(tpl)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        setPreviewTemplate(tpl);
-                      }
-                    }}
-                    className={`rounded-2xl p-4 border space-y-2 transition-opacity active:opacity-75 cursor-pointer ${
-                      isAdopted ? 'opacity-80' : ''
-                    }`}
-                    style={{
-                      backgroundColor: 'var(--bg-elevated)',
-                      borderColor: 'var(--border-subtle)',
-                    }}
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0 space-y-0.5">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          {tpl.seasonTag && (
-                            <span
-                              className="px-2 py-0.5 rounded-full text-[10px] font-semibold"
-                              style={{
-                                backgroundColor: 'var(--gold-soft)',
-                                color: 'var(--gold)',
-                              }}
-                            >
-                              {tpl.seasonTag}
-                            </span>
-                          )}
-                          {isAdopted && (
-                            <span
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold"
-                              style={{
-                                backgroundColor: 'var(--accent-soft)',
-                                color: 'var(--accent)',
-                              }}
-                            >
-                              <Check className="w-2.5 h-2.5" />
-                              যোগ করা আছে
-                            </span>
-                          )}
-                        </div>
-                        <h3 className="text-sm font-semibold leading-snug">
-                          {tpl.title}
-                        </h3>
-                        {tpl.description && (
-                          <p
-                            className="text-xs line-clamp-2 leading-relaxed"
-                            style={{ color: 'var(--text-secondary)' }}
-                          >
-                            {tpl.description}
-                          </p>
-                        )}
-                      </div>
+          <section>
+            {sortedRoutineTemplates.map((tpl) => {
+              const isAdopted = adoptedRoutineByTemplateId.has(tpl.id);
+              const { items: tplItems } = templateToRoutineItems(tpl);
+              const summary = getRoutineSummaryCounts(tplItems);
+              const scheduleText =
+                tpl.assignedDays.length === 7
+                  ? 'প্রতিদিন'
+                  : tpl.assignedDays.length === 0
+                    ? 'ম্যানুয়াল'
+                    : tpl.assignedDays.map((d) => DAY_SHORT_BN[d]).join(', ');
+
+              return (
+                <div
+                  key={tpl.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setPreviewTemplate(tpl)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setPreviewTemplate(tpl);
+                    }
+                  }}
+                  className={`py-3.5 first:pt-1 last:pb-0 border-b last:border-b-0 flex items-center justify-between gap-3 transition-opacity active:opacity-75 cursor-pointer group ${
+                    isAdopted ? 'opacity-80' : ''
+                  }`}
+                  style={{
+                    borderColor:
+                      'color-mix(in srgb, var(--border-subtle) 70%, transparent)',
+                  }}
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <h3 className="font-semibold text-[15px] leading-snug truncate">
+                        {tpl.title}
+                      </h3>
+                      {tpl.seasonTag && (
+                        <span
+                          className="px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0"
+                          style={{
+                            backgroundColor: 'var(--gold-soft)',
+                            color: 'var(--gold)',
+                          }}
+                        >
+                          {tpl.seasonTag}
+                        </span>
+                      )}
+                    </div>
+                    <p
+                      className="text-xs mt-0.5 truncate"
+                      style={{ color: 'var(--text-muted)' }}
+                    >
+                      {scheduleText} • {formatRoutineSummaryBn(summary)}
+                    </p>
+                  </div>
+
+                  {isAdopted ? (
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span
+                        className="inline-flex items-center justify-center w-5 h-5 rounded-full"
+                        title="যোগ করা আছে"
+                        aria-label="যোগ করা আছে"
+                        style={{
+                          backgroundColor: 'var(--accent-soft)',
+                          color: 'var(--accent)',
+                        }}
+                      >
+                        <Check className="w-3 h-3" />
+                      </span>
                       <ChevronRight
-                        className="w-4 h-4 shrink-0 mt-1"
+                        className="w-4 h-4 shrink-0 transition-transform group-hover:translate-x-0.5"
                         style={{ color: 'var(--text-muted)' }}
                       />
                     </div>
-                    <p
-                      className="text-[11px]"
-                      style={{ color: 'var(--text-muted)' }}
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void handleAdoptTemplate(tpl, false);
+                      }}
+                      aria-label={`${tpl.title} যোগ করুন`}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-medium shrink-0 cursor-pointer transition-opacity active:opacity-80"
+                      style={{
+                        backgroundColor: 'var(--accent-soft)',
+                        color: 'var(--accent)',
+                      }}
                     >
-                      {tpl.assignedDays.length === 7
-                        ? 'প্রতিদিন'
-                        : tpl.assignedDays.length === 0
-                          ? 'ম্যানুয়াল'
-                          : tpl.assignedDays.map((d) => DAY_SHORT_BN[d]).join(', ')}
-                      {' • '}
-                      {formatRoutineSummaryBn(summary)}
-                    </p>
-                  </div>
-                );
-              })}
+                      <Plus className="w-3.5 h-3.5" />
+                      যোগ
+                    </button>
+                  )}
+                </div>
+              );
+            })}
           </section>
         ) : (routines ?? []).length === 0 ? (
           <div className="py-12 text-center space-y-4">

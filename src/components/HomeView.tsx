@@ -280,44 +280,31 @@ export function HomeView({
         className="w-full safe-top"
         style={{ backgroundColor: 'var(--bg-surface)' }}
       >
-        <div className="max-w-2xl mx-auto px-5 pt-5 pb-5 space-y-6">
+        <div className="max-w-2xl mx-auto px-5 pt-5 pb-6 space-y-6">
           {/* Minimal Top Brand Bar */}
           <div className="flex items-center justify-between gap-3">
             <SukoonLogo />
-            <TwoLineMenuButton open={menuOpen} onClick={onOpenMenu} />
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={onOpenSearch}
+                aria-label="সূরা, আয়াত, দুআ, পারা বা রুটিন খুঁজুন"
+                title="খুঁজুন (⌘K)"
+                className="w-9 h-9 rounded-full flex items-center justify-center transition-colors active:scale-95 cursor-pointer shrink-0"
+                style={{
+                  backgroundColor:
+                    'color-mix(in srgb, var(--text-primary) 4.5%, transparent)',
+                  color: 'var(--text-secondary)',
+                }}
+              >
+                <Search className="w-[17px] h-[17px]" strokeWidth={1.9} />
+              </button>
+              <TwoLineMenuButton open={menuOpen} onClick={onOpenMenu} />
+            </div>
           </div>
 
           {/* Serene Thuluth Calligraphic Centerpiece */}
           <HeroCalligraphy />
-
-          {/* Full-Width Global Search Bar Trigger */}
-          <button
-            type="button"
-            onClick={onOpenSearch}
-            aria-label="সূরা, আয়াত, দুআ, পারা বা রুটিন খুঁজুন"
-            className="w-full relative flex items-center justify-between gap-2 pl-11 pr-3.5 py-2.5 rounded-full text-left transition-all active:scale-[0.99] cursor-pointer"
-            style={{
-              backgroundColor: 'var(--bg-elevated)',
-              color: 'var(--text-muted)',
-            }}
-          >
-            <Search
-              className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
-              style={{ color: 'var(--text-muted)' }}
-            />
-            <span className="text-sm truncate">
-              সূরা, আয়াত, দুআ, পারা বা রুটিন খুঁজুন...
-            </span>
-            <kbd
-              className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium shrink-0"
-              style={{
-                backgroundColor: 'var(--bg-surface)',
-                color: 'var(--text-muted)',
-              }}
-            >
-              ⌘K
-            </kbd>
-          </button>
         </div>
       </section>
 
@@ -500,7 +487,7 @@ export function HomeView({
             )}
           </div>
 
-          <div className="grid grid-cols-4 gap-2">
+          <div className="grid grid-cols-5 gap-1.5">
             {[
               { label: 'জিকির', value: toBanglaDigits(todayMetrics.dhikir), active: todayMetrics.dhikir > 0 },
               { label: 'দুআ', value: toBanglaDigits(todayMetrics.duas), active: todayMetrics.duas > 0 },
@@ -514,6 +501,7 @@ export function HomeView({
                   todayCompletedRoutinesCount > 0 || todayMetrics.routines > 0,
               },
               { label: 'আয়াত', value: toBanglaDigits(todayMetrics.ayahs), active: todayMetrics.ayahs > 0 },
+              { label: 'মুহাসাবা', value: toBanglaDigits(todayMetrics.muhasabah), active: todayMetrics.muhasabah > 0 },
             ].map((stat) => (
               <div key={stat.label} className="text-center py-1">
                 <div

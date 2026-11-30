@@ -741,7 +741,7 @@ export function App() {
             </>
           );
         }
-      } else {
+      } else if (activeItem.kind === 'surah') {
         const initialAyah =
           route.ayah !== undefined
             ? Math.min(

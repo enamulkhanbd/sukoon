@@ -10,6 +10,7 @@ import type {
   RemoteRoutineTemplateDoc,
   RemoteSurahOverrideDoc,
 } from '../data/cmsTypes';
+import { BUILTIN_ROUTINE_TEMPLATES } from '../data/builtinRoutineTemplates';
 import {
   DUA_CHAPTER_MAP as STATIC_DUA_CHAPTER_MAP,
   DUA_CHAPTERS as STATIC_DUA_CHAPTERS,
@@ -222,35 +223,82 @@ export function mergeSurahOverrides(
 }
 
 export function mergeRoutineTemplates(
-  remoteDocs: RemoteRoutineTemplateDoc[]
+  remoteDocs: RemoteRoutineTemplateDoc[],
+  builtInTemplates: readonly ActiveRoutineTemplate[] = []
 ): ActiveRoutineTemplate[] {
-  return remoteDocs
-    .filter(
-      (doc) =>
-        !doc.deleted &&
-        Boolean(doc.title?.trim()) &&
-        Array.isArray(doc.items) &&
-        doc.items.length > 0
-    )
-    .map((doc) => ({
+  const remoteById = new Map<string, RemoteRoutineTemplateDoc>();
+  for (const doc of remoteDocs) {
+    remoteById.set(doc.id, doc);
+  }
+
+  const merged: ActiveRoutineTemplate[] = [];
+  const seenIds = new Set<string>();
+
+  for (const builtIn of builtInTemplates) {
+    seenIds.add(builtIn.id);
+    const remote = remoteById.get(builtIn.id);
+    if (!remote) {
+      merged.push(builtIn);
+      continue;
+    }
+    if (remote.deleted) {
+      continue;
+    }
+    if (!remote.title?.trim() || !Array.isArray(remote.items) || remote.items.length === 0) {
+      merged.push(builtIn);
+      continue;
+    }
+    merged.push({
+      id: remote.id,
+      title: remote.title.trim(),
+      description: remote.description?.trim() || builtIn.description,
+      assignedDays: Array.isArray(remote.assignedDays)
+        ? remote.assignedDays.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6)
+        : builtIn.assignedDays,
+      items: remote.items,
+      featured:
+        typeof remote.featured === 'boolean' ? remote.featured : builtIn.featured,
+      seasonTag: remote.seasonTag?.trim() || builtIn.seasonTag,
+      order: typeof remote.order === 'number' ? remote.order : builtIn.order,
+      version:
+        typeof remote.version === 'number' && remote.version >= 1
+          ? remote.version
+          : builtIn.version,
+      updatedAt: remote.updatedAt,
+    });
+  }
+
+  for (const doc of remoteDocs) {
+    if (seenIds.has(doc.id)) continue;
+    if (
+      doc.deleted ||
+      !doc.title?.trim() ||
+      !Array.isArray(doc.items) ||
+      doc.items.length === 0
+    ) {
+      continue;
+    }
+    merged.push({
       id: doc.id,
-      title: doc.title!.trim(),
+      title: doc.title.trim(),
       description: doc.description?.trim() || undefined,
       assignedDays: Array.isArray(doc.assignedDays)
         ? doc.assignedDays.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6)
         : [],
-      items: doc.items!,
+      items: doc.items,
       featured: Boolean(doc.featured),
       seasonTag: doc.seasonTag?.trim() || undefined,
       order: typeof doc.order === 'number' ? doc.order : 0,
       version: typeof doc.version === 'number' && doc.version >= 1 ? doc.version : 1,
       updatedAt: doc.updatedAt,
-    }))
-    .sort((a, b) => {
-      if (a.featured !== b.featured) return a.featured ? -1 : 1;
-      if (a.order !== b.order) return a.order - b.order;
-      return b.updatedAt - a.updatedAt;
     });
+  }
+
+  return merged.sort((a, b) => {
+    if (a.featured !== b.featured) return a.featured ? -1 : 1;
+    if (a.order !== b.order) return a.order - b.order;
+    return b.updatedAt - a.updatedAt;
+  });
 }
 
 export function mergeFeaturedCards(
@@ -334,7 +382,10 @@ export function buildCatalogSnapshot(params: {
   const { map: surahInfoMap, allTags: allSurahTags } = mergeSurahOverrides(
     params.remoteSurahOverrides
   );
-  const routineTemplates = mergeRoutineTemplates(params.remoteTemplates);
+  const routineTemplates = mergeRoutineTemplates(
+    params.remoteTemplates,
+    BUILTIN_ROUTINE_TEMPLATES
+  );
   const routineTemplateMap: Record<string, ActiveRoutineTemplate> = {};
   for (const tpl of routineTemplates) {
     routineTemplateMap[tpl.id] = tpl;

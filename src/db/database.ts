@@ -7,6 +7,7 @@ import type {
   RemoteRoutineTemplateDoc,
   RemoteSurahOverrideDoc,
 } from '../data/cmsTypes';
+import type { MuhasabahCategoryKey } from '../data/muhasabah';
 import { SURAH_MAP } from '../data/surahs';
 import {
   normalizeStoredCustomDua,
@@ -38,7 +39,17 @@ export interface DuaRoutineItem {
   targetCount?: number;
 }
 
-export type RoutineItem = SurahRoutineItem | DuaRoutineItem;
+export interface ChecklistRoutineItem {
+  kind: 'checklist';
+  checklistId: string;
+  titleBangla: string;
+  categoryKey?: MuhasabahCategoryKey;
+}
+
+export type RoutineItem =
+  | SurahRoutineItem
+  | DuaRoutineItem
+  | ChecklistRoutineItem;
 
 export interface NormalizedSurahRoutineItem {
   kind: 'surah';
@@ -53,14 +64,28 @@ export interface NormalizedDuaRoutineItem {
   targetCount: number;
 }
 
+export interface NormalizedChecklistRoutineItem {
+  kind: 'checklist';
+  checklistId: string;
+  titleBangla: string;
+  categoryKey?: MuhasabahCategoryKey;
+}
+
 export type NormalizedRoutineItem =
   | NormalizedSurahRoutineItem
-  | NormalizedDuaRoutineItem;
+  | NormalizedDuaRoutineItem
+  | NormalizedChecklistRoutineItem;
 
 export function isDuaRoutineItem(
   item: RoutineItem | NormalizedRoutineItem
 ): item is DuaRoutineItem | NormalizedDuaRoutineItem {
   return item.kind === 'dua' && 'duaId' in item;
+}
+
+export function isChecklistRoutineItem(
+  item: RoutineItem | NormalizedRoutineItem
+): item is ChecklistRoutineItem | NormalizedChecklistRoutineItem {
+  return item.kind === 'checklist' && 'checklistId' in item;
 }
 
 export interface Routine {
@@ -111,6 +136,7 @@ export interface RoutineItemManualGrant {
   dhikir?: number;
   duas?: number;
   ayahs?: number;
+  checklist?: number;
 }
 
 export interface RoutineProgress {
@@ -149,6 +175,7 @@ export interface ReadingHistory {
   dhikirByDua?: Record<string, number>;
   duasCompleted?: string[];
   duaCounts?: Record<string, number>;
+  checklistCount?: number;
   readingSeconds?: number;
   goalMinutesTarget?: number;
 }
@@ -247,7 +274,21 @@ export interface Settings {
   hijriOffsetMode?: HijriOffsetMode;
   dailyGoalMinutes?: number; // 0 = disabled, otherwise daily target minutes
   dismissedFeaturedCardIds?: string[]; // Home spotlight cards dismissed by user
+  hiddenMuhasabahIds?: string[]; // Built-in muhasabah items hidden by user
   userModifiedAt?: number; // Set only when user modifies settings/bookmarks locally
+}
+
+export interface MuhasabahDailyLog {
+  date: string; // Islamic day key YYYY-MM-DD (Maghrib-to-Maghrib)
+  completedIds: string[];
+  updatedAt: number;
+}
+
+export interface MuhasabahCustomItem {
+  id: string;
+  titleBangla: string;
+  categoryKey: MuhasabahCategoryKey;
+  createdAt: number;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -269,6 +310,7 @@ export const DEFAULT_SETTINGS: Settings = {
   hijriOffsetMode: 'auto',
   dailyGoalMinutes: 0,
   dismissedFeaturedCardIds: [],
+  hiddenMuhasabahIds: [],
 };
 
 export class SukoonDatabase extends Dexie {
@@ -279,6 +321,8 @@ export class SukoonDatabase extends Dexie {
   cachedSurahs!: Table<CachedSurah, number>;
   settings!: Table<Settings, string>;
   customDuas!: Table<CustomDua, string>;
+  muhasabahLogs!: Table<MuhasabahDailyLog, string>;
+  muhasabahCustomItems!: Table<MuhasabahCustomItem, string>;
   remoteDuas!: Table<RemoteDuaDoc, string>;
   remoteDuaChapters!: Table<RemoteDuaChapterDoc, number>;
   remoteRoutineTemplates!: Table<RemoteRoutineTemplateDoc, string>;
@@ -318,6 +362,23 @@ export class SukoonDatabase extends Dexie {
       cachedSurahs: 'surahId',
       settings: 'key',
       customDuas: 'id, createdAt, updatedAt',
+      remoteDuas: 'id, chapterId, updatedAt',
+      remoteDuaChapters: 'id, updatedAt',
+      remoteRoutineTemplates: 'id, updatedAt',
+      remoteSurahOverrides: 'surahId, updatedAt',
+      remoteFeaturedCards: 'id, updatedAt',
+      cmsSyncMeta: 'collection',
+    });
+    this.version(4).stores({
+      routines: 'id, createdAt, updatedAt',
+      routineProgress: 'routineId, lastUpdated',
+      globalLastRead: 'id',
+      readingHistory: 'date',
+      cachedSurahs: 'surahId',
+      settings: 'key',
+      customDuas: 'id, createdAt, updatedAt',
+      muhasabahLogs: 'date, updatedAt',
+      muhasabahCustomItems: 'id, categoryKey, createdAt',
       remoteDuas: 'id, chapterId, updatedAt',
       remoteDuaChapters: 'id, updatedAt',
       remoteRoutineTemplates: 'id, updatedAt',
@@ -580,6 +641,11 @@ export function normalizeHistoryRecord(
     dhikirByDua: cleanDhikirByDua,
     duasCompleted: Object.keys(cleanDuaCounts),
     duaCounts: cleanDuaCounts,
+    checklistCount:
+      typeof existing?.checklistCount === 'number' &&
+      Number.isFinite(existing.checklistCount)
+        ? Math.max(0, Math.floor(existing.checklistCount))
+        : 0,
     readingSeconds:
       typeof existing?.readingSeconds === 'number' &&
       Number.isFinite(existing.readingSeconds)
@@ -741,6 +807,10 @@ export function computeItemGrantOnComplete(params: {
   } = params;
   const key = String(itemIndex);
 
+  if (item.kind === 'checklist') {
+    return { grant: { checklist: 1 }, hasAnyGrant: true };
+  }
+
   if (item.kind === 'dua') {
     const targetDhikir = getRoutineItemTargetDhikirCount(item);
     const earnedDhikir = existingProgress?.itemEarnedDhikir?.[key] ?? 0;
@@ -781,9 +851,16 @@ export function computeItemReversalOnUncheck(params: {
       ...(recorded.dhikir && recorded.dhikir > 0 ? { dhikir: recorded.dhikir } : {}),
       ...(recorded.duas && recorded.duas > 0 ? { duas: recorded.duas } : {}),
       ...(recorded.ayahs && recorded.ayahs > 0 ? { ayahs: recorded.ayahs } : {}),
+      ...(recorded.checklist && recorded.checklist > 0
+        ? { checklist: recorded.checklist }
+        : {}),
     };
   }
   // Backwards-compatible fallback for legacy dua checks stored before manualGrantedByItem
+  if (item.kind === 'checklist') {
+    return { checklist: 1 };
+  }
+
   if (item.kind === 'dua') {
     const earnedDuas = existingProgress?.itemEarnedDuas?.[key] ?? 0;
     return earnedDuas > 0 ? {} : { duas: 1 };
@@ -968,7 +1045,16 @@ export function getRoutineItems(
 
   const normalized: NormalizedRoutineItem[] = [];
   for (const item of source) {
-    if (isDuaRoutineItem(item)) {
+    if (isChecklistRoutineItem(item)) {
+      const title = item.titleBangla?.trim();
+      if (!title) continue;
+      normalized.push({
+        kind: 'checklist',
+        checklistId: item.checklistId,
+        titleBangla: title,
+        categoryKey: item.categoryKey,
+      });
+    } else if (isDuaRoutineItem(item)) {
       const dua = resolveDuaById(item.duaId);
       if (!dua) continue;
       normalized.push({
@@ -994,7 +1080,7 @@ export function getRoutineItems(
 }
 
 export function getRoutineItemUnits(item: NormalizedRoutineItem): number {
-  return item.kind === 'dua' ? 1 : item.endAyah - item.startAyah + 1;
+  return item.kind === 'surah' ? item.endAyah - item.startAyah + 1 : 1;
 }
 
 export function getRoutineSummaryCounts(
@@ -1004,6 +1090,7 @@ export function getRoutineSummaryCounts(
   totalAyahs: number;
   duaCount: number;
   surahCount: number;
+  checklistCount: number;
 } {
   const items = Array.isArray(input)
     ? getRoutineItems({ surahIds: [], items: input })
@@ -1012,8 +1099,11 @@ export function getRoutineSummaryCounts(
   let totalAyahs = 0;
   let duaCount = 0;
   let surahCount = 0;
+  let checklistCount = 0;
   for (const item of items) {
-    if (item.kind === 'dua') {
+    if (item.kind === 'checklist') {
+      checklistCount += 1;
+    } else if (item.kind === 'dua') {
       duaCount += 1;
     } else {
       surahCount += 1;
@@ -1021,10 +1111,11 @@ export function getRoutineSummaryCounts(
     }
   }
   return {
-    totalUnits: totalAyahs + duaCount,
+    totalUnits: totalAyahs + duaCount + checklistCount,
     totalAyahs,
     duaCount,
     surahCount,
+    checklistCount,
   };
 }
 
@@ -1060,7 +1151,7 @@ export function computeRoutineCompletedAyahs(
   let completed = 0;
   for (let i = 0; i < items.length; i++) {
     const item = items[i];
-    if (item.kind === 'dua') {
+    if (item.kind === 'dua' || item.kind === 'checklist') {
       completed += 1;
       continue;
     }
@@ -1238,6 +1329,9 @@ export function computeRemappedRoutineProgress(params: {
     if (!oldIt) continue;
     const matchedNewIdx = normalized.findIndex((newIt, idx) => {
       if (usedNew.has(idx)) return false;
+      if (oldIt.kind === 'checklist' && newIt.kind === 'checklist') {
+        return oldIt.checklistId === newIt.checklistId;
+      }
       if (oldIt.kind === 'dua' && newIt.kind === 'dua') {
         return oldIt.duaId === newIt.duaId;
       }
@@ -1453,6 +1547,7 @@ export async function toggleRoutineItemCompleted(params: {
       let dhikirDelta = 0;
       let duaDelta = 0;
       let ayahsDelta = 0;
+      let checklistDelta = 0;
 
       if (completed && !wasCompleted) {
         const { grant, hasAnyGrant } = computeItemGrantOnComplete({
@@ -1465,6 +1560,7 @@ export async function toggleRoutineItemCompleted(params: {
           dhikirDelta = grant.dhikir ?? 0;
           duaDelta = grant.duas ?? 0;
           ayahsDelta = grant.ayahs ?? 0;
+          checklistDelta = grant.checklist ?? 0;
         }
       } else if (!completed && wasCompleted) {
         const reversal = computeItemReversalOnUncheck({
@@ -1476,6 +1572,7 @@ export async function toggleRoutineItemCompleted(params: {
         dhikirDelta = -(reversal.dhikir ?? 0);
         duaDelta = -(reversal.duas ?? 0);
         ayahsDelta = -(reversal.ayahs ?? 0);
+        checklistDelta = -(reversal.checklist ?? 0);
         delete nextManualGranted[idxKey];
       }
 
@@ -1516,11 +1613,22 @@ export async function toggleRoutineItemCompleted(params: {
         dhikirDelta !== 0 ||
         duaDelta !== 0 ||
         ayahsDelta !== 0 ||
+        checklistDelta !== 0 ||
         shouldAddRoutine ||
         shouldRemoveRoutine
       ) {
         let nextRecord = normalizeHistoryRecord(todayKey, existingHistory);
-        if (toggledItem.kind === 'dua') {
+        if (toggledItem.kind === 'checklist') {
+          if (checklistDelta !== 0) {
+            nextRecord = {
+              ...nextRecord,
+              checklistCount: Math.max(
+                0,
+                (nextRecord.checklistCount ?? 0) + checklistDelta
+              ),
+            };
+          }
+        } else if (toggledItem.kind === 'dua') {
           if (dhikirDelta !== 0) {
             nextRecord = applyDhikirDeltaToRecord(
               nextRecord,
@@ -1665,9 +1773,9 @@ export async function updateReadingProgress(params: {
         const indexedItem =
           routineItemIndex !== undefined ? items[routineItemIndex] : undefined;
         const resolvedIdx =
-          indexedItem && !isDuaRoutineItem(indexedItem) && indexedItem.surahId === surahId
+          indexedItem && indexedItem.kind === 'surah' && indexedItem.surahId === surahId
             ? routineItemIndex!
-            : items.findIndex((it) => !isDuaRoutineItem(it) && it.surahId === surahId);
+            : items.findIndex((it) => it.kind === 'surah' && it.surahId === surahId);
 
         if (routine && resolvedIdx !== -1) {
           const matchedItem = items[resolvedIdx];
@@ -1684,7 +1792,7 @@ export async function updateReadingProgress(params: {
           const wasAlreadyCompleted = completedSet.has(resolvedIdx);
           const itemDone =
             markItemCompleted ||
-            (!isDuaRoutineItem(matchedItem) && ayahNumber >= matchedItem.endAyah);
+            (matchedItem.kind === 'surah' && ayahNumber >= matchedItem.endAyah);
           if (itemDone) {
             completedSet.add(resolvedIdx);
           }
@@ -2079,4 +2187,69 @@ export async function importUserData(raw: unknown): Promise<{
     historyDays: readingHistory.length,
     customDuasCount: validCustomDuas.length,
   };
+}
+
+
+/* ============================================================================
+ * Daily Muhasabah (আত্মশুদ্ধি ও দৈনিক আমলনামা) Helpers — Private On-Device
+ * ========================================================================== */
+
+export async function toggleMuhasabahItem(
+  dateKey: string,
+  itemId: string
+): Promise<boolean> {
+  const existing = await db.muhasabahLogs.get(dateKey);
+  const current = new Set(existing?.completedIds ?? []);
+  const nextChecked = !current.has(itemId);
+  if (nextChecked) {
+    current.add(itemId);
+  } else {
+    current.delete(itemId);
+  }
+  await db.muhasabahLogs.put({
+    date: dateKey,
+    completedIds: Array.from(current),
+    updatedAt: Date.now(),
+  });
+  return nextChecked;
+}
+
+export async function addCustomMuhasabahItem(
+  titleBangla: string,
+  categoryKey: MuhasabahCategoryKey
+): Promise<MuhasabahCustomItem> {
+  const trimmed = titleBangla.trim();
+  const item: MuhasabahCustomItem = {
+    id: `mh-custom-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    titleBangla: trimmed,
+    categoryKey,
+    createdAt: Date.now(),
+  };
+  await db.muhasabahCustomItems.put(item);
+  return item;
+}
+
+export async function deleteCustomMuhasabahItem(id: string): Promise<void> {
+  await db.muhasabahCustomItems.delete(id);
+}
+
+export async function toggleHiddenMuhasabahItem(
+  itemId: string
+): Promise<string[]> {
+  const currentSettings = (await db.settings.get('app')) ?? DEFAULT_SETTINGS;
+  const hiddenSet = new Set(currentSettings.hiddenMuhasabahIds ?? []);
+  if (hiddenSet.has(itemId)) {
+    hiddenSet.delete(itemId);
+  } else {
+    hiddenSet.add(itemId);
+  }
+  const nextHidden = Array.from(hiddenSet);
+  await db.settings.put({
+    ...DEFAULT_SETTINGS,
+    ...currentSettings,
+    key: 'app',
+    hiddenMuhasabahIds: nextHidden,
+    userModifiedAt: Date.now(),
+  });
+  return nextHidden;
 }

@@ -27,6 +27,7 @@ import {
   type DuaItem,
 } from '../data/duas';
 import type { ActiveRoutineTemplate } from '../data/cmsTypes';
+import type { MuhasabahCategoryKey } from '../data/muhasabah';
 import { SURAH_MAP, SURAHS } from '../data/surahs';
 import {
   db,
@@ -34,7 +35,6 @@ import {
   getNextRoutineSortOrder,
   getRoutineItems,
   getRoutineSummaryCounts,
-  isDuaRoutineItem,
   isRoutineProgressCurrent,
   remapRoutineProgressAfterItemUpdate,
   resetRoutineProgressForToday,
@@ -89,7 +89,15 @@ interface DraftDuaItem {
   countText: string;
 }
 
-type DraftRoutineItem = DraftSurahItem | DraftDuaItem;
+interface DraftChecklistItem {
+  uid: string;
+  kind: 'checklist';
+  checklistId: string;
+  titleBangla: string;
+  categoryKey?: MuhasabahCategoryKey;
+}
+
+type DraftRoutineItem = DraftSurahItem | DraftDuaItem | DraftChecklistItem;
 
 const BANGLA_DIGIT_MAP: Record<string, string> = {
   '০': '0',
@@ -136,6 +144,20 @@ function createDraftDuaItem(duaId: string, targetCount: number): DraftDuaItem {
     duaId,
     targetCount,
     countText: String(targetCount),
+  };
+}
+
+function createDraftChecklistItem(
+  checklistId: string,
+  titleBangla: string,
+  categoryKey?: MuhasabahCategoryKey
+): DraftChecklistItem {
+  return {
+    uid: `item-${draftUidCounter++}`,
+    kind: 'checklist',
+    checklistId,
+    titleBangla,
+    categoryKey,
   };
 }
 
@@ -323,9 +345,15 @@ export function RoutinesView({
     setAssignedDays([...routine.assignedDays]);
     setItems(
       getRoutineItems(routine).map((it) =>
-        it.kind === 'dua'
-          ? createDraftDuaItem(it.duaId, it.targetCount)
-          : createDraftSurahItem(it.surahId, it.startAyah, it.endAyah)
+        it.kind === 'checklist'
+          ? createDraftChecklistItem(
+              it.checklistId,
+              it.titleBangla,
+              it.categoryKey
+            )
+          : it.kind === 'dua'
+            ? createDraftDuaItem(it.duaId, it.targetCount)
+            : createDraftSurahItem(it.surahId, it.startAyah, it.endAyah)
       )
     );
     setPickerTab('surah');
@@ -420,9 +448,11 @@ export function RoutinesView({
     setItems((prev) => prev.filter((_, i) => i !== index));
     if (removed) {
       const name =
-        removed.kind === 'dua'
-          ? lookupDua(removed.duaId)?.titleBangla ?? 'দুআ'
-          : SURAH_MAP[removed.surahId]?.nameBangla ?? 'সূরা';
+        removed.kind === 'checklist'
+          ? removed.titleBangla
+          : removed.kind === 'dua'
+            ? lookupDua(removed.duaId)?.titleBangla ?? 'দুআ'
+            : SURAH_MAP[removed.surahId]?.nameBangla ?? 'সূরা';
       toast.info(`${name} তালিকা থেকে সরানো হয়েছে`);
     }
   };
@@ -555,7 +585,14 @@ export function RoutinesView({
     const validatedItems: RoutineItem[] = [];
 
     for (const item of items) {
-      if (item.kind === 'dua') {
+      if (item.kind === 'checklist') {
+        validatedItems.push({
+          kind: 'checklist',
+          checklistId: item.checklistId,
+          titleBangla: item.titleBangla,
+          categoryKey: item.categoryKey,
+        });
+      } else if (item.kind === 'dua') {
         const dua = lookupDua(item.duaId);
         if (!dua) continue;
         const count = parseAyahNumberInput(item.countText);
@@ -605,7 +642,10 @@ export function RoutinesView({
       title: trimmed,
       assignedDays,
       surahIds: validatedItems
-        .filter((i): i is Exclude<RoutineItem, { kind: 'dua' }> => !isDuaRoutineItem(i))
+        .filter(
+          (i): i is Extract<RoutineItem, { surahId: number }> =>
+            'surahId' in i && typeof i.surahId === 'number'
+        )
         .map((i) => i.surahId),
       items: validatedItems,
       ...(editingRoutine?.sourceTemplateId
@@ -914,7 +954,14 @@ export function RoutinesView({
     const normalizedItems: RoutineItem[] = [];
     const surahIds: number[] = [];
     for (const raw of tpl.items) {
-      if (raw.kind === 'dua' && raw.duaId) {
+      if (raw.kind === 'checklist' && raw.checklistId && raw.titleBangla?.trim()) {
+        normalizedItems.push({
+          kind: 'checklist',
+          checklistId: raw.checklistId,
+          titleBangla: raw.titleBangla.trim(),
+          categoryKey: raw.categoryKey as MuhasabahCategoryKey | undefined,
+        });
+      } else if (raw.kind === 'dua' && raw.duaId) {
         normalizedItems.push({
           kind: 'dua',
           duaId: raw.duaId,
@@ -1056,19 +1103,24 @@ export function RoutinesView({
     });
 
     const formatDetail = (it: NormalizedRoutineItem): string =>
-      it.kind === 'dua'
-        ? `${toBanglaDigits(it.targetCount)} বার`
-        : `আয়াত ${toBanglaDigits(it.startAyah)}–${toBanglaDigits(it.endAyah)}`;
+      it.kind === 'checklist'
+        ? 'চেকলিস্ট'
+        : it.kind === 'dua'
+          ? `${toBanglaDigits(it.targetCount)} বার`
+          : `আয়াত ${toBanglaDigits(it.startAyah)}–${toBanglaDigits(it.endAyah)}`;
 
     const matchedOld = new Set<number>();
     const matchedNew = new Set<number>();
     const modified: Array<{ label: string; from: string; to: string }> = [];
 
-    // Pass 1: exact item matches (same surahId+range or same duaId)
+    // Pass 1: exact item matches (same surahId+range or same duaId or same checklistId)
     for (let i = 0; i < oldItems.length; i++) {
       const o = oldItems[i];
       const matchIdx = newItems.findIndex((n, j) => {
         if (matchedNew.has(j) || o.kind !== n.kind) return false;
+        if (o.kind === 'checklist' && n.kind === 'checklist') {
+          return o.checklistId === n.checklistId;
+        }
         if (o.kind === 'dua' && n.kind === 'dua') return o.duaId === n.duaId;
         if (o.kind === 'surah' && n.kind === 'surah') {
           return (
@@ -1163,14 +1215,21 @@ export function RoutinesView({
     () =>
       getRoutineSummaryCounts(
         items.map((it): RoutineItem =>
-          it.kind === 'dua'
-            ? { kind: 'dua', duaId: it.duaId, targetCount: it.targetCount }
-            : {
-              kind: 'surah',
-              surahId: it.surahId,
-              startAyah: it.startAyah,
-              endAyah: it.endAyah,
-            }
+          it.kind === 'checklist'
+            ? {
+                kind: 'checklist',
+                checklistId: it.checklistId,
+                titleBangla: it.titleBangla,
+                categoryKey: it.categoryKey,
+              }
+            : it.kind === 'dua'
+              ? { kind: 'dua', duaId: it.duaId, targetCount: it.targetCount }
+              : {
+                  kind: 'surah',
+                  surahId: it.surahId,
+                  startAyah: it.startAyah,
+                  endAyah: it.endAyah,
+                }
         )
       ),
     [items]
@@ -1189,24 +1248,6 @@ export function RoutinesView({
             subtitle="দৈনিক বা সাপ্তাহিক আমলের জন্য কাস্টম সূরা ও দুআর তালিকা তৈরি করুন"
             rightAction={
               <div className="flex items-center gap-2 shrink-0">
-                {routineTemplates.length === 0 && (routines ?? []).length >= 2 && (
-                  <button
-                    type="button"
-                    onClick={isReordering ? cancelReorderMode : enterReorderMode}
-                    title={isReordering ? 'ক্রম সাজানো বাতিল করুন' : 'ক্রম সাজান'}
-                    aria-label={isReordering ? 'ক্রম সাজানো বাতিল করুন' : 'রুটিনের ক্রম সাজান'}
-                    aria-pressed={isReordering}
-                    className="w-9 h-9 rounded-full flex items-center justify-center transition-colors active:scale-95 cursor-pointer shrink-0"
-                    style={{
-                      backgroundColor: isReordering
-                        ? 'var(--accent-soft)'
-                        : 'color-mix(in srgb, var(--text-primary) 4.5%, transparent)',
-                      color: isReordering ? 'var(--accent)' : 'var(--text-secondary)',
-                    }}
-                  >
-                    <ArrowUpDown className="w-4 h-4" />
-                  </button>
-                )}
                 <button
                   type="button"
                   onClick={openCreateModal}
@@ -1254,7 +1295,11 @@ export function RoutinesView({
                   type="button"
                   onClick={isReordering ? cancelReorderMode : enterReorderMode}
                   title={isReordering ? 'ক্রম সাজানো বাতিল করুন' : 'ক্রম সাজান'}
-                  aria-label={isReordering ? 'ক্রম সাজানো বাতিল করুন' : 'রুটিনের ক্রম সাজান'}
+                  aria-label={
+                    isReordering
+                      ? 'ক্রম সাজানো বাতিল করুন'
+                      : 'রুটিনের ক্রম সাজান'
+                  }
                   aria-pressed={isReordering}
                   className="w-8 h-8 flex items-center justify-center cursor-pointer transition-colors active:opacity-70"
                   style={{
@@ -1835,7 +1880,11 @@ export function RoutinesView({
                     className="text-[10px] shrink-0"
                     style={{ color: 'var(--text-muted)' }}
                   >
-                    {it.kind === 'dua' ? 'দুআ' : 'সূরা'}
+                    {it.kind === 'checklist'
+                      ? 'আমল'
+                      : it.kind === 'dua'
+                        ? 'দুআ'
+                        : 'সূরা'}
                   </span>
                 </div>
               ))}
@@ -2316,6 +2365,57 @@ export function RoutinesView({
                         </label>
                         <div className="space-y-2">
                           {items.map((item, idx) => {
+                            if (item.kind === 'checklist') {
+                              return (
+                                <div
+                                  key={item.uid}
+                                  className="rounded-2xl px-3.5 py-2.5 text-xs flex items-center justify-between gap-2"
+                                  style={{ backgroundColor: 'var(--bg-surface)' }}
+                                >
+                                  <span className="font-semibold truncate inline-flex items-center gap-1.5 min-w-0">
+                                    <Check
+                                      className="w-3.5 h-3.5 shrink-0"
+                                      style={{ color: 'var(--accent)' }}
+                                    />
+                                    <span className="truncate">
+                                      {item.titleBangla}
+                                    </span>
+                                  </span>
+                                  <div className="flex items-center gap-0.5 shrink-0">
+                                    <button
+                                      type="button"
+                                      onClick={() => moveItem(idx, -1)}
+                                      disabled={idx === 0}
+                                      aria-label="উপরে নিন"
+                                      className="p-1 rounded-lg disabled:opacity-30 cursor-pointer"
+                                      style={{ color: 'var(--text-secondary)' }}
+                                    >
+                                      <ArrowUp className="w-3.5 h-3.5" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => moveItem(idx, 1)}
+                                      disabled={idx === items.length - 1}
+                                      aria-label="নিচে নিন"
+                                      className="p-1 rounded-lg disabled:opacity-30 cursor-pointer"
+                                      style={{ color: 'var(--text-secondary)' }}
+                                    >
+                                      <ArrowDown className="w-3.5 h-3.5" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => removeItem(idx)}
+                                      aria-label="সরান"
+                                      className="p-1 rounded-lg cursor-pointer"
+                                      style={{ color: 'var(--danger)' }}
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                </div>
+                              );
+                            }
+
                             if (item.kind === 'dua') {
                               const dua = lookupDua(item.duaId);
                               if (!dua) return null;

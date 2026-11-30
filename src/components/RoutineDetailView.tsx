@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useDuasCatalog } from '../services/contentCatalog';
 import { isCustomDuaId, useCustomDuas } from '../services/customDuas';
+import { MUHASABAH_CATEGORIES } from '../data/muhasabah';
 import { SURAH_MAP } from '../data/surahs';
 import {
   db,
@@ -55,9 +56,13 @@ export function RoutineDetailView({
   const toast = useToast();
   const clock = useIslamicClock(settings);
   const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
+  const [openChecklistCats, setOpenChecklistCats] = useState<
+    Record<string, boolean>
+  >({});
 
   useEffect(() => {
     setExpandedIndex(null);
+    setOpenChecklistCats({});
   }, [routineId]);
 
   const routine = useLiveQuery(
@@ -132,7 +137,9 @@ export function RoutineDetailView({
       toast.success(`মাশাআল্লাহ! “${routine.title}” সম্পন্ন হয়েছে`);
     } else if (nextChecked) {
       const grant = updated?.manualGrantedByItem?.[String(itemIndex)];
-      if (grant?.dhikir && grant.dhikir > 0) {
+      if (grant?.checklist && grant.checklist > 0) {
+        // Silent smooth tick for fast checklist completion (no toast spam)
+      } else if (grant?.dhikir && grant.dhikir > 0) {
         toast.success(`পড়া হয়েছে • +${toBanglaDigits(grant.dhikir)} জিকির যুক্ত হয়েছে`);
       } else if (grant?.ayahs && grant.ayahs > 0) {
         toast.success(`পড়া হয়েছে • +${toBanglaDigits(grant.ayahs)} আয়াত যুক্ত হয়েছে`);
@@ -140,7 +147,10 @@ export function RoutineDetailView({
         toast.success('পড়া হয়েছে হিসেবে চিহ্নিত করা হয়েছে');
       }
     } else {
-      toast.info('বাকি হিসেবে চিহ্নিত করা হয়েছে');
+      const toggled = items[itemIndex];
+      if (toggled?.kind !== 'checklist') {
+        toast.info('বাকি হিসেবে চিহ্নিত করা হয়েছে');
+      }
     }
   };
 
@@ -205,16 +215,187 @@ export function RoutineDetailView({
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-semibold">রুটিনের তালিকা</h2>
-          <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-            বামে টিক দিয়ে পড়া মার্ক করুন
-          </span>
-        </div>
+            <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+              {items.every((it) => it.kind === 'checklist')
+                ? 'ট্যাপ করে টিক দিন'
+                : 'বামে টিক দিয়ে পড়া মার্ক করুন'}
+            </span>
+          </div>
 
+          {items.length > 0 &&
+          items.every((it) => it.kind === 'checklist' && Boolean(it.categoryKey)) ? (
+            <div>
+              {MUHASABAH_CATEGORIES.map((cat) => {
+                const catEntries = items
+                  .map((item, idx) => ({ item, idx }))
+                  .filter(
+                    ({ item }) =>
+                      item.kind === 'checklist' && item.categoryKey === cat.key
+                  );
+                if (catEntries.length === 0) return null;
+                const doneInCat = catEntries.filter(({ idx }) =>
+                  completedSet.has(idx)
+                ).length;
+                const isOpen = Boolean(openChecklistCats[cat.key]);
+
+                return (
+                  <section
+                    key={cat.key}
+                    className="border-b last:border-b-0"
+                    style={{ borderColor: 'var(--border-subtle)' }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setOpenChecklistCats((prev) => ({
+                          ...prev,
+                          [cat.key]: !prev[cat.key],
+                        }))
+                      }
+                      aria-expanded={isOpen}
+                      className="w-full py-3.5 flex items-center justify-between gap-3 text-left transition-opacity active:opacity-75 cursor-pointer"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <h3 className="text-sm font-semibold leading-snug">
+                          {cat.titleBangla}
+                        </h3>
+                        <p
+                          className="text-[11px] leading-snug"
+                          style={{ color: 'var(--text-muted)' }}
+                        >
+                          {cat.subtitleBangla}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span
+                          className="text-[11px] font-medium tabular-nums"
+                          style={{
+                            color:
+                              doneInCat === catEntries.length
+                                ? 'var(--accent)'
+                                : 'var(--text-muted)',
+                          }}
+                        >
+                          {toBanglaDigits(doneInCat)}/{toBanglaDigits(catEntries.length)}
+                        </span>
+                        <ChevronDown
+                          className={`w-4 h-4 transition-transform duration-200 ${
+                            isOpen ? 'rotate-180' : ''
+                          }`}
+                          style={{ color: 'var(--text-muted)' }}
+                        />
+                      </div>
+                    </button>
+
+                    {isOpen && (
+                      <div className="pb-2 pl-1">
+                        {catEntries.map(({ item, idx }) => {
+                          if (item.kind !== 'checklist') return null;
+                          const isChecked = completedSet.has(idx);
+                          return (
+                            <button
+                              key={`${item.checklistId}-${idx}`}
+                              type="button"
+                              role="checkbox"
+                              aria-checked={isChecked}
+                              onClick={() =>
+                                void handleToggleItem(idx, !isChecked)
+                              }
+                              className="w-full py-3 border-b last:border-b-0 flex items-start gap-2.5 text-left transition-opacity active:opacity-75 cursor-pointer"
+                              style={{
+                                borderColor:
+                                  'color-mix(in srgb, var(--border-subtle) 65%, transparent)',
+                              }}
+                            >
+                              <span
+                                className="w-5 h-5 rounded-md border-[1.5px] flex items-center justify-center shrink-0 mt-0.5 transition-colors"
+                                style={{
+                                  backgroundColor: isChecked
+                                    ? 'var(--accent)'
+                                    : 'var(--bg-elevated)',
+                                  borderColor: isChecked
+                                    ? 'var(--accent)'
+                                    : 'var(--text-muted)',
+                                  color: 'var(--accent-text)',
+                                }}
+                              >
+                                {isChecked && (
+                                  <Check className="w-3.5 h-3.5 stroke-[2.75]" />
+                                )}
+                              </span>
+                              <span
+                                className={`text-sm leading-snug ${
+                                  isChecked ? 'line-through' : ''
+                                }`}
+                                style={{
+                                  color: isChecked
+                                    ? 'var(--text-muted)'
+                                    : 'var(--text-primary)',
+                                }}
+                              >
+                                {item.titleBangla}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </section>
+                );
+              })}
+            </div>
+          ) : (
         <div className="space-y-2">
           {items.map((item, idx) => {
             const isChecked = completedSet.has(idx);
             const isExpanded = expandedIndex === idx;
             const label = formatNormalizedRoutineItemLabel(item);
+
+            if (item.kind === 'checklist') {
+              return (
+                <button
+                  key={`c-${item.checklistId}-${idx}`}
+                  type="button"
+                  role="checkbox"
+                  aria-checked={isChecked}
+                  onClick={() => void handleToggleItem(idx, !isChecked)}
+                  className="w-full py-3 border-b last:border-b-0 flex items-start gap-2.5 text-left transition-opacity active:opacity-75 cursor-pointer"
+                  style={{
+                    borderColor:
+                      'color-mix(in srgb, var(--border-subtle) 65%, transparent)',
+                  }}
+                >
+                  <span
+                    className="w-5 h-5 rounded-md border-[1.5px] flex items-center justify-center shrink-0 mt-0.5 transition-colors"
+                    style={{
+                      backgroundColor: isChecked
+                        ? 'var(--accent)'
+                        : 'var(--bg-elevated)',
+                      borderColor: isChecked
+                        ? 'var(--accent)'
+                        : 'var(--text-muted)',
+                      color: 'var(--accent-text)',
+                    }}
+                  >
+                    {isChecked && (
+                      <Check className="w-3.5 h-3.5 stroke-[2.75]" />
+                    )}
+                  </span>
+                  <span
+                    className={`text-sm leading-snug ${
+                      isChecked ? 'line-through' : ''
+                    }`}
+                    style={{
+                      color: isChecked
+                        ? 'var(--text-muted)'
+                        : 'var(--text-primary)',
+                    }}
+                  >
+                    {label}
+                  </span>
+                </button>
+              );
+            }
 
             const isSurah = item.kind === 'surah';
             const surahMeta = isSurah ? SURAH_MAP[item.surahId] : undefined;
@@ -445,6 +626,7 @@ export function RoutineDetailView({
             );
           })}
           </div>
+          )}
         </div>
       </div>
     </div>

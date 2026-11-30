@@ -3,7 +3,13 @@ import type { ReadingHistory, Routine } from '../db/database';
 import { toBanglaDigits } from './formatters';
 
 export type StatsPeriod = 'weekly' | 'monthly' | 'yearly';
-export type StatsMetric = 'all' | 'dhikir' | 'duas' | 'routines' | 'ayahs';
+export type StatsMetric =
+  | 'all'
+  | 'dhikir'
+  | 'duas'
+  | 'routines'
+  | 'ayahs'
+  | 'muhasabah';
 
 export const WEEK_DAYS_SAT_SHORT_BN = [
   'শনি',
@@ -60,6 +66,7 @@ export interface PeriodTotals {
   duas: number;
   routines: number;
   ayahs: number;
+  muhasabah: number;
   readingSeconds: number;
   activeDays: number;
 }
@@ -73,6 +80,7 @@ export interface DayMetrics {
   duas: number;
   routines: number;
   ayahs: number;
+  muhasabah: number;
   readingSeconds: number;
   activeScore: number;
   isActive: boolean;
@@ -94,6 +102,7 @@ export interface YearMonthBucket {
   duas: number;
   routines: number;
   ayahs: number;
+  muhasabah: number;
   readingSeconds: number;
   activeScore: number;
   activeDays: number;
@@ -228,6 +237,7 @@ export function computeActiveScore(counts: {
   duas: number;
   routines: number;
   ayahs: number;
+  muhasabah?: number;
   readingSeconds?: number;
 }): number {
   return (
@@ -235,6 +245,7 @@ export function computeActiveScore(counts: {
     counts.duas * 8 +
     counts.routines * 20 +
     counts.ayahs * 2 +
+    (counts.muhasabah ?? 0) * 3 +
     Math.floor((counts.readingSeconds ?? 0) / 60) * 3
   );
 }
@@ -251,12 +262,14 @@ export function buildDayMetrics(
     ? record.routinesCompleted.length
     : 0;
   const ayahs = Math.max(0, Math.floor(record?.ayahsCount ?? 0));
+  const muhasabah = Math.max(0, Math.floor(record?.checklistCount ?? 0));
   const readingSeconds = Math.max(0, Math.floor(record?.readingSeconds ?? 0));
   const activeScore = computeActiveScore({
     dhikir,
     duas,
     routines,
     ayahs,
+    muhasabah,
     readingSeconds,
   });
 
@@ -269,6 +282,7 @@ export function buildDayMetrics(
     duas,
     routines,
     ayahs,
+    muhasabah,
     readingSeconds,
     activeScore,
     isActive:
@@ -276,6 +290,7 @@ export function buildDayMetrics(
       duas > 0 ||
       routines > 0 ||
       ayahs > 0 ||
+      muhasabah > 0 ||
       readingSeconds >= 60,
     isToday: dateKey === todayKey,
     isFuture: dateKey > todayKey,
@@ -284,7 +299,10 @@ export function buildDayMetrics(
 }
 
 export function getMetricValue(
-  item: Pick<DayMetrics, 'dhikir' | 'duas' | 'routines' | 'ayahs' | 'activeScore'>,
+  item: Pick<
+    DayMetrics,
+    'dhikir' | 'duas' | 'routines' | 'ayahs' | 'muhasabah' | 'activeScore'
+  >,
   metric: StatsMetric
 ): number {
   switch (metric) {
@@ -296,6 +314,8 @@ export function getMetricValue(
       return item.routines;
     case 'ayahs':
       return item.ayahs;
+    case 'muhasabah':
+      return item.muhasabah;
     case 'all':
       return item.activeScore;
   }
@@ -307,6 +327,7 @@ const INTENSITY_FLOORS: Record<StatsMetric, number> = {
   duas: 3,
   routines: 2,
   ayahs: 15,
+  muhasabah: 10,
 };
 
 export function computeIntensityLevel(
@@ -357,6 +378,7 @@ export function buildWeeklyStats(
     duas: 0,
     routines: 0,
     ayahs: 0,
+    muhasabah: 0,
     readingSeconds: 0,
     activeDays: 0,
   };
@@ -372,6 +394,7 @@ export function buildWeeklyStats(
     totals.duas += metrics.duas;
     totals.routines += metrics.routines;
     totals.ayahs += metrics.ayahs;
+    totals.muhasabah += metrics.muhasabah;
     totals.readingSeconds += metrics.readingSeconds;
     if (metrics.isActive) totals.activeDays += 1;
   }
@@ -430,6 +453,7 @@ export function buildMonthlyStats(
     duas: 0,
     routines: 0,
     ayahs: 0,
+    muhasabah: 0,
     readingSeconds: 0,
     activeDays: 0,
   };
@@ -445,6 +469,7 @@ export function buildMonthlyStats(
     totals.duas += metrics.duas;
     totals.routines += metrics.routines;
     totals.ayahs += metrics.ayahs;
+    totals.muhasabah += metrics.muhasabah;
     totals.readingSeconds += metrics.readingSeconds;
     if (metrics.isActive) totals.activeDays += 1;
   }
@@ -508,6 +533,7 @@ export function buildYearlyStats(
     duas: 0,
     routines: 0,
     ayahs: 0,
+    muhasabah: 0,
     readingSeconds: 0,
     activeDays: 0,
   };
@@ -518,6 +544,7 @@ export function buildYearlyStats(
     let duas = 0;
     let routines = 0;
     let ayahs = 0;
+    let muhasabah = 0;
     let readingSeconds = 0;
     let activeDays = 0;
     const monthRecords: ReadingHistory[] = [];
@@ -535,6 +562,7 @@ export function buildYearlyStats(
       duas += dm.duas;
       routines += dm.routines;
       ayahs += dm.ayahs;
+      muhasabah += dm.muhasabah;
       readingSeconds += dm.readingSeconds;
       if (dm.isActive) activeDays += 1;
     }
@@ -544,6 +572,7 @@ export function buildYearlyStats(
       duas,
       routines,
       ayahs,
+      muhasabah,
       readingSeconds,
     });
     const isCurrentMonth =
@@ -561,6 +590,7 @@ export function buildYearlyStats(
       duas,
       routines,
       ayahs,
+      muhasabah,
       readingSeconds,
       activeScore,
       activeDays,
@@ -573,6 +603,7 @@ export function buildYearlyStats(
     totals.duas += duas;
     totals.routines += routines;
     totals.ayahs += ayahs;
+    totals.muhasabah += muhasabah;
     totals.readingSeconds += readingSeconds;
     totals.activeDays += activeDays;
   }

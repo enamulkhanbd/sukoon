@@ -40,6 +40,7 @@ const METRIC_META: Record<StatsMetric, { label: string; unit: string }> = {
   duas: { label: 'দুআ', unit: 'টি' },
   routines: { label: 'রুটিন', unit: 'টি' },
   ayahs: { label: 'আয়াত', unit: 'আয়াত' },
+  muhasabah: { label: 'মুহাসাবা', unit: 'টি' },
 };
 
 function getHeatmapCellColors(level: 0 | 1 | 2 | 3 | 4): {
@@ -290,6 +291,7 @@ export function StatsDashboard({ settings }: StatsDashboardProps) {
     { id: 'duas', label: 'দুআ', value: activeTotals.duas },
     { id: 'routines', label: 'রুটিন', value: activeTotals.routines },
     { id: 'ayahs', label: 'আয়াত', value: activeTotals.ayahs },
+    { id: 'muhasabah', label: 'মুহাসাবা', value: activeTotals.muhasabah },
   ];
 
   const renderDayNote = (day: DayMetrics) => {
@@ -335,6 +337,7 @@ export function StatsDashboard({ settings }: StatsDashboardProps) {
             { label: 'দুআ', val: day.duas },
             { label: 'রুটিন', val: day.routines },
             { label: 'আয়াত', val: day.ayahs },
+            { label: 'মুহাসাবা', val: day.muhasabah },
           ].map((item) => (
             <div key={item.label} className="inline-flex items-baseline gap-1.5">
               <span
@@ -510,7 +513,7 @@ export function StatsDashboard({ settings }: StatsDashboardProps) {
 
       {/* Open Typographic Metric Ledger + Quiet Streak Line (Zero Cards) */}
       <section className="space-y-4">
-        <div className="grid grid-cols-4 gap-2">
+        <div className="grid grid-cols-5 gap-1.5">
           {metricLedger.map((item) => {
             const active = metric === item.id;
             return (

@@ -17,6 +17,11 @@ import {
   type SalahGuideSectionMeta,
   type SalahGuideSurahLink,
 } from './chapter14';
+import {
+  DUAS_CHAPTER_15,
+  WAZIFAH_NIGHT_DUA_IDS,
+  WAZIFAH_RIZQ_DUA_IDS,
+} from './chapter15';
 import { DUAS_CHAPTERS_1_TO_3 } from './chapters1to3';
 import { DUAS_CHAPTERS_4_TO_5 } from './chapters4to5';
 import { DUAS_CHAPTERS_7_TO_8 } from './chapters7to8';
@@ -31,6 +36,8 @@ export {
   SALAH_MAGHRIB_SPECIAL_IDS,
   SALAH_GUIDE_SECTIONS,
   SALAH_INSIDE_COMMON_IDS,
+  WAZIFAH_NIGHT_DUA_IDS,
+  WAZIFAH_RIZQ_DUA_IDS,
 };
 
 export const DUA_CHAPTERS: DuaChapter[] = [
@@ -104,6 +111,11 @@ export const DUA_CHAPTERS: DuaChapter[] = [
     titleBangla: 'নামাজের ভেতরের দুআ ও ওয়াক্তভিত্তিক গাইড',
     subtitleBangla: 'চতুর্দশ অধ্যায় • তাকবীর থেকে সালাম পর্যন্ত সকল দুআ ও ৫ ওয়াক্তের বিশেষ আমল',
   },
+  {
+    id: 15,
+    titleBangla: 'দৈনিক অযীফা, ঘুমের যিকির ও রিজিকের আমল',
+    subtitleBangla: 'পঞ্চদশ অধ্যায় • রাতের অযীফা, ঘুমানোর ৬ যিকির ও রিজিকের বরকতের ৩ আমল',
+  },
 ];
 
 export const DUAS: DuaItem[] = [
@@ -117,6 +129,7 @@ export const DUAS: DuaItem[] = [
   ...DUAS_CHAPTER_12,
   ...DUAS_CHAPTER_13,
   ...DUAS_CHAPTER_14,
+  ...DUAS_CHAPTER_15,
 ];
 
 export const DUA_CHAPTER_MAP: Record<number, DuaChapter> = Object.fromEntries(

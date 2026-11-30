@@ -76,6 +76,9 @@ export function formatRoutineItemLabel(params: {
 }
 
 export function formatNormalizedRoutineItemLabel(item: NormalizedRoutineItem): string {
+  if (item.kind === 'checklist') {
+    return item.titleBangla;
+  }
   if (item.kind === 'dua') {
     const dua = resolveDuaById(item.duaId);
     if (!dua) return '';
@@ -97,6 +100,7 @@ export function formatNormalizedRoutineItemLabel(item: NormalizedRoutineItem): s
 export function formatRoutineSummaryBn(counts: {
   totalAyahs: number;
   duaCount: number;
+  checklistCount?: number;
 }): string {
   const parts: string[] = [];
   if (counts.totalAyahs > 0) {
@@ -104,6 +108,9 @@ export function formatRoutineSummaryBn(counts: {
   }
   if (counts.duaCount > 0) {
     parts.push(`${toBanglaDigits(counts.duaCount)}টি দুআ`);
+  }
+  if (counts.checklistCount && counts.checklistCount > 0) {
+    parts.push(`${toBanglaDigits(counts.checklistCount)}টি আমল`);
   }
   return parts.join(' • ') || '০টি অংশ';
 }

@@ -1,12 +1,15 @@
 import type { DuaChapter, DuaItem } from './duas/types';
 
 export interface RoutineItemRef {
-  kind?: 'surah' | 'dua';
+  kind?: 'surah' | 'dua' | 'checklist';
   surahId?: number;
   startAyah?: number;
   endAyah?: number;
   duaId?: string;
   targetCount?: number;
+  checklistId?: string;
+  titleBangla?: string;
+  categoryKey?: string;
 }
 
 export interface RemoteDuaDoc {

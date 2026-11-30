@@ -136,8 +136,8 @@ export async function deleteCustomDua(id: string): Promise<void> {
         );
         const nextSurahIds = nextItems
           .filter(
-            (it): it is Exclude<RoutineItem, { kind: 'dua' }> =>
-              !isDuaRoutineItem(it)
+            (it): it is Extract<RoutineItem, { surahId: number }> =>
+              'surahId' in it && typeof it.surahId === 'number'
           )
           .map((it) => it.surahId);
         const nextRoutine: Routine = {

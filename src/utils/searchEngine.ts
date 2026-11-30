@@ -697,6 +697,21 @@ const DUA_CHAPTER_ALIASES: Record<number, string[]> = {
     'wakto',
     'waqt',
   ],
+  15: [
+    'wazifah',
+    'ozifa',
+    'ojifa',
+    'rizq',
+    'rizik',
+    'barkat',
+    'muraqabah',
+    'muhasabah',
+    'tawbah',
+    'ghumer zikir',
+    'night dhikr',
+    'tawakkaltu',
+    'rabbi inni',
+  ],
 };
 
 /** Stop words stripped ONLY as a secondary/optional hint when other tokens remain. */

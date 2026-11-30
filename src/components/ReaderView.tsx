@@ -12,7 +12,6 @@ import { useSurahInfo } from '../services/contentCatalog';
 import {
   getRoutineItems,
   getSurahResumeAyah,
-  isDuaRoutineItem,
   updateReadingProgress,
   type CachedSurah,
   type NormalizedSurahRoutineItem,
@@ -79,13 +78,13 @@ export function ReaderView({
     if (!routine || routineItems.length === 0) return null;
     const indexed =
       routineItemIndex !== undefined ? routineItems[routineItemIndex] : undefined;
-    if (indexed && !isDuaRoutineItem(indexed) && indexed.surahId === surahId) {
+    if (indexed && indexed.kind === 'surah' && indexed.surahId === surahId) {
       return indexed;
     }
     return (
       routineItems.find(
         (it): it is NormalizedSurahRoutineItem =>
-          !isDuaRoutineItem(it) && it.surahId === surahId
+          it.kind === 'surah' && it.surahId === surahId
       ) ?? null
     );
   }, [routine, routineItems, routineItemIndex, surahId]);
@@ -340,10 +339,10 @@ export function ReaderView({
     const indexed =
       routineItemIndex !== undefined ? routineItems[routineItemIndex] : undefined;
     const idx =
-      indexed && !isDuaRoutineItem(indexed) && indexed.surahId === surahId
+      indexed && indexed.kind === 'surah' && indexed.surahId === surahId
         ? routineItemIndex!
         : routineItems.findIndex(
-          (it) => !isDuaRoutineItem(it) && it.surahId === surahId
+          (it) => it.kind === 'surah' && it.surahId === surahId
         );
     if (idx === -1) return null;
     const nextItem =

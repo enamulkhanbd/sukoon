@@ -16,6 +16,7 @@ import {
   db,
   getCompletedItemIndexes,
   getRoutineItems,
+  getRoutineItemTargetDhikirCount,
   isRoutineProgressCurrent,
   sortRoutines,
   type Routine,
@@ -161,6 +162,26 @@ export function HomeView({
   const todayCompletedRoutinesCount = todaysRoutines.filter(
     (r) => (progressMap.get(r.id)?.percentage ?? 0) >= 100
   ).length;
+
+  const todayTargets = useMemo(() => {
+    let dhikir = 0;
+    let duas = 0;
+    let ayahs = 0;
+    let muhasabah = 0;
+    for (const r of todaysRoutines) {
+      for (const item of getRoutineItems(r)) {
+        if (item.kind === 'checklist') {
+          muhasabah += 1;
+        } else if (item.kind === 'dua') {
+          duas += 1;
+          dhikir += getRoutineItemTargetDhikirCount(item);
+        } else {
+          ayahs += item.endAyah - item.startAyah + 1;
+        }
+      }
+    }
+    return { dhikir, duas, ayahs, muhasabah };
+  }, [todaysRoutines]);
 
   const todayReadingSeconds = todayMetrics.readingSeconds;
   const todayReadingMinutes = Math.floor(todayReadingSeconds / 60);
@@ -487,85 +508,134 @@ export function HomeView({
             )}
           </div>
 
-          <div className="grid grid-cols-5 gap-1.5">
+          <div className="grid grid-cols-2 gap-x-6 gap-y-3.5 pt-0.5">
             {[
-              { label: 'জিকির', value: toBanglaDigits(todayMetrics.dhikir), active: todayMetrics.dhikir > 0 },
-              { label: 'দুআ', value: toBanglaDigits(todayMetrics.duas), active: todayMetrics.duas > 0 },
+              {
+                label: 'জিকির',
+                current: todayMetrics.dhikir,
+                target: todayTargets.dhikir,
+                unit: '',
+                active: todayMetrics.dhikir > 0,
+              },
+              {
+                label: 'দুআ',
+                current: todayMetrics.duas,
+                target: todayTargets.duas,
+                unit: '',
+                active: todayMetrics.duas > 0,
+              },
               {
                 label: 'রুটিন',
-                value:
+                current:
                   todaysRoutines.length > 0
-                    ? `${toBanglaDigits(todayCompletedRoutinesCount)}/${toBanglaDigits(todaysRoutines.length)}`
-                    : toBanglaDigits(todayMetrics.routines),
+                    ? todayCompletedRoutinesCount
+                    : todayMetrics.routines,
+                target: todaysRoutines.length,
+                unit: '',
                 active:
                   todayCompletedRoutinesCount > 0 || todayMetrics.routines > 0,
               },
-              { label: 'আয়াত', value: toBanglaDigits(todayMetrics.ayahs), active: todayMetrics.ayahs > 0 },
-              { label: 'মুহাসাবা', value: toBanglaDigits(todayMetrics.muhasabah), active: todayMetrics.muhasabah > 0 },
-            ].map((stat) => (
-              <div key={stat.label} className="text-center py-1">
-                <div
-                  className="text-xl font-semibold tabular-nums leading-none"
-                  style={{
-                    color: stat.active ? 'var(--accent)' : 'var(--text-muted)',
-                  }}
-                >
-                  {stat.value}
-                </div>
-                <div
-                  className="text-[11px] mt-1 font-medium"
-                  style={{ color: 'var(--text-secondary)' }}
-                >
-                  {stat.label}
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {dailyGoalMinutes > 0 && (
-            <div className="space-y-1.5 pt-0.5">
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="flex items-center gap-1.5 min-w-0">
-                  <span style={{ color: 'var(--text-secondary)' }}>
-                    দৈনিক তিলাওয়াত লক্ষ্য:{' '}
-                    <strong
-                      className="tabular-nums"
-                      style={{ color: 'var(--text-primary)' }}
-                    >
-                      {toBanglaDigits(todayReadingMinutes)}/{toBanglaDigits(dailyGoalMinutes)} মি.
-                    </strong>
-                  </span>
-                  {goalCompleted && (
+              {
+                label: 'আয়াত',
+                current: todayMetrics.ayahs,
+                target: todayTargets.ayahs,
+                unit: '',
+                active: todayMetrics.ayahs > 0,
+              },
+              {
+                label: 'মুহাসাবা',
+                current: todayMetrics.muhasabah,
+                target: todayTargets.muhasabah,
+                unit: '',
+                active: todayMetrics.muhasabah > 0,
+              },
+              ...(dailyGoalMinutes > 0
+                ? [
+                    {
+                      label: 'তিলাওয়াত',
+                      current: todayReadingMinutes,
+                      target: dailyGoalMinutes,
+                      unit: ' মি.',
+                      active: todayReadingMinutes > 0,
+                      pctOverride: goalPercent,
+                      completed: goalCompleted,
+                    },
+                  ]
+                : []),
+            ].map((stat) => {
+              const pct =
+                'pctOverride' in stat && typeof stat.pctOverride === 'number'
+                  ? stat.pctOverride
+                  : stat.target > 0
+                    ? Math.min(100, Math.round((stat.current / stat.target) * 100))
+                    : stat.active
+                      ? 100
+                      : 0;
+              const isDone =
+                ('completed' in stat && Boolean(stat.completed)) ||
+                (stat.target > 0 && stat.current >= stat.target);
+              return (
+                <div key={stat.label} className="space-y-1.5 min-w-0">
+                  <div className="flex items-baseline justify-between gap-2">
                     <span
-                      className="inline-flex items-center gap-0.5 text-[11px] font-medium px-1.5 py-0.5 rounded-full shrink-0"
+                      className="text-xs font-medium inline-flex items-center gap-1 truncate"
+                      style={{ color: 'var(--text-secondary)' }}
+                    >
+                      <span>{stat.label}</span>
+                      {isDone && (
+                        <Check
+                          className="w-3 h-3 shrink-0 stroke-[2.75]"
+                          style={{ color: 'var(--accent)' }}
+                        />
+                      )}
+                    </span>
+                    <div
+                      className="text-sm font-semibold tabular-nums leading-none whitespace-nowrap shrink-0"
                       style={{
-                        backgroundColor: 'var(--accent-soft)',
-                        color: 'var(--accent)',
+                        color: stat.active
+                          ? 'var(--accent)'
+                          : 'var(--text-primary)',
                       }}
                     >
-                      <Check className="w-2.5 h-2.5 stroke-[3]" />
-                      সম্পন্ন
-                    </span>
-                  )}
-                </span>
-              </div>
-              <div
-                className="h-[3px] w-full rounded-full overflow-hidden"
-                style={{
-                  backgroundColor:
-                    'color-mix(in srgb, var(--text-primary) 10%, transparent)',
-                }}
-              >
-                <div
-                  className="h-full rounded-full transition-all duration-500"
-                  style={{
-                    width: `${goalPercent}%`,
-                    backgroundColor: 'var(--accent)',
-                  }}
-                />
-              </div>
-            </div>
-          )}
+                      <span>{toBanglaDigits(stat.current)}</span>
+                      {stat.target > 0 && (
+                        <span
+                          className="text-[11px] font-normal"
+                          style={{ color: 'var(--text-muted)' }}
+                        >
+                          /{toBanglaDigits(stat.target)}
+                          {stat.unit}
+                        </span>
+                      )}
+                      {stat.target === 0 && stat.unit && (
+                        <span
+                          className="text-[11px] font-normal"
+                          style={{ color: 'var(--text-muted)' }}
+                        >
+                          {stat.unit}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div
+                    className="h-[3px] w-full rounded-full overflow-hidden"
+                    style={{
+                      backgroundColor:
+                        'color-mix(in srgb, var(--text-primary) 9%, transparent)',
+                    }}
+                  >
+                    <div
+                      className="h-full rounded-full transition-all duration-300"
+                      style={{
+                        width: `${pct}%`,
+                        backgroundColor: 'var(--accent)',
+                      }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </section>
 
         {/* Today's Routines */}

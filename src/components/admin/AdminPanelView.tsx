@@ -46,6 +46,7 @@ import { AdminHijriTab } from './AdminHijriTab';
 import { AdminOverviewTab } from './AdminOverviewTab';
 import { AdminRoutinesTab } from './AdminRoutinesTab';
 import { AdminSurahsTab } from './AdminSurahsTab';
+import { AdminTazkiyahTab } from './AdminTazkiyahTab';
 
 type AdminTab = AdminSection;
 
@@ -387,6 +388,7 @@ export default function AdminPanelView({
   const remoteTemplatesCount = catalog.routineTemplates.length;
   const remoteSurahCount = Object.keys(catalog.remoteSurahOverridesMap).length;
   const remoteFeaturedCount = catalog.featuredCards.length;
+  const remoteTazkiyahCount = Object.keys(catalog.remoteTazkiyahItemsMap).length;
 
   const navItems: Array<{
     id: AdminTab;
@@ -431,6 +433,13 @@ export default function AdminPanelView({
         label: 'Spotlight',
         icon: Sparkles,
         count: remoteFeaturedCount,
+      },
+      {
+        id: 'tazkiyah',
+        label: 'Tazkiyah',
+        icon: ShieldCheck,
+        count: catalog.tazkiyahItems.length,
+        accentCount: remoteTazkiyahCount,
       },
       {
         id: 'hijri',
@@ -851,6 +860,7 @@ export default function AdminPanelView({
             onConsumeIntent={clearLaunchIntent}
           />
         )}
+        {tab === 'tazkiyah' && <AdminTazkiyahTab />}
         {tab === 'hijri' && <AdminHijriTab />}
       </main>
     </div>

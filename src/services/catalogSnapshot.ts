@@ -4,11 +4,13 @@ import type {
   MergedDuaChapter,
   MergedDuaItem,
   MergedSurahInfo,
+  MergedTazkiyahItem,
   RemoteDuaChapterDoc,
   RemoteDuaDoc,
   RemoteFeaturedCardDoc,
   RemoteRoutineTemplateDoc,
   RemoteSurahOverrideDoc,
+  RemoteTazkiyahItemDoc,
 } from '../data/cmsTypes';
 import { BUILTIN_ROUTINE_TEMPLATES } from '../data/builtinRoutineTemplates';
 import {
@@ -18,6 +20,12 @@ import {
   DUAS as STATIC_DUAS,
 } from '../data/duas';
 import { SURAH_DESCRIPTIONS as STATIC_SURAH_DESCRIPTIONS } from '../data/surahDescriptions';
+import {
+  TAZKIYAH_ALL_ITEMS as STATIC_TAZKIYAH_ALL_ITEMS,
+  TAZKIYAH_CATEGORIES,
+  TAZKIYAH_CATEGORY_MAP,
+  TAZKIYAH_ITEM_MAP as STATIC_TAZKIYAH_ITEM_MAP,
+} from '../data/tazkiyahGuide';
 
 export interface CatalogSnapshot {
   version: number;
@@ -32,12 +40,18 @@ export interface CatalogSnapshot {
   routineTemplates: ActiveRoutineTemplate[];
   routineTemplateMap: Record<string, ActiveRoutineTemplate>;
   featuredCards: ActiveFeaturedCard[];
+  tazkiyahItems: MergedTazkiyahItem[];
+  tazkiyahVirtues: MergedTazkiyahItem[];
+  tazkiyahSins: MergedTazkiyahItem[];
+  tazkiyahItemMap: Record<string, MergedTazkiyahItem>;
+  tazkiyahItemsByCategory: Record<string, MergedTazkiyahItem[]>;
   // Raw remote maps (useful for Admin Panel to show hidden/overridden states)
   remoteDuasMap: Record<string, RemoteDuaDoc>;
   remoteChaptersMap: Record<number, RemoteDuaChapterDoc>;
   remoteSurahOverridesMap: Record<number, RemoteSurahOverrideDoc>;
   remoteTemplatesRaw: RemoteRoutineTemplateDoc[];
   remoteFeaturedCardsRaw: RemoteFeaturedCardDoc[];
+  remoteTazkiyahItemsMap: Record<string, RemoteTazkiyahItemDoc>;
 }
 
 export function mergeChapters(
@@ -350,6 +364,78 @@ export function selectActiveFeaturedCard(
   return null;
 }
 
+export function mergeTazkiyahItems(
+  remoteDocs: RemoteTazkiyahItemDoc[] = []
+): MergedTazkiyahItem[] {
+  const remoteById = new Map<string, RemoteTazkiyahItemDoc>();
+  for (const doc of remoteDocs) {
+    remoteById.set(doc.id, doc);
+  }
+
+  const merged: MergedTazkiyahItem[] = [];
+  const seenIds = new Set<string>();
+
+  for (const builtIn of STATIC_TAZKIYAH_ALL_ITEMS) {
+    seenIds.add(builtIn.id);
+    const remote = remoteById.get(builtIn.id);
+    if (!remote || remote.reverted) {
+      merged.push({ ...builtIn, source: 'builtin' });
+      continue;
+    }
+    if (remote.deleted) {
+      continue;
+    }
+    const categoryId =
+      remote.categoryId && TAZKIYAH_CATEGORY_MAP[remote.categoryId]
+        ? remote.categoryId
+        : builtIn.categoryId;
+    const section =
+      TAZKIYAH_CATEGORY_MAP[categoryId]?.section ??
+      remote.section ??
+      builtIn.section;
+    merged.push({
+      id: builtIn.id,
+      section,
+      categoryId,
+      order: typeof remote.order === 'number' ? remote.order : builtIn.order,
+      arabic:
+        remote.arabic !== undefined
+          ? remote.arabic.trim() || undefined
+          : builtIn.arabic,
+      textBangla: remote.textBangla?.trim() || builtIn.textBangla,
+      source: 'override',
+    });
+  }
+
+  for (const remote of remoteDocs) {
+    if (seenIds.has(remote.id)) continue;
+    if (remote.deleted || remote.reverted) continue;
+    if (!remote.textBangla?.trim()) continue;
+    const cat = remote.categoryId
+      ? TAZKIYAH_CATEGORY_MAP[remote.categoryId]
+      : undefined;
+    if (!cat) continue;
+    merged.push({
+      id: remote.id,
+      section: cat.section,
+      categoryId: cat.id,
+      order: typeof remote.order === 'number' ? remote.order : 999,
+      arabic: remote.arabic?.trim() || undefined,
+      textBangla: remote.textBangla.trim(),
+      source: 'remote',
+    });
+  }
+
+  return merged.sort((a, b) => {
+    const catA = TAZKIYAH_CATEGORY_MAP[a.categoryId];
+    const catB = TAZKIYAH_CATEGORY_MAP[b.categoryId];
+    if (a.section !== b.section) return a.section === 'virtues' ? -1 : 1;
+    if (catA && catB && catA.order !== catB.order) return catA.order - catB.order;
+    if (a.order !== b.order) return a.order - b.order;
+    return a.id.localeCompare(b.id);
+  });
+}
+
 export function buildCatalogSnapshot(params: {
   version: number;
   hydrated: boolean;
@@ -358,6 +444,7 @@ export function buildCatalogSnapshot(params: {
   remoteSurahOverrides: RemoteSurahOverrideDoc[];
   remoteTemplates: RemoteRoutineTemplateDoc[];
   remoteFeaturedCards: RemoteFeaturedCardDoc[];
+  remoteTazkiyahItems?: RemoteTazkiyahItemDoc[];
 }): CatalogSnapshot {
   const chapters = mergeChapters(params.remoteChapters);
   const visibleChapterIds = new Set(chapters.map((c) => c.id));
@@ -393,6 +480,27 @@ export function buildCatalogSnapshot(params: {
 
   const featuredCards = mergeFeaturedCards(params.remoteFeaturedCards);
 
+  const remoteTazkiyahRaw = params.remoteTazkiyahItems ?? [];
+  const tazkiyahItems = mergeTazkiyahItems(remoteTazkiyahRaw);
+  const tazkiyahVirtues: MergedTazkiyahItem[] = [];
+  const tazkiyahSins: MergedTazkiyahItem[] = [];
+  const tazkiyahItemMap: Record<string, MergedTazkiyahItem> = {};
+  const tazkiyahItemsByCategory: Record<string, MergedTazkiyahItem[]> = {};
+  for (const cat of TAZKIYAH_CATEGORIES) {
+    tazkiyahItemsByCategory[cat.id] = [];
+  }
+  for (const item of tazkiyahItems) {
+    tazkiyahItemMap[item.id] = item;
+    if (item.section === 'virtues') tazkiyahVirtues.push(item);
+    else tazkiyahSins.push(item);
+    if (!tazkiyahItemsByCategory[item.categoryId]) {
+      tazkiyahItemsByCategory[item.categoryId] = [];
+    }
+    tazkiyahItemsByCategory[item.categoryId].push(item);
+  }
+  const remoteTazkiyahItemsMap: Record<string, RemoteTazkiyahItemDoc> = {};
+  for (const t of remoteTazkiyahRaw) remoteTazkiyahItemsMap[t.id] = t;
+
   const remoteDuasMap: Record<string, RemoteDuaDoc> = {};
   for (const d of params.remoteDuas) remoteDuasMap[d.id] = d;
 
@@ -415,11 +523,17 @@ export function buildCatalogSnapshot(params: {
     routineTemplates,
     routineTemplateMap,
     featuredCards,
+    tazkiyahItems,
+    tazkiyahVirtues,
+    tazkiyahSins,
+    tazkiyahItemMap,
+    tazkiyahItemsByCategory,
     remoteDuasMap,
     remoteChaptersMap,
     remoteSurahOverridesMap,
     remoteTemplatesRaw: params.remoteTemplates,
     remoteFeaturedCardsRaw: params.remoteFeaturedCards,
+    remoteTazkiyahItemsMap,
   };
 }
 
@@ -451,6 +565,7 @@ export function setCatalogRemoteData(data: {
   remoteSurahOverrides: RemoteSurahOverrideDoc[];
   remoteTemplates: RemoteRoutineTemplateDoc[];
   remoteFeaturedCards: RemoteFeaturedCardDoc[];
+  remoteTazkiyahItems?: RemoteTazkiyahItemDoc[];
 }): CatalogSnapshot {
   snapshotVersion += 1;
   currentSnapshot = buildCatalogSnapshot({
@@ -490,4 +605,8 @@ export function isBuiltInDuaId(duaId: string): boolean {
 
 export function isBuiltInChapterId(chapterId: number): boolean {
   return Boolean(STATIC_DUA_CHAPTER_MAP[chapterId]);
+}
+
+export function isBuiltInTazkiyahId(itemId: string): boolean {
+  return Boolean(STATIC_TAZKIYAH_ITEM_MAP[itemId]);
 }

@@ -1,7 +1,6 @@
 import type { DuaChapter, DuaItem } from '../data/duas';
 import { SURAH_MAP, SURAHS, type SurahMeta } from '../data/surahs';
 import {
-  TAZKIYAH_ALL_ITEMS,
   TAZKIYAH_CATEGORY_MAP,
   type TazkiyahCategory,
   type TazkiyahItem,
@@ -2123,11 +2122,16 @@ interface IndexedTazkiyahItem {
   arabicTokens: string[];
 }
 
+let cachedTazkiyahVersion = -1;
 let cachedTazkiyahIndex: IndexedTazkiyahItem[] | null = null;
 
 function getTazkiyahIndex(): IndexedTazkiyahItem[] {
-  if (cachedTazkiyahIndex) return cachedTazkiyahIndex;
-  cachedTazkiyahIndex = TAZKIYAH_ALL_ITEMS.map((item) => {
+  const snap = getCatalogSnapshot();
+  if (cachedTazkiyahIndex && cachedTazkiyahVersion === snap.version) {
+    return cachedTazkiyahIndex;
+  }
+  cachedTazkiyahVersion = snap.version;
+  cachedTazkiyahIndex = snap.tazkiyahItems.map((item) => {
     const category = TAZKIYAH_CATEGORY_MAP[item.categoryId];
     const textBn = normalizeBanglaForSearch(item.textBangla);
     const categoryBn = normalizeBanglaForSearch(category?.titleBangla ?? '');

@@ -133,7 +133,31 @@ export type CmsCollectionName =
   | 'duaChapters'
   | 'routineTemplates'
   | 'surahOverrides'
-  | 'featuredCards';
+  | 'featuredCards'
+  | 'tazkiyahItems';
+
+export interface RemoteTazkiyahItemDoc {
+  id: string;
+  section?: 'virtues' | 'sins';
+  categoryId?: string;
+  order?: number;
+  arabic?: string;
+  textBangla?: string;
+  isBuiltInOverride?: boolean;
+  deleted?: boolean;
+  reverted?: boolean;
+  updatedAt: number;
+}
+
+export interface MergedTazkiyahItem {
+  id: string;
+  section: 'virtues' | 'sins';
+  categoryId: string;
+  order: number;
+  arabic?: string;
+  textBangla: string;
+  source: 'builtin' | 'override' | 'remote';
+}
 
 export interface CmsSyncMeta {
   collection: CmsCollectionName;

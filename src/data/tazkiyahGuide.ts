@@ -1217,10 +1217,17 @@ export const TAZKIYAH_ITEMS_BY_CATEGORY: Record<string, TazkiyahItem[]> = (() =>
  * Deterministic daily rotation based on the active Islamic day key (YYYY-MM-DD).
  * Returns 1 Noble Quality + 1 Major Sin warning for the Home "আজকের আত্মশুদ্ধি" card.
  */
-export function getDailyTazkiyahPair(islamicDayKey: string): {
+export function getDailyTazkiyahPair(
+  islamicDayKey: string,
+  virtuesPool: readonly TazkiyahItem[] = TAZKIYAH_VIRTUE_ITEMS,
+  sinsPool: readonly TazkiyahItem[] = TAZKIYAH_SIN_ITEMS
+): {
   virtue: TazkiyahItem;
   sin: TazkiyahItem;
 } {
+  const safeVirtues =
+    virtuesPool.length > 0 ? virtuesPool : TAZKIYAH_VIRTUE_ITEMS;
+  const safeSins = sinsPool.length > 0 ? sinsPool : TAZKIYAH_SIN_ITEMS;
   let daySeed = 0;
   const parts = islamicDayKey.split('-').map((n) => Number.parseInt(n, 10));
   if (parts.length === 3 && parts.every((n) => Number.isFinite(n))) {
@@ -1232,11 +1239,11 @@ export function getDailyTazkiyahPair(islamicDayKey: string): {
   }
 
   const positiveSeed = Math.abs(daySeed);
-  const virtueIndex = (positiveSeed * 17 + 3) % TAZKIYAH_VIRTUE_ITEMS.length;
-  const sinIndex = (positiveSeed * 23 + 11) % TAZKIYAH_SIN_ITEMS.length;
+  const virtueIndex = (positiveSeed * 17 + 3) % safeVirtues.length;
+  const sinIndex = (positiveSeed * 23 + 11) % safeSins.length;
 
   return {
-    virtue: TAZKIYAH_VIRTUE_ITEMS[virtueIndex],
-    sin: TAZKIYAH_SIN_ITEMS[sinIndex],
+    virtue: safeVirtues[virtueIndex],
+    sin: safeSins[sinIndex],
   };
 }

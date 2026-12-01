@@ -14,6 +14,7 @@ export type AdminSection =
   | 'routines'
   | 'surahs'
   | 'featured'
+  | 'tazkiyah'
   | 'hijri';
 
 export type DuaSubTabRoute = 'custom';
@@ -48,6 +49,7 @@ const ADMIN_SLUG_TO_SECTION: Record<string, AdminSection> = {
   surahs: 'surahs',
   spotlight: 'featured',
   featured: 'featured',
+  tazkiyah: 'tazkiyah',
   hijri: 'hijri',
 };
 
@@ -58,6 +60,7 @@ const ADMIN_SECTION_TO_SLUG: Record<AdminSection, string> = {
   routines: 'routines',
   surahs: 'surahs',
   featured: 'spotlight',
+  tazkiyah: 'tazkiyah',
   hijri: 'hijri',
 };
 
@@ -109,14 +112,19 @@ export function parseRoute(
     return { type: 'ramadan' };
   }
   if (path === '/tazkiyah') {
+    const catalogSnap = getCatalogSnapshot();
     const rawTab = params.get('tab');
     const rawItem = params.get('item');
-    const focusItem = rawItem && TAZKIYAH_ITEM_MAP[rawItem] ? rawItem : undefined;
+    const resolvedItem = rawItem
+      ? catalogSnap.tazkiyahItemMap[rawItem] ?? TAZKIYAH_ITEM_MAP[rawItem]
+      : undefined;
+    const focusItem =
+      rawItem && (resolvedItem || !catalogSnap.hydrated) ? rawItem : undefined;
     const tab: TazkiyahTabRoute | undefined =
       rawTab === 'virtues' || rawTab === 'sins' || rawTab === 'saved'
         ? rawTab
-        : focusItem
-          ? TAZKIYAH_ITEM_MAP[focusItem].section
+        : resolvedItem
+          ? resolvedItem.section
           : undefined;
     return {
       type: 'tazkiyah',

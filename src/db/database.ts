@@ -6,6 +6,7 @@ import type {
   RemoteFeaturedCardDoc,
   RemoteRoutineTemplateDoc,
   RemoteSurahOverrideDoc,
+  RemoteTazkiyahItemDoc,
 } from '../data/cmsTypes';
 import type { MuhasabahCategoryKey } from '../data/muhasabah';
 import { SURAH_MAP } from '../data/surahs';
@@ -330,6 +331,7 @@ export class SukoonDatabase extends Dexie {
   remoteRoutineTemplates!: Table<RemoteRoutineTemplateDoc, string>;
   remoteSurahOverrides!: Table<RemoteSurahOverrideDoc, number>;
   remoteFeaturedCards!: Table<RemoteFeaturedCardDoc, string>;
+  remoteTazkiyahItems!: Table<RemoteTazkiyahItemDoc, string>;
   cmsSyncMeta!: Table<CmsSyncMeta, string>;
 
   constructor() {
@@ -386,6 +388,24 @@ export class SukoonDatabase extends Dexie {
       remoteRoutineTemplates: 'id, updatedAt',
       remoteSurahOverrides: 'surahId, updatedAt',
       remoteFeaturedCards: 'id, updatedAt',
+      cmsSyncMeta: 'collection',
+    });
+    this.version(5).stores({
+      routines: 'id, createdAt, updatedAt',
+      routineProgress: 'routineId, lastUpdated',
+      globalLastRead: 'id',
+      readingHistory: 'date',
+      cachedSurahs: 'surahId',
+      settings: 'key',
+      customDuas: 'id, createdAt, updatedAt',
+      muhasabahLogs: 'date, updatedAt',
+      muhasabahCustomItems: 'id, categoryKey, createdAt',
+      remoteDuas: 'id, chapterId, updatedAt',
+      remoteDuaChapters: 'id, updatedAt',
+      remoteRoutineTemplates: 'id, updatedAt',
+      remoteSurahOverrides: 'surahId, updatedAt',
+      remoteFeaturedCards: 'id, updatedAt',
+      remoteTazkiyahItems: 'id, section, categoryId, updatedAt',
       cmsSyncMeta: 'collection',
     });
   }

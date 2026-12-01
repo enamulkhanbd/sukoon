@@ -1,19 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Bookmark, ChevronDown, Quote } from 'lucide-react';
 import {
-  TAZKIYAH_ALL_ITEMS,
   TAZKIYAH_CATEGORY_MAP,
-  TAZKIYAH_ITEM_MAP,
-  TAZKIYAH_ITEMS_BY_CATEGORY,
   TAZKIYAH_SIN_CATEGORIES,
-  TAZKIYAH_SIN_ITEMS,
   TAZKIYAH_SINS_QUOTE,
   TAZKIYAH_VIRTUE_CATEGORIES,
-  TAZKIYAH_VIRTUE_ITEMS,
   type TazkiyahCategory,
   type TazkiyahItem,
 } from '../data/tazkiyahGuide';
 import type { TazkiyahTabRoute } from '../router';
+import { useTazkiyahCatalog } from '../services/contentCatalog';
 import { normalizeIndoPakText, toBanglaDigits } from '../utils/formatters';
 import {
   hasArabicChars,
@@ -72,6 +68,14 @@ export function TazkiyahView({
   onChangeTab,
   onBack,
 }: TazkiyahViewProps) {
+  const {
+    items: TAZKIYAH_ALL_ITEMS,
+    virtues: TAZKIYAH_VIRTUE_ITEMS,
+    sins: TAZKIYAH_SIN_ITEMS,
+    itemMap: TAZKIYAH_ITEM_MAP,
+    itemsByCategory: TAZKIYAH_ITEMS_BY_CATEGORY,
+  } = useTazkiyahCatalog();
+
   const focusItem = focusItemId ? TAZKIYAH_ITEM_MAP[focusItemId] : undefined;
 
   const [activeTab, setActiveTab] = useState<TazkiyahTabRoute>(() => {

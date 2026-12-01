@@ -6,7 +6,7 @@ rules_version = '2';
 //
 // Access Architecture:
 //   - Regular Sukoon PWA users do NOT authenticate; they delta-sync
-//     the 5 public, non-PII CMS collections into local IndexedDB
+//     the 6 public, non-PII CMS collections into local IndexedDB
 //     using `updatedAt` server-timestamp cursors.
 //   - CMS writes (create, update, delete) are restricted exclusively
 //     to the single verified admin account (`anamul.ipa@gmail.com`).
@@ -210,6 +210,28 @@ rules_version = '2';
 //       - checklistCount: int (0..10000, optional)
 //       - updatedAtMs: int
 //       - updatedAt: timestamp (== request.time)
+//
+// 12. Collection: /tazkiyahItems/{itemId}
+//     Document ID: string (1..120 chars, matches `id` field)
+//     Always Required:
+//       - id: string (1..120 chars, == itemId, immutable)
+//       - updatedAt: timestamp (== request.time via serverTimestamp())
+//     Tombstone / Revert Mode (when `deleted == true` or `reverted == true`):
+//       Allowed keys: ['id', 'isBuiltInOverride', 'deleted', 'reverted', 'updatedAt']
+//       - isBuiltInOverride: bool (optional)
+//       - deleted: bool (optional)
+//       - reverted: bool (optional)
+//     Active Mode:
+//       Required:
+//         - section: string in ['virtues', 'sins']
+//         - categoryId: string (1..80 chars)
+//         - order: int (0..100000)
+//         - textBangla: string (1..2000 chars)
+//       Optional:
+//         - arabic: string (0..500 chars)
+//         - isBuiltInOverride: bool
+//         - deleted: bool
+//         - reverted: bool
 //
 // ===============================================================
 
@@ -504,6 +526,45 @@ service cloud.firestore {
         data.id == cardId &&
         isValidUpdatedAt(data) &&
         (isTombstone(data) ? isValidFeaturedCardTombstone(data) : isValidFeaturedCardActive(data));
+    }
+
+    // --- 12. Tazkiyah Items ---
+
+    function isValidTazkiyahItemTombstone(data) {
+      return hasOnlyAllowedFields(data, [
+          'id', 'isBuiltInOverride', 'deleted', 'reverted', 'updatedAt'
+        ]) &&
+        isOptionalBool(data, 'isBuiltInOverride') &&
+        isOptionalBool(data, 'deleted') &&
+        isOptionalBool(data, 'reverted');
+    }
+
+    function isValidTazkiyahItemActive(data) {
+      return hasRequiredFields(data, [
+          'id', 'section', 'categoryId', 'order', 'textBangla', 'updatedAt'
+        ]) &&
+        hasOnlyAllowedFields(data, [
+          'id', 'section', 'categoryId', 'order', 'arabic', 'textBangla',
+          'isBuiltInOverride', 'deleted', 'reverted', 'updatedAt'
+        ]) &&
+        data.section is string &&
+        data.section in ['virtues', 'sins'] &&
+        isStringInRange(data.categoryId, 1, 80) &&
+        isIntInRange(data.order, 0, 100000) &&
+        isStringInRange(data.textBangla, 1, 2000) &&
+        isOptionalStringInRange(data, 'arabic', 0, 500) &&
+        isOptionalBool(data, 'isBuiltInOverride') &&
+        isOptionalBool(data, 'deleted') &&
+        isOptionalBool(data, 'reverted');
+    }
+
+    function isValidTazkiyahItem(data, itemId) {
+      return isStringInRange(itemId, 1, 120) &&
+        'id' in data &&
+        isStringInRange(data.id, 1, 120) &&
+        data.id == itemId &&
+        isValidUpdatedAt(data) &&
+        (isTombstoneOrRevert(data) ? isValidTazkiyahItemTombstone(data) : isValidTazkiyahItemActive(data));
     }
 
     // --- 6. App Users (Privacy-First Anonymous Telemetry) ---
@@ -813,6 +874,13 @@ service cloud.firestore {
       allow read: if true;
       allow create: if isAdmin() && isValidFeaturedCard(request.resource.data, cardId);
       allow update: if isAdmin() && isValidFeaturedCard(request.resource.data, cardId);
+      allow delete: if isAdmin();
+    }
+
+    match /tazkiyahItems/{itemId} {
+      allow read: if true;
+      allow create: if isAdmin() && isValidTazkiyahItem(request.resource.data, itemId);
+      allow update: if isAdmin() && isValidTazkiyahItem(request.resource.data, itemId);
       allow delete: if isAdmin();
     }
 

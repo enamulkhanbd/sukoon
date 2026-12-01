@@ -18,12 +18,18 @@ import type {
   RemoteFeaturedCardDoc,
   RemoteRoutineTemplateDoc,
   RemoteSurahOverrideDoc,
+  RemoteTazkiyahItemDoc,
   RoutineItemRef,
 } from '../data/cmsTypes';
 import type { DuaPart, QuranRef } from '../data/duas/types';
+import { TAZKIYAH_CATEGORY_MAP, type TazkiyahSection } from '../data/tazkiyahGuide';
 import { db } from '../db/database';
 import { toBanglaDigits } from '../utils/formatters';
-import { isBuiltInChapterId, isBuiltInDuaId } from './catalogSnapshot';
+import {
+  isBuiltInChapterId,
+  isBuiltInDuaId,
+  isBuiltInTazkiyahId,
+} from './catalogSnapshot';
 import { hydrateCatalogFromDb } from './contentCatalog';
 import { getFirestoreDb, isFirebaseConfigured } from './firebase';
 import { syncHijriCalendarConfig } from './hijriCalendarService';
@@ -65,6 +71,7 @@ export interface CmsSyncResult {
     routineTemplates: number;
     surahOverrides: number;
     featuredCards: number;
+    tazkiyahItems: number;
   };
   totalChanged: number;
   error?: string;
@@ -151,6 +158,7 @@ const ALL_COLLECTIONS: readonly CmsCollectionName[] = [
   'routineTemplates',
   'surahOverrides',
   'featuredCards',
+  'tazkiyahItems',
 ];
 
 /**
@@ -183,6 +191,7 @@ export async function syncCmsFromFirestore(options?: {
     routineTemplates: 0,
     surahOverrides: 0,
     featuredCards: 0,
+    tazkiyahItems: 0,
   };
 
   if (!isFirebaseConfigured()) {
@@ -249,12 +258,14 @@ export async function syncCmsFromFirestore(options?: {
       templatesDelta,
       surahsDelta,
       featuredDelta,
+      tazkiyahDelta,
     ] = await Promise.all([
       fetchCollectionDelta('duas'),
       fetchCollectionDelta('duaChapters'),
       fetchCollectionDelta('routineTemplates'),
       fetchCollectionDelta('surahOverrides'),
       fetchCollectionDelta('featuredCards'),
+      fetchCollectionDelta('tazkiyahItems'),
     ]);
 
     const counts = {
@@ -263,6 +274,7 @@ export async function syncCmsFromFirestore(options?: {
       routineTemplates: 0,
       surahOverrides: 0,
       featuredCards: 0,
+      tazkiyahItems: 0,
     };
 
     await db.transaction(
@@ -273,6 +285,7 @@ export async function syncCmsFromFirestore(options?: {
         db.remoteRoutineTemplates,
         db.remoteSurahOverrides,
         db.remoteFeaturedCards,
+        db.remoteTazkiyahItems,
         db.cmsSyncMeta,
       ],
       async () => {
@@ -430,6 +443,43 @@ export async function syncCmsFromFirestore(options?: {
           }
         }
 
+        // 6. Tazkiyah Guide Items
+        for (const { docId, data, updatedAt } of tazkiyahDelta.docs) {
+          const id = typeof data.id === 'string' ? data.id : docId;
+          const isDeleted = Boolean(data.deleted);
+          const isReverted = Boolean(data.reverted);
+          const isBuiltIn = isBuiltInTazkiyahId(id);
+
+          if (isReverted || (isDeleted && !isBuiltIn)) {
+            await db.remoteTazkiyahItems.delete(id);
+            counts.tazkiyahItems += 1;
+          } else {
+            const record: RemoteTazkiyahItemDoc = {
+              id,
+              section:
+                data.section === 'virtues' || data.section === 'sins'
+                  ? data.section
+                  : undefined,
+              categoryId:
+                typeof data.categoryId === 'string'
+                  ? data.categoryId
+                  : undefined,
+              order: typeof data.order === 'number' ? data.order : undefined,
+              arabic:
+                typeof data.arabic === 'string' ? data.arabic : undefined,
+              textBangla:
+                typeof data.textBangla === 'string'
+                  ? data.textBangla
+                  : undefined,
+              isBuiltInOverride: isBuiltIn || Boolean(data.isBuiltInOverride),
+              deleted: isDeleted || undefined,
+              updatedAt,
+            };
+            await db.remoteTazkiyahItems.put(record);
+            counts.tazkiyahItems += 1;
+          }
+        }
+
         // Update cursors
         const cursorEntries: Array<[CmsCollectionName, number]> = [
           ['duas', duasDelta.maxTs],
@@ -437,6 +487,7 @@ export async function syncCmsFromFirestore(options?: {
           ['routineTemplates', templatesDelta.maxTs],
           ['surahOverrides', surahsDelta.maxTs],
           ['featuredCards', featuredDelta.maxTs],
+          ['tazkiyahItems', tazkiyahDelta.maxTs],
         ];
         for (const [col, maxTs] of cursorEntries) {
           await db.cmsSyncMeta.put({
@@ -453,7 +504,8 @@ export async function syncCmsFromFirestore(options?: {
       counts.chapters +
       counts.routineTemplates +
       counts.surahOverrides +
-      counts.featuredCards;
+      counts.featuredCards +
+      counts.tazkiyahItems;
 
     if (totalChanged > 0) {
       await hydrateCatalogFromDb();
@@ -473,6 +525,8 @@ export async function syncCmsFromFirestore(options?: {
         if (counts.surahOverrides > 0)
           parts.push(`${toBanglaDigits(counts.surahOverrides)}টি সূরা তথ্য`);
         if (counts.featuredCards > 0) parts.push('হোম আপডেট');
+        if (counts.tazkiyahItems > 0)
+          parts.push(`${toBanglaDigits(counts.tazkiyahItems)}টি আত্মশুদ্ধি পয়েন্ট`);
         options.toast.info(`নতুন কন্টেন্ট যুক্ত হয়েছে: ${parts.join(', ')}`);
       } else if (options.showNoChangeToast) {
         options.toast.success('সব দুআ ও রুটিন ইতিমধ্যেই হালনাগাদ আছে।');
@@ -828,5 +882,85 @@ export async function adminDeleteFeaturedCard(cardId: string): Promise<void> {
     updatedAt: serverTimestamp(),
   });
   await db.remoteFeaturedCards.delete(cardId);
+  await hydrateCatalogFromDb();
+}
+
+export async function adminPublishTazkiyahItem(input: {
+  id: string;
+  section: TazkiyahSection;
+  categoryId: string;
+  order: number;
+  arabic?: string;
+  textBangla: string;
+}): Promise<void> {
+  const fs = requireFirestore();
+  const cat = TAZKIYAH_CATEGORY_MAP[input.categoryId];
+  const section: TazkiyahSection = cat?.section ?? input.section;
+  const isBuiltIn = isBuiltInTazkiyahId(input.id);
+  const arabicTrimmed = input.arabic?.trim() || undefined;
+  const textTrimmed = input.textBangla.trim();
+  const orderInt = Math.max(0, Math.trunc(input.order));
+
+  const payload = cleanUndefined({
+    id: input.id,
+    section,
+    categoryId: input.categoryId,
+    order: orderInt,
+    arabic: section === 'virtues' ? arabicTrimmed : undefined,
+    textBangla: textTrimmed,
+    isBuiltInOverride: isBuiltIn ? true : undefined,
+    deleted: false,
+    reverted: false,
+    updatedAt: serverTimestamp(),
+  });
+
+  await setDoc(doc(fs, 'tazkiyahItems', input.id), payload);
+
+  await db.remoteTazkiyahItems.put({
+    id: input.id,
+    section,
+    categoryId: input.categoryId,
+    order: orderInt,
+    arabic: section === 'virtues' ? arabicTrimmed : undefined,
+    textBangla: textTrimmed,
+    isBuiltInOverride: isBuiltIn,
+    updatedAt: Date.now(),
+  });
+  await hydrateCatalogFromDb();
+}
+
+export async function adminDeleteOrHideTazkiyahItem(itemId: string): Promise<void> {
+  const fs = requireFirestore();
+  const isBuiltIn = isBuiltInTazkiyahId(itemId);
+  const payload = cleanUndefined({
+    id: itemId,
+    isBuiltInOverride: isBuiltIn ? true : undefined,
+    deleted: true,
+    updatedAt: serverTimestamp(),
+  });
+  await setDoc(doc(fs, 'tazkiyahItems', itemId), payload);
+
+  if (isBuiltIn) {
+    await db.remoteTazkiyahItems.put({
+      id: itemId,
+      isBuiltInOverride: true,
+      deleted: true,
+      updatedAt: Date.now(),
+    });
+  } else {
+    await db.remoteTazkiyahItems.delete(itemId);
+  }
+  await hydrateCatalogFromDb();
+}
+
+export async function adminRevertBuiltInTazkiyahItem(itemId: string): Promise<void> {
+  const fs = requireFirestore();
+  await setDoc(doc(fs, 'tazkiyahItems', itemId), {
+    id: itemId,
+    isBuiltInOverride: true,
+    reverted: true,
+    updatedAt: serverTimestamp(),
+  });
+  await db.remoteTazkiyahItems.delete(itemId);
   await hydrateCatalogFromDb();
 }

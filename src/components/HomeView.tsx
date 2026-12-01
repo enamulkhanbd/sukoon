@@ -30,6 +30,7 @@ import { useIslamicClock } from '../hooks/useIslamicClock';
 import {
   useActiveFeaturedCard,
   useDuasCatalog,
+  useTazkiyahCatalog,
 } from '../services/contentCatalog';
 import { countCompleteCachedSurahs } from '../services/quranApi';
 import {
@@ -95,6 +96,7 @@ export function HomeView({
 
   const clock = useIslamicClock(settings);
   const { duaMap } = useDuasCatalog();
+  const { virtues: tazkiyahVirtues, sins: tazkiyahSins } = useTazkiyahCatalog();
   const todayIso = `${clock.gregorianDate.getFullYear()}-${String(
     clock.gregorianDate.getMonth() + 1
   ).padStart(2, '0')}-${String(clock.gregorianDate.getDate()).padStart(2, '0')}`;
@@ -202,8 +204,9 @@ export function HomeView({
     dailyGoalMinutes > 0 && todayReadingSeconds >= goalTargetSeconds;
 
   const dailyTazkiyah = useMemo(
-    () => getDailyTazkiyahPair(clock.islamicDayKey),
-    [clock.islamicDayKey]
+    () =>
+      getDailyTazkiyahPair(clock.islamicDayKey, tazkiyahVirtues, tazkiyahSins),
+    [clock.islamicDayKey, tazkiyahVirtues, tazkiyahSins]
   );
 
   const todayFormatted = new Intl.DateTimeFormat('bn-BD', {

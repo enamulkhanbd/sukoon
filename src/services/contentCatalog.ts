@@ -25,12 +25,14 @@ export async function hydrateCatalogFromDb(): Promise<CatalogSnapshot> {
     remoteSurahOverrides,
     remoteTemplates,
     remoteFeaturedCards,
+    remoteTazkiyahItems,
   ] = await Promise.all([
     db.remoteDuas.toArray(),
     db.remoteDuaChapters.toArray(),
     db.remoteSurahOverrides.toArray(),
     db.remoteRoutineTemplates.toArray(),
     db.remoteFeaturedCards.toArray(),
+    db.remoteTazkiyahItems.toArray(),
   ]);
 
   return setCatalogRemoteData({
@@ -39,6 +41,7 @@ export async function hydrateCatalogFromDb(): Promise<CatalogSnapshot> {
     remoteSurahOverrides,
     remoteTemplates,
     remoteFeaturedCards,
+    remoteTazkiyahItems,
   });
 }
 
@@ -89,4 +92,18 @@ export function useActiveFeaturedCard(
 ): ActiveFeaturedCard | null {
   const catalog = useCatalog();
   return selectActiveFeaturedCard(catalog.featuredCards, todayIso, dismissedIds);
+}
+
+export function useTazkiyahCatalog() {
+  const catalog = useCatalog();
+  return {
+    version: catalog.version,
+    hydrated: catalog.hydrated,
+    items: catalog.tazkiyahItems,
+    virtues: catalog.tazkiyahVirtues,
+    sins: catalog.tazkiyahSins,
+    itemMap: catalog.tazkiyahItemMap,
+    itemsByCategory: catalog.tazkiyahItemsByCategory,
+    remoteMap: catalog.remoteTazkiyahItemsMap,
+  };
 }

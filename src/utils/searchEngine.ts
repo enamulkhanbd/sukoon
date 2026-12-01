@@ -1,6 +1,12 @@
 import type { DuaChapter, DuaItem } from '../data/duas';
 import { SURAH_MAP, SURAHS, type SurahMeta } from '../data/surahs';
 import {
+  TAZKIYAH_ALL_ITEMS,
+  TAZKIYAH_CATEGORY_MAP,
+  type TazkiyahCategory,
+  type TazkiyahItem,
+} from '../data/tazkiyahGuide';
+import {
   getRoutineItems,
   type GlobalLastRead,
   type Routine,
@@ -2100,8 +2106,128 @@ export function searchRoutines(
   return results;
 }
 
+export interface TazkiyahSearchResult {
+  item: TazkiyahItem;
+  category: TazkiyahCategory;
+  score: number;
+}
+
+interface IndexedTazkiyahItem {
+  item: TazkiyahItem;
+  category: TazkiyahCategory;
+  textBn: string;
+  textBnTokens: string[];
+  categoryBn: string;
+  categoryBnTokens: string[];
+  arabicNorm: string;
+  arabicTokens: string[];
+}
+
+let cachedTazkiyahIndex: IndexedTazkiyahItem[] | null = null;
+
+function getTazkiyahIndex(): IndexedTazkiyahItem[] {
+  if (cachedTazkiyahIndex) return cachedTazkiyahIndex;
+  cachedTazkiyahIndex = TAZKIYAH_ALL_ITEMS.map((item) => {
+    const category = TAZKIYAH_CATEGORY_MAP[item.categoryId];
+    const textBn = normalizeBanglaForSearch(item.textBangla);
+    const categoryBn = normalizeBanglaForSearch(category?.titleBangla ?? '');
+    const arabicNorm = item.arabic ? normalizeArabicForSearch(item.arabic) : '';
+    return {
+      item,
+      category,
+      textBn,
+      textBnTokens: textBn.split(' ').filter(Boolean),
+      categoryBn,
+      categoryBnTokens: categoryBn.split(' ').filter(Boolean),
+      arabicNorm,
+      arabicTokens: arabicNorm.split(' ').filter(Boolean),
+    };
+  });
+  return cachedTazkiyahIndex;
+}
+
+export function searchTazkiyah(
+  rawQuery: string,
+  limit = 30
+): TazkiyahSearchResult[] {
+  const pq = parseQuery(rawQuery);
+  if (!pq.raw || pq.tokenGroups.length === 0) return [];
+
+  const isArabic = hasArabicChars(pq.raw);
+  const index = getTazkiyahIndex();
+  const results: TazkiyahSearchResult[] = [];
+
+  for (const entry of index) {
+    let allMatched = true;
+    let score = 0;
+
+    for (const group of pq.tokenGroups) {
+      let best = 0;
+
+      if (isArabic && entry.arabicNorm) {
+        const arHit = tokenMatchesHaystack(
+          group,
+          entry.arabicNorm,
+          entry.arabicTokens,
+          true
+        );
+        if (arHit) {
+          best = Math.max(
+            best,
+            arHit === 'exact' ? 90 : arHit === 'prefix' ? 72 : 54
+          );
+        }
+      }
+
+      const textHit = tokenMatchesHaystack(
+        group,
+        entry.textBn,
+        entry.textBnTokens,
+        false
+      );
+      if (textHit) {
+        best = Math.max(
+          best,
+          textHit === 'exact' ? 80 : textHit === 'prefix' ? 60 : 42
+        );
+      }
+
+      const catHit = tokenMatchesHaystack(
+        group,
+        entry.categoryBn,
+        entry.categoryBnTokens,
+        false
+      );
+      if (catHit) {
+        best = Math.max(
+          best,
+          catHit === 'exact' ? 35 : catHit === 'prefix' ? 24 : 16
+        );
+      }
+
+      if (best === 0) {
+        allMatched = false;
+        break;
+      }
+      score += best;
+    }
+
+    if (allMatched && score > 0) {
+      results.push({
+        item: entry.item,
+        category: entry.category,
+        score,
+      });
+    }
+  }
+
+  results.sort((a, b) => b.score - a.score || a.item.order - b.item.order);
+  return results.slice(0, limit);
+}
+
 export type AppActionId =
   | 'ramadan'
+  | 'tazkiyah'
   | 'stats'
   | 'settings'
   | 'savedDuas'
@@ -2131,6 +2257,13 @@ const STATIC_APP_ACTIONS: AppActionDef[] = [
     subtitleBangla: 'রমজান ও হিজরি ক্যালেন্ডার',
     keywords:
       'সাহরি সেহরি ইফতার রোজা রমজান হিজরি ক্যালেন্ডার সময়সূচি সময়সূচী sehri sahri iftar ifter ramadan romjan roza fasting calendar schedule',
+  },
+  {
+    id: 'tazkiyah',
+    titleBangla: 'আত্মশুদ্ধি গাইড',
+    subtitleBangla: 'উত্তম গুণাবলী ও কবীরা গুনাহের তালিকা',
+    keywords:
+      'আত্মশুদ্ধি তাজকিয়াহ তাজকিয়া গুনাহ কবীরা কবিরা গুণাবলী উত্তম চরিত্র আখলাক tazkiyah tazkiya gunah kabira sin sins virtue virtues akhlaq character',
   },
   {
     id: 'stats',
@@ -2229,6 +2362,7 @@ export interface LocalSearchResults {
   surahs: SurahSearchResult[];
   chapters: DuaChapterSearchResult[];
   duas: DuaSearchResult[];
+  tazkiyah: TazkiyahSearchResult[];
 }
 
 export function searchAllLocal(
@@ -2248,6 +2382,7 @@ export function searchAllLocal(
       surahs: [],
       chapters: [],
       duas: [],
+      tazkiyah: [],
     };
   }
 
@@ -2258,6 +2393,7 @@ export function searchAllLocal(
     surahs: searchSurahs(trimmed),
     chapters: searchDuaChapters(trimmed),
     duas: searchDuas(trimmed, { bookmarkedIds: context.bookmarkedDuaIds }),
+    tazkiyah: searchTazkiyah(trimmed),
   };
 }
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   Bookmark,
@@ -20,6 +21,7 @@ import {
 } from 'lucide-react';
 import type { DuaItem } from '../data/duas';
 import { db, sortRoutines, type Routine } from '../db/database';
+import type { TazkiyahTabRoute } from '../router';
 import { useCatalog } from '../services/contentCatalog';
 import {
   fetchSingleVerseByKey,
@@ -73,6 +75,7 @@ type SearchTab =
   | 'duas'
   | 'chapters'
   | 'routines'
+  | 'tazkiyah'
   | 'actions';
 
 function loadRecentSearches(): string[] {
@@ -145,6 +148,10 @@ export interface GlobalSearchOverlayProps {
   onOpenRoutineDetails: (routine: Routine) => void;
   onOpenStats: () => void;
   onOpenFastingSchedule: () => void;
+  onOpenTazkiyah: (options?: {
+    tab?: TazkiyahTabRoute;
+    focusItemId?: string;
+  }) => void;
   onOpenSettings: () => void;
   onOpenRoutinesTab: () => void;
 }
@@ -160,6 +167,7 @@ export function GlobalSearchOverlay({
   onOpenRoutineDetails,
   onOpenStats,
   onOpenFastingSchedule,
+  onOpenTazkiyah,
   onOpenSettings,
   onOpenRoutinesTab,
 }: GlobalSearchOverlayProps) {
@@ -507,6 +515,9 @@ export function GlobalSearchOverlay({
         case 'ramadan':
           onOpenFastingSchedule();
           break;
+        case 'tazkiyah':
+          onOpenTazkiyah();
+          break;
         case 'stats':
           onOpenStats();
           break;
@@ -533,6 +544,7 @@ export function GlobalSearchOverlay({
       recordRecent,
       closeForNavigation,
       onOpenFastingSchedule,
+      onOpenTazkiyah,
       onOpenStats,
       onOpenSettings,
       onOpenSavedDuas,
@@ -576,6 +588,12 @@ export function GlobalSearchOverlay({
           ? localResults.routines.slice(0, 4)
           : activeTab === 'routines'
             ? localResults.routines
+            : [],
+      tazkiyah:
+        isAll
+          ? localResults.tazkiyah.slice(0, 5)
+          : activeTab === 'tazkiyah'
+            ? localResults.tazkiyah
             : [],
       surahs:
         isAll
@@ -650,6 +668,13 @@ export function GlobalSearchOverlay({
         onOpenRoutineDetails(r.routine);
       });
     }
+    for (const tz of visible.tazkiyah) {
+      list.push(() => {
+        recordRecent(trimmed);
+        closeForNavigation();
+        onOpenTazkiyah({ tab: tz.item.section, focusItemId: tz.item.id });
+      });
+    }
     for (const act of visible.actions) {
       list.push(() => runAction(act.id));
     }
@@ -664,6 +689,7 @@ export function GlobalSearchOverlay({
     resolveJumpAyah,
     runAction,
     onOpenRoutineDetails,
+    onOpenTazkiyah,
     onOpenDuaChapter,
     onOpenDua,
   ]);
@@ -723,6 +749,7 @@ export function GlobalSearchOverlay({
     localResults.jumps.length +
     localResults.actions.length +
     localResults.routines.length +
+    localResults.tazkiyah.length +
     localResults.surahs.length +
     localResults.chapters.length +
     localResults.duas.length +
@@ -749,6 +776,7 @@ export function GlobalSearchOverlay({
     { id: 'duas', label: 'দুআ', count: localResults.duas.length },
     { id: 'chapters', label: 'অধ্যায়', count: localResults.chapters.length },
     { id: 'routines', label: 'রুটিন', count: localResults.routines.length },
+    { id: 'tazkiyah', label: 'আত্মশুদ্ধি', count: localResults.tazkiyah.length },
     { id: 'actions', label: 'অ্যাপ', count: localResults.actions.length },
   ];
   const tabs = allTabs.filter(
@@ -764,6 +792,8 @@ export function GlobalSearchOverlay({
     switch (id) {
       case 'ramadan':
         return <CalendarDays className={cls} style={{ color: 'var(--gold)' }} />;
+      case 'tazkiyah':
+        return <Sparkles className={cls} style={{ color: 'var(--accent)' }} />;
       case 'stats':
         return <User className={cls} style={{ color: 'var(--accent)' }} />;
       case 'settings':
@@ -1750,6 +1780,110 @@ export function GlobalSearchOverlay({
                           </div>
                           <ArrowRight
                             className="w-3.5 h-3.5 shrink-0"
+                            style={{ color: 'var(--text-muted)' }}
+                          />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
+
+              {/* 6.5. Tazkiyah Guide (Virtues & Major Sins) */}
+              {visible.tazkiyah.length > 0 && (
+                <section className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2
+                      className="text-xs font-medium"
+                      style={{ color: 'var(--text-secondary)' }}
+                    >
+                      আত্মশুদ্ধি গাইড (
+                      {toBanglaDigits(localResults.tazkiyah.length)})
+                    </h2>
+                    {activeTab === 'all' &&
+                      localResults.tazkiyah.length > visible.tazkiyah.length && (
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('tazkiyah')}
+                          className="inline-flex items-center gap-0.5 text-xs font-medium cursor-pointer"
+                          style={{ color: 'var(--accent)' }}
+                        >
+                          <span>
+                            আরও{' '}
+                            {toBanglaDigits(
+                              localResults.tazkiyah.length -
+                                visible.tazkiyah.length
+                            )}
+                            টি
+                          </span>
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                  </div>
+                  <div className="space-y-0.5">
+                    {visible.tazkiyah.map(({ item, category }) => {
+                      const isSin = item.section === 'sins';
+                      const row = registerRowProps(() => {
+                        recordRecent(trimmed);
+                        closeForNavigation();
+                        onOpenTazkiyah({
+                          tab: item.section,
+                          focusItemId: item.id,
+                        });
+                      });
+                      return (
+                        <button
+                          key={item.id}
+                          ref={row.ref}
+                          type="button"
+                          onMouseEnter={row.onMouseEnter}
+                          onClick={row.onClick}
+                          className="w-full px-2.5 -mx-2.5 py-2.5 rounded-xl flex items-start justify-between gap-3 text-left cursor-pointer transition-colors active:opacity-70"
+                          style={{
+                            backgroundColor: row.isActive
+                              ? 'var(--bg-surface)'
+                              : 'transparent',
+                          }}
+                        >
+                          <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                            {isSin ? (
+                              <AlertTriangle
+                                className="w-4 h-4 shrink-0 mt-0.5"
+                                style={{ color: 'var(--danger)' }}
+                              />
+                            ) : (
+                              <Sparkles
+                                className="w-4 h-4 shrink-0 mt-0.5"
+                                style={{ color: 'var(--accent)' }}
+                              />
+                            )}
+                            <div className="min-w-0 flex-1 space-y-0.5">
+                              {item.arabic && (
+                                <div
+                                  dir="rtl"
+                                  className="font-indopak text-sm leading-snug text-right"
+                                  style={{ color: 'var(--accent)' }}
+                                >
+                                  {normalizeIndoPakText(item.arabic)}
+                                </div>
+                              )}
+                              <div className="text-sm leading-snug line-clamp-2">
+                                <HighlightedText
+                                  text={item.textBangla}
+                                  query={trimmed}
+                                />
+                              </div>
+                              <div
+                                className="text-[11px] truncate"
+                                style={{ color: 'var(--text-muted)' }}
+                              >
+                                {isSin ? 'কবীরা গুনাহ' : 'উত্তম গুণাবলী'} •{' '}
+                                {category?.titleBangla}
+                              </div>
+                            </div>
+                          </div>
+                          <ArrowRight
+                            className="w-3.5 h-3.5 shrink-0 mt-1"
                             style={{ color: 'var(--text-muted)' }}
                           />
                         </button>

@@ -267,6 +267,7 @@ export interface Settings {
   offlineDownloaded: boolean;
   showDuaTransliteration?: boolean;
   bookmarkedDuaIds?: string[];
+  bookmarkedTazkiyahIds?: string[];
   fastingLocation?: FastingLocation;
   fastingMethod?: FastingCalculationMethod;
   fastingTimeFormat?: '12h' | '24h';
@@ -303,6 +304,7 @@ export const DEFAULT_SETTINGS: Settings = {
   offlineDownloaded: false,
   showDuaTransliteration: true,
   bookmarkedDuaIds: [],
+  bookmarkedTazkiyahIds: [],
   fastingLocation: DEFAULT_FASTING_LOCATION,
   fastingMethod: 'karachi',
   fastingTimeFormat: '12h',

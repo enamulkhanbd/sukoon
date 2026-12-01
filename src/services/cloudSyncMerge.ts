@@ -63,6 +63,7 @@ export interface CloudRootSettingsPayload {
   autoScrollSpeed: number;
   showDuaTransliteration: boolean;
   bookmarkedDuaIds: string[];
+  bookmarkedTazkiyahIds?: string[];
   fastingLocation: NonNullable<Settings['fastingLocation']>;
   fastingMethod: FastingCalculationMethod;
   fastingTimeFormat: '12h' | '24h';
@@ -160,6 +161,7 @@ export function hasMeaningfulLocalPersonalData(params: {
   );
   if (hasActiveHistory) return true;
   if ((params.settings?.bookmarkedDuaIds?.length ?? 0) > 0) return true;
+  if ((params.settings?.bookmarkedTazkiyahIds?.length ?? 0) > 0) return true;
   if (typeof params.settings?.userModifiedAt === 'number' && params.settings.userModifiedAt > 0) {
     return true;
   }
@@ -820,6 +822,16 @@ export function mergeSettings(params: {
         1000
       );
 
+  const bookmarkedTazkiyahIds = preferLocalLists
+    ? dedupeStringList(local.bookmarkedTazkiyahIds ?? [], 1000)
+    : dedupeStringList(
+        [
+          ...(cloudSettings.bookmarkedTazkiyahIds ?? []),
+          ...(local.bookmarkedTazkiyahIds ?? []),
+        ],
+        1000
+      );
+
   const dismissedFeaturedCardIds = preferLocalLists
     ? dedupeStringList(local.dismissedFeaturedCardIds ?? [], 500)
     : dedupeStringList(
@@ -836,6 +848,7 @@ export function mergeSettings(params: {
     {
       ...winnerSource,
       bookmarkedDuaIds,
+      bookmarkedTazkiyahIds,
       dismissedFeaturedCardIds,
       ...(mergedModifiedAt > 0 ? { userModifiedAt: mergedModifiedAt } : {}),
     },
@@ -945,6 +958,7 @@ export function buildSafeLocalSettings(
         ? raw.showDuaTransliteration
         : true,
     bookmarkedDuaIds: dedupeStringList(raw.bookmarkedDuaIds ?? [], 1000),
+    bookmarkedTazkiyahIds: dedupeStringList(raw.bookmarkedTazkiyahIds ?? [], 1000),
     fastingLocation: safeLocation,
     fastingMethod,
     fastingTimeFormat,
@@ -989,6 +1003,7 @@ export function toCloudSettingsPayload(
     autoScrollSpeed: Math.max(0, Math.min(10, Math.round(safe.autoScrollSpeed))),
     showDuaTransliteration: safe.showDuaTransliteration ?? true,
     bookmarkedDuaIds: (safe.bookmarkedDuaIds ?? []).slice(0, 1000),
+    bookmarkedTazkiyahIds: (safe.bookmarkedTazkiyahIds ?? []).slice(0, 1000),
     fastingLocation: safeLocation,
     fastingMethod: safe.fastingMethod ?? 'karachi',
     fastingTimeFormat: safe.fastingTimeFormat ?? '12h',

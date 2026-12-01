@@ -1,5 +1,6 @@
 import type { AppTab } from './components/BottomNav';
 import { SURAH_MAP } from './data/surahs';
+import { TAZKIYAH_ITEM_MAP } from './data/tazkiyahGuide';
 import { getCatalogSnapshot } from './services/catalogSnapshot';
 import {
   getCustomDuasSnapshot,
@@ -16,6 +17,7 @@ export type AdminSection =
   | 'hijri';
 
 export type DuaSubTabRoute = 'custom';
+export type TazkiyahTabRoute = 'virtues' | 'sins' | 'saved';
 
 export type AppRoute =
   | {
@@ -27,6 +29,7 @@ export type AppRoute =
   | { type: 'surah'; surahId: number; initialAyah: number; initialPage?: number }
   | { type: 'dua'; duaId: string }
   | { type: 'ramadan' }
+  | { type: 'tazkiyah'; tab?: TazkiyahTabRoute; focusItemId?: string }
   | { type: 'settings' }
   | { type: 'admin'; section: AdminSection }
   | { type: 'routineDetail'; routineId: string }
@@ -104,6 +107,22 @@ export function parseRoute(
   }
   if (path === '/ramadan') {
     return { type: 'ramadan' };
+  }
+  if (path === '/tazkiyah') {
+    const rawTab = params.get('tab');
+    const rawItem = params.get('item');
+    const focusItem = rawItem && TAZKIYAH_ITEM_MAP[rawItem] ? rawItem : undefined;
+    const tab: TazkiyahTabRoute | undefined =
+      rawTab === 'virtues' || rawTab === 'sins' || rawTab === 'saved'
+        ? rawTab
+        : focusItem
+          ? TAZKIYAH_ITEM_MAP[focusItem].section
+          : undefined;
+    return {
+      type: 'tazkiyah',
+      ...(tab ? { tab } : {}),
+      ...(focusItem ? { focusItemId: focusItem } : {}),
+    };
   }
   if (path === '/admin') {
     return { type: 'admin', section: 'overview' };
@@ -247,6 +266,17 @@ export function buildPath(route: AppRoute): string {
       return `/dua/${encodeURIComponent(route.duaId)}`;
     case 'ramadan':
       return '/ramadan';
+    case 'tazkiyah': {
+      const qs = new URLSearchParams();
+      if (route.tab && route.tab !== 'virtues') {
+        qs.set('tab', route.tab);
+      }
+      if (route.focusItemId) {
+        qs.set('item', route.focusItemId);
+      }
+      const queryStr = qs.toString();
+      return queryStr ? `/tazkiyah?${queryStr}` : '/tazkiyah';
+    }
     case 'settings':
       return '/settings';
     case 'admin': {
@@ -274,6 +304,7 @@ export function hidesBottomNav(route: AppRoute): boolean {
   return (
     isReaderRoute(route) ||
     route.type === 'ramadan' ||
+    route.type === 'tazkiyah' ||
     route.type === 'settings' ||
     route.type === 'admin' ||
     route.type === 'routineDetail' ||

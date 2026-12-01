@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
+  AlertTriangle,
   ArrowRight,
   Check,
   CheckCircle2,
@@ -12,6 +13,8 @@ import {
 } from 'lucide-react';
 import type { DuaItem } from '../data/duas';
 import { SURAH_MAP } from '../data/surahs';
+import { getDailyTazkiyahPair } from '../data/tazkiyahGuide';
+import type { TazkiyahTabRoute } from '../router';
 import {
   db,
   getCompletedItemIndexes,
@@ -66,6 +69,10 @@ interface HomeViewProps {
   onOpenRoutineDetails: (routine: Routine) => void;
   onOpenStats: () => void;
   onOpenFastingSchedule: () => void;
+  onOpenTazkiyah: (options?: {
+    tab?: TazkiyahTabRoute;
+    focusItemId?: string;
+  }) => void;
   onGoToRoutines?: () => void;
   onGoToSurahs?: () => void;
 }
@@ -83,6 +90,7 @@ export function HomeView({
   onOpenRoutineDetails,
   onOpenStats,
   onOpenFastingSchedule,
+  onOpenTazkiyah,
 }: HomeViewProps) {
 
   const clock = useIslamicClock(settings);
@@ -192,6 +200,11 @@ export function HomeView({
       : 0;
   const goalCompleted =
     dailyGoalMinutes > 0 && todayReadingSeconds >= goalTargetSeconds;
+
+  const dailyTazkiyah = useMemo(
+    () => getDailyTazkiyahPair(clock.islamicDayKey),
+    [clock.islamicDayKey]
+  );
 
   const todayFormatted = new Intl.DateTimeFormat('bn-BD', {
     day: 'numeric',
@@ -639,6 +652,99 @@ export function HomeView({
               </p>
             </div>
           )}
+        </section>
+
+        {/* Daily Tazkiyah Reflection Card (1 Noble Quality + 1 Major Sin Warning) */}
+        <section className="space-y-2.5">
+          <h2 className="text-sm font-semibold">আজকের আত্মশুদ্ধি</h2>
+
+          <div
+            className="rounded-2xl border overflow-hidden"
+            style={{
+              backgroundColor: 'var(--bg-elevated)',
+              borderColor: 'var(--border-subtle)',
+            }}
+          >
+            {/* 1. Daily Noble Quality */}
+            <button
+              type="button"
+              onClick={() =>
+                onOpenTazkiyah({
+                  tab: 'virtues',
+                  focusItemId: dailyTazkiyah.virtue.id,
+                })
+              }
+              className="w-full p-3.5 text-left flex items-start justify-between gap-3 transition-colors active:opacity-75 cursor-pointer group"
+            >
+              <div className="space-y-1 min-w-0 flex-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold"
+                    style={{ color: 'var(--accent)' }}
+                  >
+                    <Sparkles className="w-3 h-3" />
+                    <span>উত্তম গুণ</span>
+                  </span>
+                  {dailyTazkiyah.virtue.arabic && (
+                    <span
+                      dir="rtl"
+                      className="font-indopak text-sm leading-none"
+                      style={{ color: 'var(--text-secondary)' }}
+                    >
+                      {normalizeIndoPakText(dailyTazkiyah.virtue.arabic)}
+                    </span>
+                  )}
+                </div>
+                <p
+                  className="text-xs sm:text-[13px] leading-relaxed"
+                  style={{ color: 'var(--text-primary)' }}
+                >
+                  {dailyTazkiyah.virtue.textBangla}
+                </p>
+              </div>
+              <ChevronRight
+                className="w-4 h-4 shrink-0 mt-1 transition-transform group-hover:translate-x-0.5"
+                style={{ color: 'var(--text-muted)' }}
+              />
+            </button>
+
+            <div
+              className="h-px w-full"
+              style={{ backgroundColor: 'var(--border-subtle)' }}
+            />
+
+            {/* 2. Daily Major Sin Warning */}
+            <button
+              type="button"
+              onClick={() =>
+                onOpenTazkiyah({
+                  tab: 'sins',
+                  focusItemId: dailyTazkiyah.sin.id,
+                })
+              }
+              className="w-full p-3.5 text-left flex items-start justify-between gap-3 transition-colors active:opacity-75 cursor-pointer group"
+            >
+              <div className="space-y-1 min-w-0 flex-1">
+                <span
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold"
+                  style={{ color: 'var(--danger)' }}
+                >
+                  <AlertTriangle className="w-3 h-3" />
+                  <span>বর্জনীয় (কবীরা গুনাহ)</span>
+                </span>
+                <p
+                  className="text-xs sm:text-[13px] leading-relaxed"
+                  style={{ color: 'var(--text-primary)' }}
+                >
+                  {dailyTazkiyah.sin.textBangla}
+                </p>
+              </div>
+              <ChevronRight
+                className="w-4 h-4 shrink-0 mt-1 transition-transform group-hover:translate-x-0.5"
+                style={{ color: 'var(--text-muted)' }}
+              />
+            </button>
+          </div>
         </section>
 
         {/* Quiet Offline Footnote */}

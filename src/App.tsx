@@ -15,6 +15,7 @@ import { RoutinesView } from './components/RoutinesView';
 import { SettingsView } from './components/SettingsView';
 import { SplashScreen } from './components/SplashScreen';
 import { SurahListView } from './components/SurahListView';
+import { TazkiyahView } from './components/TazkiyahView';
 import { useToast } from './components/ToastProvider';
 import type { DuaItem } from './data/duas';
 import {
@@ -54,6 +55,7 @@ import {
   isReaderRoute,
   parseRoute,
   type AppRoute,
+  type TazkiyahTabRoute,
 } from './router';
 import { applyThemeIcons } from './utils/themeIcons';
 import { getThemeVariantMeta } from './utils/themeRegistry';
@@ -145,6 +147,7 @@ export function App() {
     if (
       !isReaderRoute(route) &&
       route.type !== 'ramadan' &&
+      route.type !== 'tazkiyah' &&
       route.type !== 'settings'
     ) {
       lastBaseRouteRef.current = route;
@@ -410,6 +413,24 @@ export function App() {
     navigate({ type: 'ramadan' });
   }, [navigate]);
 
+  const openTazkiyah = useCallback(
+    (options?: {
+      tab?: TazkiyahTabRoute;
+      focusItemId?: string;
+      replace?: boolean;
+    }) => {
+      navigate(
+        {
+          type: 'tazkiyah',
+          ...(options?.tab ? { tab: options.tab } : {}),
+          ...(options?.focusItemId ? { focusItemId: options.focusItemId } : {}),
+        },
+        options?.replace ? { replace: true } : undefined
+      );
+    },
+    [navigate]
+  );
+
   const closeSubView = useCallback(() => {
     const base = lastBaseRouteRef.current;
     if (base.type === 'tab') {
@@ -573,6 +594,23 @@ export function App() {
     [settings.bookmarkedDuaIds, handleUpdateSettings, toast]
   );
 
+  const handleToggleTazkiyahBookmark = useCallback(
+    async (itemId: string) => {
+      const current = settings.bookmarkedTazkiyahIds ?? [];
+      const exists = current.includes(itemId);
+      const next = exists
+        ? current.filter((id) => id !== itemId)
+        : [...current, itemId];
+      await handleUpdateSettings({ bookmarkedTazkiyahIds: next });
+      toast.success(
+        exists
+          ? 'সংরক্ষিত আত্মশুদ্ধি তালিকা থেকে সরানো হয়েছে'
+          : 'আত্মশুদ্ধি তালিকায় সংরক্ষণ করা হয়েছে'
+      );
+    },
+    [settings.bookmarkedTazkiyahIds, handleUpdateSettings, toast]
+  );
+
   const handleDismissFeaturedCard = useCallback(
     async (cardId: string) => {
       const current = settings.dismissedFeaturedCardIds ?? [];
@@ -617,6 +655,12 @@ export function App() {
             { replace: Boolean(opts?.replaceHistory) }
           );
         }}
+        onSelectTazkiyah={(opts) => {
+          navigate(
+            { type: 'tazkiyah' },
+            { replace: Boolean(opts?.reuseOverlayHistory) }
+          );
+        }}
         onSelectSettings={(opts) => {
           navigate(
             { type: 'settings' },
@@ -643,6 +687,7 @@ export function App() {
         onOpenRoutineDetails={openRoutineDetails}
         onOpenStats={openStats}
         onOpenFastingSchedule={openRamadanSchedule}
+        onOpenTazkiyah={openTazkiyah}
         onOpenSettings={openSettings}
         onOpenRoutinesTab={() => navigate({ type: 'tab', tab: 'routines' })}
       />
@@ -799,6 +844,24 @@ export function App() {
     );
   }
 
+  if (route.type === 'tazkiyah') {
+    return (
+      <>
+        <TazkiyahView
+          initialTab={route.tab}
+          focusItemId={route.focusItemId}
+          bookmarkedIds={settings.bookmarkedTazkiyahIds ?? []}
+          onToggleBookmark={handleToggleTazkiyahBookmark}
+          onChangeTab={(tab) =>
+            navigate({ type: 'tazkiyah', tab }, { replace: true })
+          }
+          onBack={closeSubView}
+        />
+        {globalOverlays}
+      </>
+    );
+  }
+
   if (route.type === 'settings') {
     return (
       <>
@@ -856,6 +919,7 @@ export function App() {
           onOpenRoutineDetails={openRoutineDetails}
           onOpenStats={openStats}
           onOpenFastingSchedule={openRamadanSchedule}
+          onOpenTazkiyah={openTazkiyah}
           onGoToRoutines={() => {
             setOpenCreateRoutine(true);
             navigate({ type: 'tab', tab: 'routines' });

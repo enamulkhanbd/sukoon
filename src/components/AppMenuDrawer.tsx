@@ -7,6 +7,7 @@ import {
   LogOut,
   RefreshCw,
   Settings as SettingsIcon,
+  Sparkles,
   User,
 } from 'lucide-react';
 import {
@@ -27,6 +28,7 @@ interface AppMenuDrawerProps {
   activeTab: AppTab;
   onClose: () => void;
   onSelectProfile: (options?: { replaceHistory?: boolean }) => void;
+  onSelectTazkiyah: (options?: { reuseOverlayHistory?: boolean }) => void;
   onSelectSettings: (options?: { reuseOverlayHistory?: boolean }) => void;
 }
 
@@ -64,6 +66,7 @@ export function AppMenuDrawer({
   activeTab,
   onClose,
   onSelectProfile,
+  onSelectTazkiyah,
   onSelectSettings,
 }: AppMenuDrawerProps) {
   const toast = useToast();
@@ -162,6 +165,13 @@ export function AppMenuDrawer({
       return;
     }
     onSelectProfile({ replaceHistory: hadHistory });
+  };
+
+  const handleNavigateTazkiyah = () => {
+    const hadHistory = pushedHistoryRef.current;
+    pushedHistoryRef.current = false;
+    onClose();
+    onSelectTazkiyah({ reuseOverlayHistory: hadHistory });
   };
 
   const handleNavigateSettings = () => {
@@ -280,6 +290,40 @@ export function AppMenuDrawer({
                     style={{ color: 'var(--text-secondary)' }}
                   >
                     পরিসংখ্যান, ধারাবাহিকতা ও রোজা-ওয়াক্ত
+                  </div>
+                </div>
+              </div>
+              <ChevronRight
+                className="w-4 h-4 shrink-0 transition-transform group-hover:translate-x-0.5"
+                style={{ color: 'var(--text-muted)' }}
+              />
+            </button>
+
+            <button
+              type="button"
+              onClick={handleNavigateTazkiyah}
+              className="w-full rounded-2xl px-3.5 py-3 flex items-center justify-between gap-3 text-left transition-colors active:scale-[0.99] cursor-pointer group"
+              style={{ backgroundColor: 'transparent' }}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <span
+                  className="w-9 h-9 rounded-full flex items-center justify-center shrink-0"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    color: 'var(--accent)',
+                  }}
+                >
+                  <Sparkles className="w-4 h-4" />
+                </span>
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold leading-tight">
+                    আত্মশুদ্ধি গাইড
+                  </div>
+                  <div
+                    className="text-[11px] truncate mt-0.5"
+                    style={{ color: 'var(--text-secondary)' }}
+                  >
+                    উত্তম গুণাবলী ও কবীরা গুনাহের তালিকা
                   </div>
                 </div>
               </div>

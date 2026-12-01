@@ -577,6 +577,10 @@ export function mergeSingleHistoryRecord(
     dhikirByDua: mergedDhikirByDua,
     duasCompleted: Object.keys(mergedDuaCounts),
     duaCounts: mergedDuaCounts,
+    checklistCount: Math.max(
+      normA.checklistCount ?? 0,
+      normB.checklistCount ?? 0
+    ),
     readingSeconds: Math.max(
       normA.readingSeconds ?? 0,
       normB.readingSeconds ?? 0

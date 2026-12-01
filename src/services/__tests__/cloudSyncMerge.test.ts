@@ -258,6 +258,7 @@ describe('cloudSyncMerge — smart-merge, tombstones & multi-account safety', ()
       duasCompleted: ['1-1'],
       duaCounts: { '1-1': 1 },
       readingSeconds: 300,
+      checklistCount: 4,
     };
     const devB: ReadingHistory = {
       date: '2026-11-25',
@@ -268,6 +269,7 @@ describe('cloudSyncMerge — smart-merge, tombstones & multi-account safety', ()
       duasCompleted: ['1-2'],
       duaCounts: { '1-2': 2 },
       readingSeconds: 450,
+      checklistCount: 7,
     };
 
     const ab = mergeSingleHistoryRecord('2026-11-25', devA, devB);
@@ -277,6 +279,7 @@ describe('cloudSyncMerge — smart-merge, tombstones & multi-account safety', ()
     expect(ab.dhikirCount).toBe(67); // 33 ('1-1') + 34 ('1-2')
     expect(ab.routinesCompleted.sort()).toEqual(['r-1', 'r-2']);
     expect(ab.readingSeconds).toBe(450);
+    expect(ab.checklistCount).toBe(7);
 
     // Idempotence: syncing again produces zero inflation and zero redundant uploads
     const secondSync = mergeReadingHistory([ab], [ab]);

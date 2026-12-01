@@ -206,8 +206,11 @@ export async function detectLocationByIpBn(): Promise<{
   }
 }
 
+const resolvedNameCache = new Map<string, string>();
+const inFlightLocationLookups = new Map<string, Promise<string>>();
+
 /**
- * Hybrid location name resolver:
+ * Hybrid location name resolver with in-memory cache & in-flight deduplication:
  * 1. Tries free client-side Reverse Geocoding in Bangla (no API key).
  * 2. Falls back cleanly to 100% offline nearest-district/city lookup.
  */
@@ -216,6 +219,14 @@ export async function resolveLocationNameBn(
   longitude: number
 ): Promise<string> {
   const offlineFallback = findNearestPlaceNameBn(latitude, longitude);
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+    return offlineFallback;
+  }
+
+  const cacheKey = `${latitude.toFixed(3)},${longitude.toFixed(3)}`;
+  const cached = resolvedNameCache.get(cacheKey);
+  if (cached) return cached;
+
   if (
     typeof fetch === 'undefined' ||
     (typeof navigator !== 'undefined' && navigator.onLine === false)
@@ -223,19 +234,30 @@ export async function resolveLocationNameBn(
     return offlineFallback;
   }
 
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 4000);
-  try {
-    const url = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${encodeURIComponent(
-      latitude
-    )}&longitude=${encodeURIComponent(longitude)}&localityLanguage=bn`;
-    const res = await fetch(url, { signal: controller.signal });
-    if (!res.ok) return offlineFallback;
-    const data = (await res.json()) as BigDataCloudResponse;
-    return extractBanglaPlaceFromBigDataCloud(data) ?? offlineFallback;
-  } catch {
-    return offlineFallback;
-  } finally {
-    clearTimeout(timeoutId);
-  }
+  const existingInFlight = inFlightLocationLookups.get(cacheKey);
+  if (existingInFlight) return existingInFlight;
+
+  const lookupPromise = (async () => {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 4000);
+    try {
+      const url = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${encodeURIComponent(
+        latitude
+      )}&longitude=${encodeURIComponent(longitude)}&localityLanguage=bn`;
+      const res = await fetch(url, { signal: controller.signal });
+      if (!res.ok) return offlineFallback;
+      const data = (await res.json()) as BigDataCloudResponse;
+      const resolved = extractBanglaPlaceFromBigDataCloud(data) ?? offlineFallback;
+      resolvedNameCache.set(cacheKey, resolved);
+      return resolved;
+    } catch {
+      return offlineFallback;
+    } finally {
+      clearTimeout(timeoutId);
+      inFlightLocationLookups.delete(cacheKey);
+    }
+  })();
+
+  inFlightLocationLookups.set(cacheKey, lookupPromise);
+  return lookupPromise;
 }

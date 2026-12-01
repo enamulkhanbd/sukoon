@@ -207,6 +207,7 @@ rules_version = '2';
 //       - duaCounts: map (size 0..500)
 //       - readingSeconds: int (0..172800)
 //       - goalMinutesTarget: int (1..1440, optional)
+//       - checklistCount: int (0..10000, optional)
 //       - updatedAtMs: int
 //       - updatedAt: timestamp (== request.time)
 //
@@ -755,7 +756,7 @@ service cloud.firestore {
         hasOnlyAllowedFields(data, [
           'date', 'ayahsCount', 'routinesCompleted', 'dhikirCount',
           'dhikirByDua', 'duasCompleted', 'duaCounts', 'readingSeconds',
-          'goalMinutesTarget', 'updatedAtMs', 'updatedAt'
+          'goalMinutesTarget', 'checklistCount', 'updatedAtMs', 'updatedAt'
         ]) &&
         isStringInRange(data.date, 10, 10) &&
         data.date == dateKey &&
@@ -769,6 +770,7 @@ service cloud.firestore {
         data.duaCounts.size() <= 500 &&
         isIntInRange(data.readingSeconds, 0, 172800) &&
         isOptionalIntInRange(data, 'goalMinutesTarget', 1, 1440) &&
+        isOptionalIntInRange(data, 'checklistCount', 0, 10000) &&
         isIntInRange(data.updatedAtMs, 1, 9999999999999) &&
         isValidUpdatedAt(data);
     }

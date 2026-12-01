@@ -886,6 +886,11 @@ async function performCloudSync(
           dhikirByDua: limitNumberMap(normalized.dhikirByDua ?? {}, 500),
           duasCompleted: (normalized.duasCompleted ?? []).slice(0, 500),
           duaCounts: limitNumberMap(normalized.duaCounts ?? {}, 500),
+          checklistCount:
+            typeof normalized.checklistCount === 'number' &&
+            normalized.checklistCount > 0
+              ? Math.min(10000, Math.floor(normalized.checklistCount))
+              : undefined,
           readingSeconds: Math.max(
             0,
             Math.min(172800, normalized.readingSeconds ?? 0)

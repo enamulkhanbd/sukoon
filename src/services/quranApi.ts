@@ -72,10 +72,18 @@ export function isSurahFullyCached(
   return Array.isArray(cached.verses) && cached.verses.length >= expected;
 }
 
+const inFlightSurahFetches = new Map<number, Promise<CachedSurah>>();
+
 async function fetchSurahFromNetwork(
   surahId: number,
   signal?: AbortSignal
 ): Promise<CachedSurah> {
+  if (!signal) {
+    const existing = inFlightSurahFetches.get(surahId);
+    if (existing) return existing;
+  }
+
+  const run = (async (): Promise<CachedSurah> => {
   const meta = SURAH_MAP[surahId];
   if (!meta) {
     throw new Error(`সূরা #${surahId} পাওয়া যায়নি।`);
@@ -126,6 +134,18 @@ async function fetchSurahFromNetwork(
 
   await db.cachedSurahs.put(cached);
   return cached;
+  })();
+
+  if (!signal) {
+    inFlightSurahFetches.set(surahId, run);
+    void run.finally(() => {
+      if (inFlightSurahFetches.get(surahId) === run) {
+        inFlightSurahFetches.delete(surahId);
+      }
+    });
+  }
+
+  return run;
 }
 
 export async function getSurahOfflineFirst(

@@ -620,6 +620,8 @@ async function performCloudSync(
   const hadLocalDirtyAtStart = hasPendingLocalChanges();
   const preferDatesSnapshot = new Set(dirtyHistoryDatesWhileSynced);
   const preferListsSnapshot = dirtySettingsListsWhileSynced;
+  const deletedCustomDuasSnapshot = { ...syncMeta.deletedCustomDuas };
+  const deletedRoutinesSnapshot = { ...syncMeta.deletedRoutines };
   const isSameSyncedUser = syncMeta.lastSyncedUid === activeUser.uid;
   let retryAfterAuthRefresh = false;
 
@@ -779,12 +781,12 @@ async function performCloudSync(
     const customMerge = mergeCustomDuas(
       localCustomDuas,
       cloud.customDuas,
-      syncMeta.deletedCustomDuas
+      deletedCustomDuasSnapshot
     );
     const routineMerge = mergeRoutines(
       localRoutines,
       cloud.routines,
-      syncMeta.deletedRoutines
+      deletedRoutinesSnapshot
     );
     const validRoutineIds = new Set(routineMerge.mergedLocal.map((r) => r.id));
 
@@ -1020,6 +1022,24 @@ async function performCloudSync(
       dirtySettingsListsWhileSynced = false;
     }
 
+    const remainingDeletedCustomDuas: Record<string, number> = {};
+    for (const [id, ts] of Object.entries(syncMeta.deletedCustomDuas)) {
+      if (!(id in deletedCustomDuasSnapshot) || ts > deletedCustomDuasSnapshot[id]) {
+        remainingDeletedCustomDuas[id] = ts;
+      }
+    }
+    const remainingDeletedRoutines: Record<string, number> = {};
+    for (const [id, ts] of Object.entries(syncMeta.deletedRoutines)) {
+      if (!(id in deletedRoutinesSnapshot) || ts > deletedRoutinesSnapshot[id]) {
+        remainingDeletedRoutines[id] = ts;
+      }
+    }
+
+    const hasMidSyncMutations =
+      localMutationSeq !== mutationSeqAtStart ||
+      Object.keys(remainingDeletedCustomDuas).length > 0 ||
+      Object.keys(remainingDeletedRoutines).length > 0;
+
     const syncedAt = Date.now();
     syncMeta = {
       lastSyncedUid: activeUser.uid,
@@ -1027,12 +1047,12 @@ async function performCloudSync(
       lastSyncedAt: syncedAt,
       lastCloudUpdatedAtMs: nextCloudUpdatedAtMs,
       lastAutoCheckAt: syncedAt,
-      localDirty: localMutationSeq !== mutationSeqAtStart,
+      localDirty: hasMidSyncMutations,
       dirtySettingsLists: dirtySettingsListsWhileSynced,
       dirtyHistoryDates: Array.from(dirtyHistoryDatesWhileSynced).slice(0, 400),
       authHintSignedIn: true,
-      deletedCustomDuas: {},
-      deletedRoutines: {},
+      deletedCustomDuas: remainingDeletedCustomDuas,
+      deletedRoutines: remainingDeletedRoutines,
     };
     saveSyncMeta(syncMeta);
 
@@ -1089,6 +1109,8 @@ async function performCloudSync(
     syncInFlight = false;
     if (retryAfterAuthRefresh) {
       void performCloudSync(mode, { ...options, _retriedAuth: true });
+    } else if (hasPendingLocalChanges()) {
+      scheduleDebouncedDirtyFlush();
     }
   }
 }

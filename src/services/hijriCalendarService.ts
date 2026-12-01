@@ -240,9 +240,25 @@ export function getActiveAnchorsForSettings(
 async function fetchHijriCalendarFromFirestore(): Promise<HijriCalendarConfig | null> {
   if (!isFirebaseConfigured()) return null;
   try {
-    const firestoreDb = await getFirestoreDb();
+    const firestoreDb = getFirestoreDb();
     if (!firestoreDb) return null;
-    const snap = await getDoc(doc(firestoreDb, 'cmsSettings', 'hijriCalendar'));
+    const snap = await new Promise<Awaited<ReturnType<typeof getDoc>>>(
+      (resolve, reject) => {
+        const timer = globalThis.setTimeout(() => {
+          reject(new Error('Hijri Firestore fetch timeout'));
+        }, FALLBACK_FETCH_TIMEOUT_MS);
+        getDoc(doc(firestoreDb, 'cmsSettings', 'hijriCalendar')).then(
+          (res) => {
+            globalThis.clearTimeout(timer);
+            resolve(res);
+          },
+          (err) => {
+            globalThis.clearTimeout(timer);
+            reject(err);
+          }
+        );
+      }
+    );
     if (!snap.exists()) return null;
     return parseHijriCalendarConfig(snap.data());
   } catch {

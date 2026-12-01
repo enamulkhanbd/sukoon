@@ -29,6 +29,25 @@ import { getFirestoreDb, isFirebaseConfigured } from './firebase';
 import { syncHijriCalendarConfig } from './hijriCalendarService';
 
 const AUTO_SYNC_COOLDOWN_MS = 6 * 60 * 60 * 1000; // 6 hours between silent background CMS checks
+const CMS_FETCH_TIMEOUT_MS = 25 * 1000;
+
+function withCmsTimeout<T>(promise: Promise<T>, label: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(`CMS sync timeout (${label})`));
+    }, CMS_FETCH_TIMEOUT_MS);
+    promise.then(
+      (val) => {
+        clearTimeout(timer);
+        resolve(val);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
 
 export interface CmsSyncState {
   syncing: boolean;
@@ -213,7 +232,7 @@ export async function syncCmsFromFirestore(options?: {
         lastSyncedAt > 0
           ? query(colRef, where('updatedAt', '>', Timestamp.fromMillis(lastSyncedAt)))
           : colRef;
-      const snap = await getDocs(q);
+      const snap = await withCmsTimeout(getDocs(q), colName);
       let maxTs = lastSyncedAt;
       const docs = snap.docs.map((d) => {
         const data = d.data();

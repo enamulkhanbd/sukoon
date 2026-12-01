@@ -1,5 +1,6 @@
 import { ChevronRight, Moon, Sparkles } from 'lucide-react';
 import { useLiveSecondNow } from '../hooks/useLiveSecondNow';
+import { formatBanglaCalendarDateBn } from '../utils/banglaCalendar';
 import { toBanglaDigits } from '../utils/formatters';
 import {
   resolveActiveFastingContext,
@@ -72,7 +73,11 @@ export function FastingCard({
     <section
       role="button"
       tabIndex={0}
-      aria-label="আজকের তারিখ, সাহরি, ইফতার ও পূর্ণ মাসিক রোজার সময়সূচি দেখুন"
+      aria-label={
+        isFastingDay
+          ? 'আজকের তারিখ, সাহরি, ইফতার ও পূর্ণ মাসিক রোজার সময়সূচি দেখুন'
+          : 'আজকের তারিখ ও পূর্ণ মাসিক রোজার সময়সূচি দেখুন'
+      }
       onClick={onOpenSchedule}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
@@ -80,7 +85,9 @@ export function FastingCard({
           onOpenSchedule();
         }
       }}
-      className="rounded-2xl px-4 py-3.5 border space-y-3 transition-opacity active:opacity-80 cursor-pointer group"
+      className={`rounded-2xl px-4 py-3.5 border transition-opacity active:opacity-80 cursor-pointer group ${
+        isFastingDay ? 'space-y-3' : ''
+      }`}
       style={{
         backgroundColor: 'var(--bg-elevated)',
         borderColor: 'var(--border-subtle)',
@@ -98,6 +105,12 @@ export function FastingCard({
           <div
             className="text-[11px] leading-snug truncate"
             style={{ color: 'var(--text-secondary)' }}
+          >
+            {formatBanglaCalendarDateBn(liveNow)}
+          </div>
+          <div
+            className="text-[11px] leading-snug truncate"
+            style={{ color: 'var(--text-muted)' }}
           >
             {formatHijriDateBn(hijri)} • {location.nameBn}
           </div>
@@ -134,87 +147,87 @@ export function FastingCard({
         </div>
       </div>
 
-      {/* Subtle Divider */}
-      <div
-        className="h-px w-full"
-        style={{
-          backgroundColor:
-            'color-mix(in srgb, var(--border-subtle) 70%, transparent)',
-        }}
-        aria-hidden="true"
-      />
-
-      {/* Sehri & Iftar Readout */}
-      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
-        <div className="text-center">
-          <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-            সাহরি শেষ
-          </div>
-          <div
-            className="text-base sm:text-lg font-semibold tabular-nums leading-tight mt-0.5"
-            style={{ color: 'var(--text-primary)' }}
-          >
-            {dailyTimes.sehriFormatted}
-          </div>
-        </div>
-
-        <span
-          className="h-7 w-px"
-          style={{
-            backgroundColor:
-              'color-mix(in srgb, var(--text-primary) 12%, transparent)',
-          }}
-          aria-hidden="true"
-        />
-
-        <div className="text-center">
-          <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-            ইফতার
-          </div>
-          <div
-            className="text-base sm:text-lg font-semibold tabular-nums leading-tight mt-0.5"
-            style={{ color: 'var(--text-primary)' }}
-          >
-            {dailyTimes.iftarFormatted}
-          </div>
-        </div>
-      </div>
-
-      {/* Live Countdown & Slim Fasting Progress Bar on Fasting Days */}
+      {/* Sehri, Iftar & Live Countdown — shown only on Ramadan, Weekly Sunnah (Mon/Thu), or Ayyam al-Bid (13-15) */}
       {isFastingDay && (
-        <div className="space-y-1.5 pt-0.5">
-          <div className="flex items-center justify-between gap-2 text-[11px]">
-            <span style={{ color: 'var(--text-secondary)' }}>
-              {countdown.labelBn}
-            </span>
-            <span
-              className="font-semibold tabular-nums tracking-tight"
-              style={{ color: highlightAccent }}
-            >
-              {countdown.formattedBn}
-            </span>
-          </div>
+        <>
           <div
-            role="progressbar"
-            aria-label={countdown.labelBn}
-            aria-valuenow={progress.percent}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            className="h-[3px] w-full rounded-full overflow-hidden"
+            className="h-px w-full"
             style={{
               backgroundColor:
-                'color-mix(in srgb, var(--text-primary) 10%, transparent)',
+                'color-mix(in srgb, var(--border-subtle) 70%, transparent)',
             }}
-          >
-            <div
-              className="h-full rounded-full transition-all duration-300"
+            aria-hidden="true"
+          />
+
+          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+            <div className="text-center">
+              <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                সাহরি শেষ
+              </div>
+              <div
+                className="text-base sm:text-lg font-semibold tabular-nums leading-tight mt-0.5"
+                style={{ color: 'var(--text-primary)' }}
+              >
+                {dailyTimes.sehriFormatted}
+              </div>
+            </div>
+
+            <span
+              className="h-7 w-px"
               style={{
-                width: `${progress.percent}%`,
-                backgroundColor: highlightAccent,
+                backgroundColor:
+                  'color-mix(in srgb, var(--text-primary) 12%, transparent)',
               }}
+              aria-hidden="true"
             />
+
+            <div className="text-center">
+              <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                ইফতার
+              </div>
+              <div
+                className="text-base sm:text-lg font-semibold tabular-nums leading-tight mt-0.5"
+                style={{ color: 'var(--text-primary)' }}
+              >
+                {dailyTimes.iftarFormatted}
+              </div>
+            </div>
           </div>
-        </div>
+
+          <div className="space-y-1.5 pt-0.5">
+            <div className="flex items-center justify-between gap-2 text-[11px]">
+              <span style={{ color: 'var(--text-secondary)' }}>
+                {countdown.labelBn}
+              </span>
+              <span
+                className="font-semibold tabular-nums tracking-tight"
+                style={{ color: highlightAccent }}
+              >
+                {countdown.formattedBn}
+              </span>
+            </div>
+            <div
+              role="progressbar"
+              aria-label={countdown.labelBn}
+              aria-valuenow={progress.percent}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              className="h-[3px] w-full rounded-full overflow-hidden"
+              style={{
+                backgroundColor:
+                  'color-mix(in srgb, var(--text-primary) 10%, transparent)',
+              }}
+            >
+              <div
+                className="h-full rounded-full transition-all duration-300"
+                style={{
+                  width: `${progress.percent}%`,
+                  backgroundColor: highlightAccent,
+                }}
+              />
+            </div>
+          </div>
+        </>
       )}
     </section>
   );

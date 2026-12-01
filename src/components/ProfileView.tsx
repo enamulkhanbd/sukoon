@@ -15,9 +15,7 @@ import { DailyGoalSheet } from './DailyGoalSheet';
 import {
   TabHeader,
   TwoLineMenuButton,
-  UnderlineTabs,
 } from './NavigationChrome';
-import { RamadanPrayerSettings } from './RamadanPrayerSettings';
 import { StatsDashboard } from './StatsDashboard';
 import { useToast } from './ToastProvider';
 
@@ -25,27 +23,19 @@ export type ProfileSection = 'stats' | 'ramadan';
 
 interface ProfileViewProps {
   settings: Settings;
-  activeSection: ProfileSection;
+  activeSection?: ProfileSection;
   menuOpen: boolean;
   onOpenMenu: () => void;
-  onChangeSection: (section: ProfileSection) => void;
+  onChangeSection?: (section: ProfileSection) => void;
   onUpdateSettings: (patch: Partial<Settings>) => Promise<void>;
-  onOpenFastingSchedule: () => void;
+  onOpenFastingSchedule?: () => void;
 }
-
-const PROFILE_TABS: Array<{ id: ProfileSection; label: string }> = [
-  { id: 'stats', label: 'পরিসংখ্যান' },
-  { id: 'ramadan', label: 'রোজা ও ওয়াক্ত' },
-];
 
 export function ProfileView({
   settings,
-  activeSection,
   menuOpen,
   onOpenMenu,
-  onChangeSection,
   onUpdateSettings,
-  onOpenFastingSchedule,
 }: ProfileViewProps) {
   const toast = useToast();
   const clock = useIslamicClock(settings);
@@ -183,23 +173,7 @@ export function ProfileView({
           )}
         </section>
 
-        {/* 2 Primary Profile Underline Tabs */}
-        <UnderlineTabs<ProfileSection>
-          value={activeSection}
-          onChange={onChangeSection}
-          ariaLabel="প্রোফাইল বিভাগ"
-          tabs={PROFILE_TABS}
-        />
-
-        {activeSection === 'stats' ? (
-          <StatsDashboard settings={settings} />
-        ) : (
-          <RamadanPrayerSettings
-            settings={settings}
-            onUpdateSettings={onUpdateSettings}
-            onOpenFastingSchedule={onOpenFastingSchedule}
-          />
-        )}
+        <StatsDashboard settings={settings} />
       </main>
 
       <DailyGoalSheet

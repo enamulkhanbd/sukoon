@@ -805,6 +805,7 @@ export function App() {
         <SettingsView
           settings={settings}
           onUpdateSettings={handleUpdateSettings}
+          onOpenFastingSchedule={() => navigate({ type: 'ramadan' })}
           onBack={closeSubView}
         />
         {globalOverlays}

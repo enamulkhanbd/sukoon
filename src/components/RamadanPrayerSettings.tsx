@@ -1,14 +1,11 @@
 import { useEffect, useState } from 'react';
 import {
-  CalendarDays,
   Check,
   ChevronDown,
-  ChevronRight,
   Clock,
   Loader2,
   LocateFixed,
   MapPin,
-  Moon,
   RefreshCw,
   X,
 } from 'lucide-react';
@@ -31,7 +28,12 @@ import {
   type FastingLocation,
 } from '../utils/fasting';
 import { toBanglaDigits } from '../utils/formatters';
-import { formatHijriDateBn } from '../utils/hijri';
+import {
+  detectLocationByIpBn,
+  findNearestPlaceNameBn,
+  isGenericLocationName,
+  resolveLocationNameBn,
+} from '../utils/locationResolver';
 import { useBottomSheet } from './NavigationChrome';
 import { useToast } from './ToastProvider';
 
@@ -181,7 +183,7 @@ function LocationPickerSheet({
 interface RamadanPrayerSettingsProps {
   settings: Settings;
   onUpdateSettings: (patch: Partial<Settings>) => Promise<void>;
-  onOpenFastingSchedule: () => void;
+  onOpenFastingSchedule?: () => void;
 }
 
 function formatHijriOffsetLabelBn(offset: number): string {
@@ -194,7 +196,6 @@ function formatHijriOffsetLabelBn(offset: number): string {
 export function RamadanPrayerSettings({
   settings,
   onUpdateSettings,
-  onOpenFastingSchedule,
 }: RamadanPrayerSettingsProps) {
   const toast = useToast();
   const [locatingGps, setLocatingGps] = useState(false);
@@ -240,90 +241,78 @@ export function RamadanPrayerSettings({
   };
 
   const handleUseBrowserLocation = () => {
+    const applyDetectedLocation = async (
+      lat: number,
+      lng: number,
+      resolvedName: string,
+      viaNetwork = false
+    ) => {
+      const nextLocation: FastingLocation = {
+        id: 'custom',
+        nameBn: resolvedName.slice(0, 120),
+        latitude: lat,
+        longitude: lng,
+      };
+      await onUpdateSettings({
+        fastingLocation: nextLocation,
+        ...(hijriOffsetMode === 'auto'
+          ? { hijriOffsetDays: getDefaultHijriOffsetDays(nextLocation) }
+          : {}),
+      });
+      toast.success(
+        viaNetwork
+          ? `${resolvedName} (নেটওয়ার্ক অবস্থান) অনুযায়ী সময়সূচি হালনাগাদ হয়েছে।`
+          : `${resolvedName} অনুযায়ী সময়সূচি হালনাগাদ হয়েছে।`
+      );
+    };
+
+    const fallbackToIpOrError = async (errCode?: number) => {
+      const ipLoc = await detectLocationByIpBn();
+      setLocatingGps(false);
+      if (ipLoc) {
+        await applyDetectedLocation(
+          ipLoc.latitude,
+          ipLoc.longitude,
+          ipLoc.nameBn,
+          true
+        );
+        return;
+      }
+      if (errCode === 1) {
+        toast.error(
+          'অবস্থানের অনুমতি পাওয়া যায়নি। ব্রাউজার সেটিংস থেকে অনুমতি দিন অথবা তালিকা থেকে শহর নির্বাচন করুন।'
+        );
+      } else {
+        toast.error(
+          'জিপিএস অবস্থান নির্ণয় করা যায়নি। তালিকা থেকে শহর নির্বাচন করুন।'
+        );
+      }
+    };
+
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      toast.error('এই ব্রাউজারে অবস্থান নির্ণয় সুবিধা পাওয়া যায়নি।');
+      setLocatingGps(true);
+      void fallbackToIpOrError();
       return;
     }
+
     setLocatingGps(true);
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
-        setLocatingGps(false);
         const lat = Number(pos.coords.latitude.toFixed(4));
         const lng = Number(pos.coords.longitude.toFixed(4));
-        const nextLocation: FastingLocation = {
-          id: 'custom',
-          nameBn: 'বর্তমান অবস্থান',
-          latitude: lat,
-          longitude: lng,
-        };
-        await onUpdateSettings({
-          fastingLocation: nextLocation,
-          ...(hijriOffsetMode === 'auto'
-            ? { hijriOffsetDays: getDefaultHijriOffsetDays(nextLocation) }
-            : {}),
-        });
-        toast.success('বর্তমান অবস্থান অনুযায়ী সময়সূচি হালনাগাদ হয়েছে।');
-      },
-      () => {
+        const resolvedName = await resolveLocationNameBn(lat, lng);
         setLocatingGps(false);
-        toast.error('অবস্থানের অনুমতি পাওয়া যায়নি। তালিকা থেকে শহর নির্বাচন করুন।');
+        await applyDetectedLocation(lat, lng, resolvedName, false);
       },
-      { enableHighAccuracy: false, timeout: 10000 }
+      (err) => {
+        void fallbackToIpOrError(err?.code);
+      },
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
     );
   };
 
   return (
     <div className="space-y-5">
-      {/* Quick Entry to Full Monthly Ramadan / Fasting Schedule */}
-      <button
-        type="button"
-        onClick={onOpenFastingSchedule}
-        className="w-full rounded-2xl border px-4 py-3.5 flex items-center justify-between gap-3 text-left transition-opacity active:opacity-80 cursor-pointer group"
-        style={{
-          backgroundColor: 'var(--bg-elevated)',
-          borderColor: 'var(--border-subtle)',
-        }}
-      >
-        <div className="flex items-start gap-3 min-w-0">
-          <span
-            className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 mt-0.5"
-            style={{
-              backgroundColor: fastingContext.hijri.isRamadan
-                ? 'var(--gold-soft)'
-                : 'var(--accent-soft)',
-              color: fastingContext.hijri.isRamadan
-                ? 'var(--gold)'
-                : 'var(--accent)',
-            }}
-          >
-            {fastingContext.hijri.isRamadan ? (
-              <Moon className="w-4 h-4" />
-            ) : (
-              <CalendarDays className="w-4 h-4" />
-            )}
-          </span>
-          <div className="min-w-0">
-            <div className="text-sm font-medium leading-snug">
-              {fastingContext.hijri.isRamadan
-                ? 'মাহে রমজানের পূর্ণ সময়সূচি'
-                : 'সাহরি, ইফতার ও মাসিক সময়সূচি'}
-            </div>
-            <p
-              className="text-xs mt-0.5 leading-relaxed truncate tabular-nums"
-              style={{ color: 'var(--text-secondary)' }}
-            >
-              {formatHijriDateBn(fastingContext.hijri)} • সাহরি{' '}
-              {fastingContext.dailyTimes.sehriFormatted} • ইফতার{' '}
-              {fastingContext.dailyTimes.iftarFormatted}
-            </p>
-          </div>
-        </div>
-        <ChevronRight
-          className="w-4 h-4 shrink-0 transition-transform group-hover:translate-x-0.5"
-          style={{ color: 'var(--text-muted)' }}
-        />
-      </button>
-
       {/* Today's 5 Waqts Preview */}
       <div
         className="rounded-2xl border p-3.5 space-y-2.5"
@@ -418,7 +407,14 @@ export function RamadanPrayerSettings({
           >
             <span className="truncate">
               {fastingLocation.id === 'custom'
-                ? 'বর্তমান অবস্থান (GPS)'
+                ? `${
+                    isGenericLocationName(fastingLocation.nameBn)
+                      ? findNearestPlaceNameBn(
+                          fastingLocation.latitude,
+                          fastingLocation.longitude
+                        )
+                      : fastingLocation.nameBn
+                  } (GPS)`
                 : fastingLocation.nameBn}
             </span>
             <ChevronDown

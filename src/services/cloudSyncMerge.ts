@@ -964,24 +964,46 @@ export function toCloudSettingsPayload(
   settings: Settings
 ): CloudRootSettingsPayload {
   const safe = buildSafeLocalSettings(settings, false);
+  const loc = safe.fastingLocation ?? DEFAULT_FASTING_LOCATION;
+  const safeLocation = stripUndefinedDeep({
+    id: (loc.id || 'custom').slice(0, 80),
+    nameBn: (loc.nameBn || 'ঢাকা').slice(0, 120),
+    latitude: Math.max(-90, Math.min(90, Number(loc.latitude) || 23.8103)),
+    longitude: Math.max(-180, Math.min(180, Number(loc.longitude) || 90.4125)),
+    timeZone: loc.timeZone ? loc.timeZone.slice(0, 80) : undefined,
+  });
   return stripUndefinedDeep({
     theme: safe.theme,
     colorMode: safe.colorMode ?? 'light',
     glassMode: safe.glassMode ?? 'frosted',
-    glassOpacity: safe.glassOpacity ?? GLASS_PRESET_OPACITY.frosted,
-    fontSize: safe.fontSize,
-    keepScreenAwake: safe.keepScreenAwake,
-    autoScrollSpeed: safe.autoScrollSpeed,
+    glassOpacity: Math.max(
+      20,
+      Math.min(96, Math.round(safe.glassOpacity ?? GLASS_PRESET_OPACITY.frosted))
+    ),
+    fontSize: Math.max(14, Math.min(80, Math.round(safe.fontSize))),
+    keepScreenAwake: Boolean(safe.keepScreenAwake),
+    autoScrollSpeed: Math.max(0, Math.min(10, Math.round(safe.autoScrollSpeed))),
     showDuaTransliteration: safe.showDuaTransliteration ?? true,
-    bookmarkedDuaIds: safe.bookmarkedDuaIds ?? [],
-    fastingLocation: safe.fastingLocation ?? DEFAULT_FASTING_LOCATION,
+    bookmarkedDuaIds: (safe.bookmarkedDuaIds ?? []).slice(0, 1000),
+    fastingLocation: safeLocation,
     fastingMethod: safe.fastingMethod ?? 'karachi',
     fastingTimeFormat: safe.fastingTimeFormat ?? '12h',
-    hijriOffsetDays: safe.hijriOffsetDays ?? 0,
+    hijriOffsetDays: Math.max(
+      -5,
+      Math.min(5, Math.trunc(safe.hijriOffsetDays ?? 0))
+    ),
     hijriOffsetMode: safe.hijriOffsetMode ?? 'auto',
-    dailyGoalMinutes: safe.dailyGoalMinutes ?? 0,
-    dismissedFeaturedCardIds: safe.dismissedFeaturedCardIds ?? [],
-    userModifiedAt: safe.userModifiedAt,
+    dailyGoalMinutes: Math.max(
+      0,
+      Math.min(1440, Math.round(safe.dailyGoalMinutes ?? 0))
+    ),
+    dismissedFeaturedCardIds: (safe.dismissedFeaturedCardIds ?? []).slice(0, 500),
+    userModifiedAt:
+      typeof safe.userModifiedAt === 'number' &&
+      Number.isFinite(safe.userModifiedAt) &&
+      safe.userModifiedAt >= 1
+        ? Math.floor(safe.userModifiedAt)
+        : undefined,
   });
 }
 

@@ -547,6 +547,19 @@ async function performCloudSync(
     const firestore = getFirestoreDb();
     if (!firestore) throw new Error('Firestore প্রস্তুত নয়।');
 
+    // Proactively refresh the Firebase Auth ID token on manual syncs so stale
+    // tokens (e.g. after 18+ hours or browser sleep) don't trigger permission-denied.
+    if (!options?.silent) {
+      try {
+        const authMod = await loadFirebaseAuth();
+        if (authMod?.auth.currentUser) {
+          await authMod.auth.currentUser.getIdToken(true);
+        }
+      } catch {
+        // Proceed — if token is truly expired, Firestore will report unauthenticated
+      }
+    }
+
     const cloud = await fetchCloudSnapshot(
       activeUser.uid,
       options?.preloadedRoot

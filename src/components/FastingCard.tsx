@@ -1,4 +1,6 @@
-import { ChevronRight, Moon, Sparkles } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { MapPin, Moon, Sparkles } from 'lucide-react';
+import { db, DEFAULT_SETTINGS } from '../db/database';
 import { useLiveSecondNow } from '../hooks/useLiveSecondNow';
 import { formatBanglaCalendarDateBn } from '../utils/banglaCalendar';
 import { toBanglaDigits } from '../utils/formatters';
@@ -8,6 +10,11 @@ import {
   type FastingLocation,
 } from '../utils/fasting';
 import { formatHijriDateBn, type HijriMonthAnchor } from '../utils/hijri';
+import {
+  findNearestPlaceNameBn,
+  isGenericLocationName,
+  resolveLocationNameBn,
+} from '../utils/locationResolver';
 
 interface FastingCardProps {
   now: Date;
@@ -69,6 +76,56 @@ export function FastingCard({
 
   const highlightAccent = isRamadan ? 'var(--gold)' : 'var(--accent)';
 
+  const needsNameResolve =
+    location.id === 'custom' && isGenericLocationName(location.nameBn);
+  const [resolvedPlaceName, setResolvedPlaceName] = useState<string | null>(
+    null
+  );
+
+  useEffect(() => {
+    if (!needsNameResolve) {
+      setResolvedPlaceName(null);
+      return;
+    }
+    let cancelled = false;
+    void resolveLocationNameBn(location.latitude, location.longitude).then(
+      async (name) => {
+        if (cancelled) return;
+        setResolvedPlaceName(name);
+        if (!isGenericLocationName(name)) {
+          try {
+            const currentSettings =
+              (await db.settings.get('app')) ?? DEFAULT_SETTINGS;
+            if (
+              currentSettings.fastingLocation?.id === 'custom' &&
+              isGenericLocationName(currentSettings.fastingLocation.nameBn)
+            ) {
+              await db.settings.put({
+                ...DEFAULT_SETTINGS,
+                ...currentSettings,
+                key: 'app',
+                fastingLocation: {
+                  ...currentSettings.fastingLocation,
+                  nameBn: name,
+                },
+              });
+            }
+          } catch {
+            // Non-fatal: keep resolved name in local state
+          }
+        }
+      }
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [needsNameResolve, location.latitude, location.longitude]);
+
+  const displayPlaceName = needsNameResolve
+    ? resolvedPlaceName ??
+      findNearestPlaceNameBn(location.latitude, location.longitude)
+    : location.nameBn;
+
   return (
     <section
       role="button"
@@ -93,7 +150,7 @@ export function FastingCard({
         borderColor: 'var(--border-subtle)',
       }}
     >
-      {/* Top Row: Gregorian Date, Hijri Date + Location & Optional Ramadan/Sunnah Pill */}
+      {/* Top Row: Dates on Left, Place Name + Optional Pill & Chevron on Right */}
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0 space-y-0.5">
           <div
@@ -112,38 +169,46 @@ export function FastingCard({
             className="text-[11px] leading-snug truncate"
             style={{ color: 'var(--text-muted)' }}
           >
-            {formatHijriDateBn(hijri)} • {location.nameBn}
+            {formatHijriDateBn(hijri)}
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
-          {isRamadan ? (
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-col items-end gap-1 min-w-0">
+            {isRamadan ? (
+              <span
+                className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full"
+                style={{
+                  backgroundColor: 'var(--gold-soft)',
+                  color: 'var(--gold)',
+                }}
+              >
+                <Moon className="w-2.5 h-2.5" />
+                রমজান {toBanglaDigits(hijri.day)}
+              </span>
+            ) : isFastingDay ? (
+              <span
+                className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full"
+                style={{
+                  backgroundColor: 'var(--accent-soft)',
+                  color: 'var(--accent)',
+                }}
+              >
+                <Sparkles className="w-2.5 h-2.5" />
+                {isMonthlyToday ? 'আইয়ামে বীজ' : 'সুন্নাহ রোজা'}
+              </span>
+            ) : null}
             <span
-              className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full"
-              style={{
-                backgroundColor: 'var(--gold-soft)',
-                color: 'var(--gold)',
-              }}
+              className="inline-flex items-center gap-1 text-[11px] font-medium max-w-[140px] sm:max-w-[180px]"
+              style={{ color: 'var(--text-secondary)' }}
             >
-              <Moon className="w-2.5 h-2.5" />
-              রমজান {toBanglaDigits(hijri.day)}
+              <MapPin
+                className="w-3 h-3 shrink-0"
+                style={{ color: 'var(--accent)' }}
+              />
+              <span className="truncate">{displayPlaceName}</span>
             </span>
-          ) : isFastingDay ? (
-            <span
-              className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full"
-              style={{
-                backgroundColor: 'var(--accent-soft)',
-                color: 'var(--accent)',
-              }}
-            >
-              <Sparkles className="w-2.5 h-2.5" />
-              {isMonthlyToday ? 'আইয়ামে বীজ' : 'সুন্নাহ রোজা'}
-            </span>
-          ) : null}
-          <ChevronRight
-            className="w-4 h-4 shrink-0 transition-transform group-hover:translate-x-0.5"
-            style={{ color: 'var(--text-muted)' }}
-          />
+          </div>
         </div>
       </div>
 

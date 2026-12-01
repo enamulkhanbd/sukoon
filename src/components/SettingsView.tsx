@@ -44,17 +44,20 @@ import {
   ThemePicker,
   TopBar,
 } from './NavigationChrome';
+import { RamadanPrayerSettings } from './RamadanPrayerSettings';
 import { useToast } from './ToastProvider';
 
 interface SettingsViewProps {
   settings: Settings;
   onUpdateSettings: (patch: Partial<Settings>) => Promise<void>;
+  onOpenFastingSchedule?: () => void;
   onBack: () => void;
 }
 
 export function SettingsView({
   settings,
   onUpdateSettings,
+  onOpenFastingSchedule,
   onBack,
 }: SettingsViewProps) {
   const toast = useToast();
@@ -312,7 +315,31 @@ export function SettingsView({
           </div>
         </section>
 
-        {/* 3. Offline Quran Storage */}
+        {/* 3. Location, Prayer Times, Hijri & Fasting Schedule */}
+        <section
+          className="pt-6 border-t space-y-4"
+          style={{
+            borderColor:
+              'color-mix(in srgb, var(--border-subtle) 70%, transparent)',
+          }}
+        >
+          <div>
+            <h3 className="text-sm font-semibold">অবস্থান, হিজরি ও রোজার সময়সূচি</h3>
+            <p
+              className="text-xs mt-1"
+              style={{ color: 'var(--text-secondary)' }}
+            >
+              আপনার শহর, হিসাবের পদ্ধতি, সময়ের ফরম্যাট ও হিজরি তারিখ সমন্বয় করুন
+            </p>
+          </div>
+          <RamadanPrayerSettings
+            settings={settings}
+            onUpdateSettings={onUpdateSettings}
+            onOpenFastingSchedule={onOpenFastingSchedule ?? (() => {})}
+          />
+        </section>
+
+        {/* 4. Offline Quran Storage */}
         <section
           className="pt-6 border-t space-y-4"
           style={{

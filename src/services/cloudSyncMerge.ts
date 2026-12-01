@@ -784,12 +784,14 @@ export function mergeSettings(params: {
   cloudSettings: Partial<CloudRootSettingsPayload> | undefined;
   localOfflineDownloaded: boolean;
   preferLocalLists?: boolean;
+  preferCloudLists?: boolean;
 }): Settings {
   const {
     localSettings,
     cloudSettings,
     localOfflineDownloaded,
     preferLocalLists = false,
+    preferCloudLists = false,
   } = params;
   const local = localSettings ?? DEFAULT_SETTINGS;
 
@@ -812,35 +814,44 @@ export function mergeSettings(params: {
       ? local
       : { ...DEFAULT_SETTINGS, ...cloudSettings };
 
+  const useCloudLists =
+    !preferLocalLists && preferCloudLists && cloudModifiedAt > localModifiedAt;
+
   const bookmarkedDuaIds = preferLocalLists
     ? dedupeStringList(local.bookmarkedDuaIds ?? [], 1000)
-    : dedupeStringList(
-        [
-          ...(cloudSettings.bookmarkedDuaIds ?? []),
-          ...(local.bookmarkedDuaIds ?? []),
-        ],
-        1000
-      );
+    : useCloudLists
+      ? dedupeStringList(cloudSettings.bookmarkedDuaIds ?? [], 1000)
+      : dedupeStringList(
+          [
+            ...(cloudSettings.bookmarkedDuaIds ?? []),
+            ...(local.bookmarkedDuaIds ?? []),
+          ],
+          1000
+        );
 
   const bookmarkedTazkiyahIds = preferLocalLists
     ? dedupeStringList(local.bookmarkedTazkiyahIds ?? [], 1000)
-    : dedupeStringList(
-        [
-          ...(cloudSettings.bookmarkedTazkiyahIds ?? []),
-          ...(local.bookmarkedTazkiyahIds ?? []),
-        ],
-        1000
-      );
+    : useCloudLists && Array.isArray(cloudSettings.bookmarkedTazkiyahIds)
+      ? dedupeStringList(cloudSettings.bookmarkedTazkiyahIds, 1000)
+      : dedupeStringList(
+          [
+            ...(cloudSettings.bookmarkedTazkiyahIds ?? []),
+            ...(local.bookmarkedTazkiyahIds ?? []),
+          ],
+          1000
+        );
 
   const dismissedFeaturedCardIds = preferLocalLists
     ? dedupeStringList(local.dismissedFeaturedCardIds ?? [], 500)
-    : dedupeStringList(
-        [
-          ...(cloudSettings.dismissedFeaturedCardIds ?? []),
-          ...(local.dismissedFeaturedCardIds ?? []),
-        ],
-        500
-      );
+    : useCloudLists
+      ? dedupeStringList(cloudSettings.dismissedFeaturedCardIds ?? [], 500)
+      : dedupeStringList(
+          [
+            ...(cloudSettings.dismissedFeaturedCardIds ?? []),
+            ...(local.dismissedFeaturedCardIds ?? []),
+          ],
+          500
+        );
 
   const mergedModifiedAt = Math.max(localModifiedAt, cloudModifiedAt);
 

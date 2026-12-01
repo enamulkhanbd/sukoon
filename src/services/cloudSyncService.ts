@@ -89,6 +89,8 @@ interface StoredSyncMeta {
   lastCloudUpdatedAtMs: number | null;
   lastAutoCheckAt: number | null;
   localDirty: boolean;
+  dirtySettingsLists: boolean;
+  dirtyHistoryDates: string[];
   authHintSignedIn: boolean;
   deletedCustomDuas: Record<string, number>;
   deletedRoutines: Record<string, number>;
@@ -102,6 +104,8 @@ function defaultSyncMeta(): StoredSyncMeta {
     lastCloudUpdatedAtMs: null,
     lastAutoCheckAt: null,
     localDirty: false,
+    dirtySettingsLists: false,
+    dirtyHistoryDates: [],
     authHintSignedIn: false,
     deletedCustomDuas: {},
     deletedRoutines: {},
@@ -136,6 +140,15 @@ function loadSyncMeta(): StoredSyncMeta {
           ? parsed.lastAutoCheckAt
           : null,
       localDirty: parsed.localDirty === true,
+      dirtySettingsLists: parsed.dirtySettingsLists === true,
+      dirtyHistoryDates: Array.isArray(parsed.dirtyHistoryDates)
+        ? parsed.dirtyHistoryDates
+            .filter(
+              (d): d is string =>
+                typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)
+            )
+            .slice(0, 400)
+        : [],
       authHintSignedIn:
         typeof parsed.authHintSignedIn === 'boolean'
           ? parsed.authHintSignedIn
@@ -229,9 +242,48 @@ function scheduleDebouncedDirtyFlush(): void {
   }, DIRTY_FLUSH_DEBOUNCE_MS);
 }
 
-// Track local changes so the next explicit sync prefers those edits.
-const dirtyHistoryDatesWhileSynced = new Set<string>();
-let dirtySettingsListsWhileSynced = false;
+// Track local changes so the next sync prefers those edits (persisted in syncMeta across reloads).
+const dirtyHistoryDatesWhileSynced = new Set<string>(syncMeta.dirtyHistoryDates);
+let dirtySettingsListsWhileSynced = syncMeta.dirtySettingsLists;
+
+const SYNC_OPERATION_TIMEOUT_MS = 30 * 1000;
+
+function withSyncTimeout<T>(promise: Promise<T>, label: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(`Sync timeout (${label})`));
+    }, SYNC_OPERATION_TIMEOUT_MS);
+    promise.then(
+      (val) => {
+        clearTimeout(timer);
+        resolve(val);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+
+function getFirebaseErrorCode(err: unknown): string {
+  return err && typeof err === 'object' && 'code' in err
+    ? String((err as { code?: unknown }).code ?? '')
+    : '';
+}
+
+async function refreshAuthTokenSilently(): Promise<boolean> {
+  try {
+    const authMod = await loadFirebaseAuth();
+    if (authMod?.auth.currentUser) {
+      await authMod.auth.currentUser.getIdToken(true);
+      return true;
+    }
+  } catch {
+    // Ignore — caller handles unauthenticated state
+  }
+  return false;
+}
 
 function hasPendingLocalChanges(): boolean {
   return (
@@ -289,9 +341,20 @@ function ensurePersonalMutationObserver(): void {
 
       if (isActivelySyncedUser) {
         if (event.table === 'readingHistory' && event.key) {
-          dirtyHistoryDatesWhileSynced.add(event.key);
+          if (!dirtyHistoryDatesWhileSynced.has(event.key)) {
+            dirtyHistoryDatesWhileSynced.add(event.key);
+            nextMeta = {
+              ...nextMeta,
+              dirtyHistoryDates: Array.from(dirtyHistoryDatesWhileSynced).slice(0, 400),
+            };
+            metaChanged = true;
+          }
         } else if (event.table === 'settings') {
           dirtySettingsListsWhileSynced = true;
+          if (!nextMeta.dirtySettingsLists) {
+            nextMeta = { ...nextMeta, dirtySettingsLists: true };
+            metaChanged = true;
+          }
         }
       }
     }
@@ -319,7 +382,10 @@ async function fetchCloudRootDoc(uid: string): Promise<CloudRootFetchResult> {
   if (!firestore) {
     throw new Error('ক্লাউড সংযোগ প্রস্তুত নয়।');
   }
-  const rootSnap = await getDoc(doc(firestore, 'userSync', uid));
+  const rootSnap = await withSyncTimeout(
+    getDoc(doc(firestore, 'userSync', uid)),
+    'root-getDoc'
+  );
   if (!rootSnap.exists()) {
     return { rootDoc: null, rootUpdatedAtMs: null };
   }
@@ -350,12 +416,15 @@ async function fetchCloudSnapshot(
   const historyCol = collection(firestore, 'userSync', uid, 'readingHistory');
 
   const [rootResult, customDuasSnap, routinesSnap, historySnap] =
-    await Promise.all([
-      preloadedRoot ? Promise.resolve(preloadedRoot) : fetchCloudRootDoc(uid),
-      getDocs(customDuasCol),
-      getDocs(routinesCol),
-      getDocs(historyCol),
-    ]);
+    await withSyncTimeout(
+      Promise.all([
+        preloadedRoot ? Promise.resolve(preloadedRoot) : fetchCloudRootDoc(uid),
+        getDocs(customDuasCol),
+        getDocs(routinesCol),
+        getDocs(historyCol),
+      ]),
+      'fetch-snapshot'
+    );
 
   const { rootDoc, rootUpdatedAtMs } = rootResult;
 
@@ -414,7 +483,7 @@ async function commitBatchedWrites(ops: QueuedWriteOp[]): Promise<void> {
       const [c1, d1, c2, d2] = op.pathSegments;
       batch.set(doc(firestore, c1, d1, c2, d2), op.payload);
     }
-    await batch.commit();
+    await withSyncTimeout(batch.commit(), 'batch-commit');
   }
 }
 
@@ -443,7 +512,12 @@ function sanitizeManualGrantedForCloud(
   let count = 0;
   for (const [k, v] of Object.entries(raw)) {
     if (!/^\d{1,3}$/.test(k) || !v || typeof v !== 'object') continue;
-    const entry: { dhikir?: number; duas?: number; ayahs?: number } = {};
+    const entry: {
+      dhikir?: number;
+      duas?: number;
+      ayahs?: number;
+      checklist?: number;
+    } = {};
     if (typeof v.dhikir === 'number' && v.dhikir > 0) {
       entry.dhikir = Math.min(100000, Math.floor(v.dhikir));
     }
@@ -453,7 +527,10 @@ function sanitizeManualGrantedForCloud(
     if (typeof v.ayahs === 'number' && v.ayahs > 0) {
       entry.ayahs = Math.min(10000, Math.floor(v.ayahs));
     }
-    if (entry.dhikir || entry.duas || entry.ayahs) {
+    if (typeof v.checklist === 'number' && v.checklist > 0) {
+      entry.checklist = Math.min(1000, Math.floor(v.checklist));
+    }
+    if (entry.dhikir || entry.duas || entry.ayahs || entry.checklist) {
       out[k] = entry;
       count += 1;
       if (count >= 500) break;
@@ -516,6 +593,7 @@ interface PerformCloudSyncOptions {
   silent?: boolean;
   preloadedRoot?: CloudRootFetchResult;
   skipWriteIfClean?: boolean;
+  _retriedAuth?: boolean;
 }
 
 async function performCloudSync(
@@ -542,6 +620,8 @@ async function performCloudSync(
   const hadLocalDirtyAtStart = hasPendingLocalChanges();
   const preferDatesSnapshot = new Set(dirtyHistoryDatesWhileSynced);
   const preferListsSnapshot = dirtySettingsListsWhileSynced;
+  const isSameSyncedUser = syncMeta.lastSyncedUid === activeUser.uid;
+  let retryAfterAuthRefresh = false;
 
   try {
     const firestore = getFirestoreDb();
@@ -550,14 +630,7 @@ async function performCloudSync(
     // Proactively refresh the Firebase Auth ID token on manual syncs so stale
     // tokens (e.g. after 18+ hours or browser sleep) don't trigger permission-denied.
     if (!options?.silent) {
-      try {
-        const authMod = await loadFirebaseAuth();
-        if (authMod?.auth.currentUser) {
-          await authMod.auth.currentUser.getIdToken(true);
-        }
-      } catch {
-        // Proceed — if token is truly expired, Firestore will report unauthenticated
-      }
+      await refreshAuthTokenSilently();
     }
 
     const cloud = await fetchCloudSnapshot(
@@ -669,6 +742,8 @@ async function performCloudSync(
         lastCloudUpdatedAtMs: nextCloudUpdatedAtMs,
         lastAutoCheckAt: syncedAt,
         localDirty: localMutationSeq !== mutationSeqAtStart,
+        dirtySettingsLists: false,
+        dirtyHistoryDates: [],
         authHintSignedIn: true,
         deletedCustomDuas: {},
         deletedRoutines: {},
@@ -733,6 +808,7 @@ async function performCloudSync(
       cloudSettings: cloud.rootDoc?.settings,
       localOfflineDownloaded,
       preferLocalLists: preferListsSnapshot,
+      preferCloudLists: isSameSyncedUser && !preferListsSnapshot,
     });
 
     // Apply merged state locally without firing sync loop hooks
@@ -924,7 +1000,10 @@ async function performCloudSync(
         routineProgress: sanitizeRoutineProgressForCloud(mergedProgress),
         updatedAt: serverTimestamp(),
       });
-      await setDoc(doc(firestore, 'userSync', activeUser.uid), rootPayload);
+      await withSyncTimeout(
+        setDoc(doc(firestore, 'userSync', activeUser.uid), rootPayload),
+        'root-setDoc'
+      );
       await commitBatchedWrites(writeOps);
       try {
         const freshRoot = await fetchCloudRootDoc(activeUser.uid);
@@ -949,6 +1028,8 @@ async function performCloudSync(
       lastCloudUpdatedAtMs: nextCloudUpdatedAtMs,
       lastAutoCheckAt: syncedAt,
       localDirty: localMutationSeq !== mutationSeqAtStart,
+      dirtySettingsLists: dirtySettingsListsWhileSynced,
+      dirtyHistoryDates: Array.from(dirtyHistoryDatesWhileSynced).slice(0, 400),
       authHintSignedIn: true,
       deletedCustomDuas: {},
       deletedRoutines: {},
@@ -967,19 +1048,37 @@ async function performCloudSync(
     if (import.meta.env.DEV) {
       console.error('[CloudSync]', err);
     }
-    if (options?.silent) {
-      updateState({ syncing: false });
+    const code = getFirebaseErrorCode(err);
+    // On silent auto-sync, retry once after forcing an Auth token refresh when a stale token causes auth/permission errors.
+    if (
+      options?.silent &&
+      !options?._retriedAuth &&
+      (code === 'permission-denied' || code === 'unauthenticated')
+    ) {
+      const refreshed = await refreshAuthTokenSilently();
+      if (refreshed) {
+        retryAfterAuthRefresh = true;
+      }
+    }
+    if (retryAfterAuthRefresh) {
       return false;
     }
-    const code =
-      err && typeof err === 'object' && 'code' in err
-        ? String((err as { code?: unknown }).code ?? '')
-        : '';
+
     let message = 'সিংক সম্পন্ন হয়নি। ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।';
     if (code === 'permission-denied') {
       message = 'ক্লাউড সিংক অনুমোদন পাওয়া যায়নি। অনুগ্রহ করে পুনরায় লগইন করে চেষ্টা করুন।';
     } else if (code === 'unauthenticated') {
       message = 'আপনার সেশনের মেয়াদ শেষ হয়েছে। অনুগ্রহ করে পুনরায় Gmail দিয়ে লগইন করুন।';
+    }
+
+    if (options?.silent) {
+      // Surface persistent auth/permission failures even on silent auto-sync so the user isn't left in the dark
+      updateState(
+        code === 'permission-denied' || code === 'unauthenticated'
+          ? { syncing: false, error: message }
+          : { syncing: false }
+      );
+      return false;
     }
     updateState({
       syncing: false,
@@ -988,6 +1087,9 @@ async function performCloudSync(
     return false;
   } finally {
     syncInFlight = false;
+    if (retryAfterAuthRefresh) {
+      void performCloudSync(mode, { ...options, _retriedAuth: true });
+    }
   }
 }
 
@@ -1061,8 +1163,17 @@ export async function ensureCloudAuthReady(): Promise<void> {
         if (!fbUser) {
           dirtyHistoryDatesWhileSynced.clear();
           dirtySettingsListsWhileSynced = false;
-          if (syncMeta.authHintSignedIn) {
-            syncMeta = { ...syncMeta, authHintSignedIn: false };
+          if (
+            syncMeta.authHintSignedIn ||
+            syncMeta.dirtySettingsLists ||
+            syncMeta.dirtyHistoryDates.length > 0
+          ) {
+            syncMeta = {
+              ...syncMeta,
+              authHintSignedIn: false,
+              dirtySettingsLists: false,
+              dirtyHistoryDates: [],
+            };
             saveSyncMeta(syncMeta);
           }
           updateState({
@@ -1166,8 +1277,17 @@ export async function signInWithGoogleForSync(): Promise<{
 export async function signOutCloudSync(): Promise<void> {
   dirtyHistoryDatesWhileSynced.clear();
   dirtySettingsListsWhileSynced = false;
-  if (syncMeta.authHintSignedIn) {
-    syncMeta = { ...syncMeta, authHintSignedIn: false };
+  if (
+    syncMeta.authHintSignedIn ||
+    syncMeta.dirtySettingsLists ||
+    syncMeta.dirtyHistoryDates.length > 0
+  ) {
+    syncMeta = {
+      ...syncMeta,
+      authHintSignedIn: false,
+      dirtySettingsLists: false,
+      dirtyHistoryDates: [],
+    };
     saveSyncMeta(syncMeta);
   }
   const loaded = await loadFirebaseAuth();
@@ -1280,7 +1400,21 @@ export async function triggerAutoCloudSync(
 
     if (mode === 'merge' && isSameSyncedUser) {
       // 1-read timestamp gate: read ONLY `/userSync/{uid}` root doc first
-      preloadedRoot = await fetchCloudRootDoc(activeUser.uid);
+      try {
+        preloadedRoot = await fetchCloudRootDoc(activeUser.uid);
+      } catch (rootErr) {
+        const code = getFirebaseErrorCode(rootErr);
+        if (code === 'permission-denied' || code === 'unauthenticated') {
+          const refreshed = await refreshAuthTokenSilently();
+          if (refreshed) {
+            preloadedRoot = await fetchCloudRootDoc(activeUser.uid);
+          } else {
+            throw rootErr;
+          }
+        } else {
+          throw rootErr;
+        }
+      }
 
       if (
         shouldSkipFullSyncFromRootGate({
@@ -1291,8 +1425,17 @@ export async function triggerAutoCloudSync(
           isSameSyncedUser: true,
         })
       ) {
-        syncMeta = { ...syncMeta, lastAutoCheckAt: Date.now() };
+        const verifiedAt = Date.now();
+        syncMeta = {
+          ...syncMeta,
+          lastAutoCheckAt: verifiedAt,
+          lastSyncedAt: verifiedAt,
+        };
         saveSyncMeta(syncMeta);
+        updateState({
+          lastSyncedAt: verifiedAt,
+          error: null,
+        });
         if (import.meta.env.DEV) {
           console.info(
             `[AutoCloudSync] skip (${reason}): 1-read gate up-to-date (cloud=${preloadedRoot.rootUpdatedAtMs})`

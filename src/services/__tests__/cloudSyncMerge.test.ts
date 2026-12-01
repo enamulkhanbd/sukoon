@@ -495,4 +495,27 @@ describe('cloudSyncMerge — smart-merge, tombstones & multi-account safety', ()
       })
     ).toBe(false);
   });
+
+  it('respects cross-device unbookmark (Dua & Tazkiyah) when cloud is newer and local is clean', () => {
+    const merged = mergeSettings({
+      localSettings: {
+        ...DEFAULT_SETTINGS,
+        bookmarkedDuaIds: ['1-1', '2-2'],
+        bookmarkedTazkiyahIds: ['tv-heart-01', 'ts-heart-02'],
+        userModifiedAt: 2000,
+      },
+      cloudSettings: {
+        theme: 'paper',
+        bookmarkedDuaIds: ['2-2'],
+        bookmarkedTazkiyahIds: ['tv-heart-01'],
+        userModifiedAt: 5000,
+      },
+      localOfflineDownloaded: false,
+      preferLocalLists: false,
+      preferCloudLists: true,
+    });
+
+    expect(merged.bookmarkedDuaIds).toEqual(['2-2']);
+    expect(merged.bookmarkedTazkiyahIds).toEqual(['tv-heart-01']);
+  });
 });

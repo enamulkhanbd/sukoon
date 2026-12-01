@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
 import {
+  CalendarDays,
   Check,
   ChevronDown,
+  ChevronRight,
   Clock,
   Loader2,
   LocateFixed,
   MapPin,
+  Moon,
   RefreshCw,
   X,
 } from 'lucide-react';
@@ -28,6 +31,7 @@ import {
   type FastingLocation,
 } from '../utils/fasting';
 import { toBanglaDigits } from '../utils/formatters';
+import { formatHijriDateBn } from '../utils/hijri';
 import {
   detectLocationByIpBn,
   findNearestPlaceNameBn,
@@ -196,6 +200,7 @@ function formatHijriOffsetLabelBn(offset: number): string {
 export function RamadanPrayerSettings({
   settings,
   onUpdateSettings,
+  onOpenFastingSchedule,
 }: RamadanPrayerSettingsProps) {
   const toast = useToast();
   const [locatingGps, setLocatingGps] = useState(false);
@@ -313,6 +318,58 @@ export function RamadanPrayerSettings({
 
   return (
     <div className="space-y-5">
+      {/* Quick Entry to Full Monthly Ramadan / Fasting Schedule */}
+      {onOpenFastingSchedule && (
+        <button
+          type="button"
+          onClick={onOpenFastingSchedule}
+          className="w-full rounded-2xl border px-4 py-3.5 flex items-center justify-between gap-3 text-left transition-opacity active:opacity-80 cursor-pointer group"
+          style={{
+            backgroundColor: 'var(--bg-elevated)',
+            borderColor: 'var(--border-subtle)',
+          }}
+        >
+          <div className="flex items-start gap-3 min-w-0">
+            <span
+              className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 mt-0.5"
+              style={{
+                backgroundColor: fastingContext.hijri.isRamadan
+                  ? 'var(--gold-soft)'
+                  : 'var(--accent-soft)',
+                color: fastingContext.hijri.isRamadan
+                  ? 'var(--gold)'
+                  : 'var(--accent)',
+              }}
+            >
+              {fastingContext.hijri.isRamadan ? (
+                <Moon className="w-4 h-4" />
+              ) : (
+                <CalendarDays className="w-4 h-4" />
+              )}
+            </span>
+            <div className="min-w-0">
+              <div className="text-sm font-medium leading-snug">
+                {fastingContext.hijri.isRamadan
+                  ? 'মাহে রমজানের পূর্ণ সময়সূচি'
+                  : 'সাহরি, ইফতার ও মাসিক সময়সূচি'}
+              </div>
+              <p
+                className="text-xs mt-0.5 leading-relaxed truncate tabular-nums"
+                style={{ color: 'var(--text-secondary)' }}
+              >
+                {formatHijriDateBn(fastingContext.hijri)} • সাহরি{' '}
+                {fastingContext.dailyTimes.sehriFormatted} • ইফতার{' '}
+                {fastingContext.dailyTimes.iftarFormatted}
+              </p>
+            </div>
+          </div>
+          <ChevronRight
+            className="w-4 h-4 shrink-0 transition-transform group-hover:translate-x-0.5"
+            style={{ color: 'var(--text-muted)' }}
+          />
+        </button>
+      )}
+
       {/* Today's 5 Waqts Preview */}
       <div
         className="rounded-2xl border p-3.5 space-y-2.5"

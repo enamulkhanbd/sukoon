@@ -80,4 +80,17 @@ describe('router profile & legacy URL handling', () => {
       duaSubTab: 'custom',
     });
   });
+
+  it('parses and builds the dedicated /qaza and /routines/qaza routes', () => {
+    expect(parseRoute('/qaza', '')).toEqual({ type: 'qaza' });
+    expect(buildPath({ type: 'qaza' })).toBe('/qaza');
+    expect(parseRoute('/routines/qaza', '')).toEqual({
+      type: 'tab',
+      tab: 'routines',
+      routineSubTab: 'qaza',
+    });
+    expect(
+      buildPath({ type: 'tab', tab: 'routines', routineSubTab: 'qaza' })
+    ).toBe('/routines/qaza');
+  });
 });

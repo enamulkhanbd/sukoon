@@ -1,0 +1,333 @@
+import { toBanglaDigits } from './formatters';
+import { MONTH_NAMES_BN } from './stats';
+
+export type QazaWaqtKey = 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha' | 'witr';
+
+export type QazaWaqtCounts = Record<QazaWaqtKey, number>;
+
+export type QazaYearBasis = 365 | 354;
+
+export interface QazaWaqtMeta {
+  key: QazaWaqtKey;
+  labelBn: string;
+  shortLabelBn: string;
+  rakat: number;
+  isWitr?: boolean;
+}
+
+export const QAZA_WAQT_KEYS: readonly QazaWaqtKey[] = [
+  'fajr',
+  'dhuhr',
+  'asr',
+  'maghrib',
+  'isha',
+  'witr',
+] as const;
+
+export const QAZA_WAQT_META: readonly QazaWaqtMeta[] = [
+  { key: 'fajr', labelBn: 'ফজর', shortLabelBn: 'ফজর', rakat: 2 },
+  { key: 'dhuhr', labelBn: 'জোহর', shortLabelBn: 'জোহর', rakat: 4 },
+  { key: 'asr', labelBn: 'আসর', shortLabelBn: 'আসর', rakat: 4 },
+  { key: 'maghrib', labelBn: 'মাগরিব', shortLabelBn: 'মাগরিব', rakat: 3 },
+  { key: 'isha', labelBn: 'এশা', shortLabelBn: 'এশা', rakat: 4 },
+  { key: 'witr', labelBn: 'বিতর', shortLabelBn: 'বিতর', rakat: 3, isWitr: true },
+] as const;
+
+export const QAZA_WAQT_MAP: Readonly<Record<QazaWaqtKey, QazaWaqtMeta>> = {
+  fajr: QAZA_WAQT_META[0],
+  dhuhr: QAZA_WAQT_META[1],
+  asr: QAZA_WAQT_META[2],
+  maghrib: QAZA_WAQT_META[3],
+  isha: QAZA_WAQT_META[4],
+  witr: QAZA_WAQT_META[5],
+};
+
+export interface QazaProfile {
+  key: 'default';
+  configured: boolean;
+  includeWitr: boolean;
+  yearBasis: QazaYearBasis;
+  dailyTargetWaqt: number; // e.g., 6 (1 full day) or custom 1..60
+  initialCounts: QazaWaqtCounts;
+  remainingCounts: QazaWaqtCounts;
+  totalCompleted: number;
+  totalAddedAfterSetup: number;
+  setupDismissedOnHome?: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface SmartQazaCalculationInput {
+  mode: 'quick' | 'smart';
+  // Quick mode fields
+  years?: number;
+  months?: number;
+  days?: number;
+  // Smart mode fields
+  pubertyAge?: number;
+  startRegularAge?: number;
+  // Shared options
+  yearBasis: QazaYearBasis;
+  missedPercent: number; // 1..100
+  menstruationDaysPerMonth?: number; // 0..15 (optional sisters' exemption)
+  includeWitr: boolean;
+}
+
+export interface SmartQazaCalculationResult {
+  rawDays: number;
+  exemptDays: number;
+  effectiveDays: number;
+  counts: QazaWaqtCounts;
+  totalWaqt: number;
+  totalRakat: number;
+}
+
+export interface QazaSummary {
+  activeWaqts: readonly QazaWaqtMeta[];
+  totalRemainingWaqt: number;
+  totalRemainingRakat: number;
+  totalInitialWaqt: number;
+  totalPlannedWaqt: number;
+  totalCompletedWaqt: number;
+  progressPercent: number; // 0..100
+  todayCompleted: number;
+  dailyTargetWaqt: number;
+  todayGoalPercent: number; // 0..100
+  estimatedDaysRemaining: number;
+  estimatedCompletionDate: Date | null;
+  estimatedCompletionLabelBn: string | null;
+  estimatedDurationLabelBn: string | null;
+}
+
+export const MAX_QAZA_WAQT_COUNT = 50000;
+
+export function createEmptyWaqtCounts(): QazaWaqtCounts {
+  return {
+    fajr: 0,
+    dhuhr: 0,
+    asr: 0,
+    maghrib: 0,
+    isha: 0,
+    witr: 0,
+  };
+}
+
+export function sanitizeWaqtCount(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 0;
+  return Math.max(0, Math.min(MAX_QAZA_WAQT_COUNT, Math.floor(value)));
+}
+
+export function sanitizeWaqtCounts(
+  raw?: Partial<Record<QazaWaqtKey, unknown>> | null
+): QazaWaqtCounts {
+  return {
+    fajr: sanitizeWaqtCount(raw?.fajr),
+    dhuhr: sanitizeWaqtCount(raw?.dhuhr),
+    asr: sanitizeWaqtCount(raw?.asr),
+    maghrib: sanitizeWaqtCount(raw?.maghrib),
+    isha: sanitizeWaqtCount(raw?.isha),
+    witr: sanitizeWaqtCount(raw?.witr),
+  };
+}
+
+export function getActiveWaqtMeta(includeWitr: boolean): readonly QazaWaqtMeta[] {
+  return includeWitr
+    ? QAZA_WAQT_META
+    : QAZA_WAQT_META.filter((w) => !w.isWitr);
+}
+
+export function sumWaqtCounts(
+  counts: QazaWaqtCounts,
+  includeWitr = true
+): number {
+  let total = 0;
+  for (const meta of getActiveWaqtMeta(includeWitr)) {
+    total += sanitizeWaqtCount(counts[meta.key]);
+  }
+  return total;
+}
+
+export function sumWaqtRakats(
+  counts: QazaWaqtCounts,
+  includeWitr = true
+): number {
+  let total = 0;
+  for (const meta of getActiveWaqtMeta(includeWitr)) {
+    total += sanitizeWaqtCount(counts[meta.key]) * meta.rakat;
+  }
+  return total;
+}
+
+/**
+ * Calculates total Qaza days and per-waqt counts from either:
+ * - Quick mode (years + months + days)
+ * - Smart mode (pubertyAge -> startRegularAge)
+ * Applies yearBasis (365 solar or 354 hijri), optional sisters' menstruation
+ * exemption (days per month), and missed percentage (1..100%).
+ */
+export function calculateSmartQazaDays(
+  input: SmartQazaCalculationInput
+): SmartQazaCalculationResult {
+  const yearBasis: QazaYearBasis = input.yearBasis === 354 ? 354 : 365;
+  const daysPerMonth = yearBasis / 12;
+
+  let rawDays = 0;
+  if (input.mode === 'smart') {
+    const puberty = Math.max(7, Math.min(25, Number(input.pubertyAge ?? 12)));
+    const start = Math.max(puberty, Math.min(100, Number(input.startRegularAge ?? puberty)));
+    rawDays = Math.round((start - puberty) * yearBasis);
+  } else {
+    const years = Math.max(0, Math.min(100, Number(input.years ?? 0)));
+    const months = Math.max(0, Math.min(1200, Number(input.months ?? 0)));
+    const days = Math.max(0, Math.min(36500, Number(input.days ?? 0)));
+    rawDays = Math.round(years * yearBasis + months * daysPerMonth + days);
+  }
+
+  rawDays = Math.max(0, Math.min(MAX_QAZA_WAQT_COUNT, rawDays));
+
+  const menstruationDaysPerMonth = Math.max(
+    0,
+    Math.min(15, Number(input.menstruationDaysPerMonth ?? 0))
+  );
+  const exemptDays =
+    menstruationDaysPerMonth > 0
+      ? Math.min(rawDays, Math.round((rawDays / daysPerMonth) * menstruationDaysPerMonth))
+      : 0;
+
+  const afterExemption = Math.max(0, rawDays - exemptDays);
+  const missedPercent = Math.max(0, Math.min(100, Number(input.missedPercent ?? 100)));
+  const effectiveDays = Math.min(
+    MAX_QAZA_WAQT_COUNT,
+    Math.round((afterExemption * missedPercent) / 100)
+  );
+
+  const counts: QazaWaqtCounts = {
+    fajr: effectiveDays,
+    dhuhr: effectiveDays,
+    asr: effectiveDays,
+    maghrib: effectiveDays,
+    isha: effectiveDays,
+    witr: input.includeWitr ? effectiveDays : 0,
+  };
+
+  return {
+    rawDays,
+    exemptDays,
+    effectiveDays,
+    counts,
+    totalWaqt: sumWaqtCounts(counts, input.includeWitr),
+    totalRakat: sumWaqtRakats(counts, input.includeWitr),
+  };
+}
+
+export function formatDurationBn(days: number): string {
+  const safeDays = Math.max(0, Math.ceil(days));
+  if (safeDays === 0) return 'সম্পন্ন';
+  const years = Math.floor(safeDays / 365);
+  const remAfterYears = safeDays % 365;
+  const months = Math.floor(remAfterYears / 30);
+  const remDays = remAfterYears % 30;
+
+  const parts: string[] = [];
+  if (years > 0) parts.push(`${toBanglaDigits(years)} বছর`);
+  if (months > 0) parts.push(`${toBanglaDigits(months)} মাস`);
+  if (years === 0 && remDays > 0) parts.push(`${toBanglaDigits(remDays)} দিন`);
+  if (parts.length === 0) return `${toBanglaDigits(safeDays)} দিন`;
+  return parts.join(' ');
+}
+
+export function formatMonthYearBn(date: Date): string {
+  const monthName = MONTH_NAMES_BN[date.getMonth()] ?? '';
+  return `${monthName} ${toBanglaDigits(date.getFullYear())}`;
+}
+
+export function computeQazaSummary(
+  profile: QazaProfile,
+  todayCompleted = 0,
+  referenceDate = new Date()
+): QazaSummary {
+  const activeWaqts = getActiveWaqtMeta(profile.includeWitr);
+  const totalRemainingWaqt = sumWaqtCounts(profile.remainingCounts, profile.includeWitr);
+  const totalRemainingRakat = sumWaqtRakats(profile.remainingCounts, profile.includeWitr);
+  const totalInitialWaqt = sumWaqtCounts(profile.initialCounts, profile.includeWitr);
+  const totalCompletedWaqt = Math.max(0, Math.floor(profile.totalCompleted ?? 0));
+  const totalPlannedWaqt = Math.max(
+    totalInitialWaqt + Math.max(0, Math.floor(profile.totalAddedAfterSetup ?? 0)),
+    totalRemainingWaqt + totalCompletedWaqt
+  );
+
+  const progressPercent =
+    totalPlannedWaqt > 0
+      ? Math.min(100, Math.max(0, Math.round((totalCompletedWaqt / totalPlannedWaqt) * 100)))
+      : totalRemainingWaqt === 0
+        ? 100
+        : 0;
+
+  const dailyTargetWaqt = Math.max(
+    1,
+    Math.min(60, Math.floor(profile.dailyTargetWaqt || (profile.includeWitr ? 6 : 5)))
+  );
+  const safeTodayCompleted = Math.max(0, Math.floor(todayCompleted));
+  const todayGoalPercent = Math.min(
+    100,
+    Math.round((safeTodayCompleted / dailyTargetWaqt) * 100)
+  );
+
+  if (totalRemainingWaqt === 0) {
+    return {
+      activeWaqts,
+      totalRemainingWaqt: 0,
+      totalRemainingRakat: 0,
+      totalInitialWaqt,
+      totalPlannedWaqt,
+      totalCompletedWaqt,
+      progressPercent: 100,
+      todayCompleted: safeTodayCompleted,
+      dailyTargetWaqt,
+      todayGoalPercent,
+      estimatedDaysRemaining: 0,
+      estimatedCompletionDate: null,
+      estimatedCompletionLabelBn: null,
+      estimatedDurationLabelBn: null,
+    };
+  }
+
+  const estimatedDaysRemaining = Math.ceil(totalRemainingWaqt / dailyTargetWaqt);
+  const estimatedCompletionDate = new Date(
+    referenceDate.getTime() + estimatedDaysRemaining * 24 * 60 * 60 * 1000
+  );
+
+  return {
+    activeWaqts,
+    totalRemainingWaqt,
+    totalRemainingRakat,
+    totalInitialWaqt,
+    totalPlannedWaqt,
+    totalCompletedWaqt,
+    progressPercent,
+    todayCompleted: safeTodayCompleted,
+    dailyTargetWaqt,
+    todayGoalPercent,
+    estimatedDaysRemaining,
+    estimatedCompletionDate,
+    estimatedCompletionLabelBn: formatMonthYearBn(estimatedCompletionDate),
+    estimatedDurationLabelBn: formatDurationBn(estimatedDaysRemaining),
+  };
+}
+
+export function createDefaultQazaProfile(now = Date.now()): QazaProfile {
+  return {
+    key: 'default',
+    configured: false,
+    includeWitr: true,
+    yearBasis: 365,
+    dailyTargetWaqt: 6,
+    initialCounts: createEmptyWaqtCounts(),
+    remainingCounts: createEmptyWaqtCounts(),
+    totalCompleted: 0,
+    totalAddedAfterSetup: 0,
+    setupDismissedOnHome: false,
+    createdAt: now,
+    updatedAt: now,
+  };
+}

@@ -264,6 +264,7 @@ export function buildDayMetrics(
   const ayahs = Math.max(0, Math.floor(record?.ayahsCount ?? 0));
   const muhasabah = Math.max(0, Math.floor(record?.checklistCount ?? 0));
   const readingSeconds = Math.max(0, Math.floor(record?.readingSeconds ?? 0));
+  const qaza = Math.max(0, Math.floor(record?.qazaCompletedCount ?? 0));
   const activeScore = computeActiveScore({
     dhikir,
     duas,
@@ -291,6 +292,7 @@ export function buildDayMetrics(
       routines > 0 ||
       ayahs > 0 ||
       muhasabah > 0 ||
+      qaza > 0 ||
       readingSeconds >= 60,
     isToday: dateKey === todayKey,
     isFuture: dateKey > todayKey,

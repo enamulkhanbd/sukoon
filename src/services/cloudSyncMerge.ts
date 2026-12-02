@@ -21,6 +21,12 @@ import {
   normalizeStoredCustomDua,
   type CustomDua,
 } from './customDuaSnapshot';
+import {
+  QAZA_WAQT_KEYS,
+  sanitizeWaqtCounts,
+  type QazaProfile,
+  type QazaWaqtCounts,
+} from '../utils/qaza';
 
 export interface CloudCustomDuaDoc {
   id: string;
@@ -74,12 +80,27 @@ export interface CloudRootSettingsPayload {
   userModifiedAt?: number;
 }
 
+export interface CloudQazaProfilePayload {
+  configured: boolean;
+  includeWitr: boolean;
+  yearBasis: 354 | 365;
+  dailyTargetWaqt: number;
+  initialCounts: QazaWaqtCounts;
+  remainingCounts: QazaWaqtCounts;
+  totalCompleted: number;
+  totalAddedAfterSetup: number;
+  setupDismissedOnHome?: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface CloudRootDoc {
   uid: string;
   schemaVersion: number;
   settings?: Partial<CloudRootSettingsPayload>;
   globalLastRead?: GlobalLastRead[];
   routineProgress?: RoutineProgress[];
+  qaza?: Partial<CloudQazaProfilePayload>;
   updatedAt?: unknown;
 }
 
@@ -147,17 +168,20 @@ export function hasMeaningfulLocalPersonalData(params: {
   readingHistory: readonly ReadingHistory[];
   globalLastRead: readonly GlobalLastRead[];
   settings?: Settings;
+  qazaProfile?: QazaProfile;
 }): boolean {
   if (params.customDuas.length > 0) return true;
   if (params.routines.length > 0) return true;
   if (params.globalLastRead.length > 0) return true;
+  if (params.qazaProfile?.configured) return true;
   const hasActiveHistory = params.readingHistory.some(
     (h) =>
       h.ayahsCount > 0 ||
       (h.dhikirCount ?? 0) > 0 ||
       (h.readingSeconds ?? 0) > 0 ||
       (h.routinesCompleted?.length ?? 0) > 0 ||
-      (h.duasCompleted?.length ?? 0) > 0
+      (h.duasCompleted?.length ?? 0) > 0 ||
+      (h.qazaCompletedCount ?? 0) > 0
   );
   if (hasActiveHistory) return true;
   if ((params.settings?.bookmarkedDuaIds?.length ?? 0) > 0) return true;
@@ -571,6 +595,27 @@ export function mergeSingleHistoryRecord(
       ? Math.max(normA.goalMinutesTarget, normB.goalMinutesTarget)
       : (normA.goalMinutesTarget ?? normB.goalMinutesTarget);
 
+  const rawQazaByWaqt: Partial<QazaWaqtCounts> = {};
+  let mergedQazaByWaqtSum = 0;
+  for (const waqt of QAZA_WAQT_KEYS) {
+    const val = Math.max(
+      normA.qazaByWaqt?.[waqt] ?? 0,
+      normB.qazaByWaqt?.[waqt] ?? 0
+    );
+    if (val > 0) {
+      rawQazaByWaqt[waqt] = Math.min(1000, Math.floor(val));
+      mergedQazaByWaqtSum += rawQazaByWaqt[waqt]!;
+    }
+  }
+  const mergedQazaCompletedCount = Math.min(
+    1000,
+    Math.max(
+      normA.qazaCompletedCount ?? 0,
+      normB.qazaCompletedCount ?? 0,
+      mergedQazaByWaqtSum
+    )
+  );
+
   return canonicalizeHistoryRecord({
     date,
     ayahsCount: Math.max(normA.ayahsCount, normB.ayahsCount),
@@ -588,6 +633,12 @@ export function mergeSingleHistoryRecord(
       normB.readingSeconds ?? 0
     ),
     ...(goalTarget ? { goalMinutesTarget: goalTarget } : {}),
+    ...(mergedQazaCompletedCount > 0
+      ? { qazaCompletedCount: mergedQazaCompletedCount }
+      : {}),
+    ...(Object.keys(rawQazaByWaqt).length > 0
+      ? { qazaByWaqt: rawQazaByWaqt }
+      : {}),
   });
 }
 
@@ -1117,4 +1168,91 @@ export function shouldSkipFullSyncFromRootGate(input: {
     return false;
   }
   return input.cloudUpdatedAtMs <= input.lastCloudUpdatedAtMs;
+}
+
+
+export function sanitizeCloudQazaProfile(
+  raw?: Partial<CloudQazaProfilePayload> | QazaProfile | null
+): QazaProfile | null {
+  if (!raw || typeof raw !== 'object') return null;
+  if (typeof raw.configured !== 'boolean') return null;
+  const now = Date.now();
+  const createdAt =
+    typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt) && raw.createdAt > 0
+      ? Math.floor(raw.createdAt)
+      : now;
+  const updatedAt =
+    typeof raw.updatedAt === 'number' && Number.isFinite(raw.updatedAt) && raw.updatedAt > 0
+      ? Math.floor(raw.updatedAt)
+      : createdAt;
+
+  return {
+    key: 'default',
+    configured: raw.configured,
+    includeWitr: raw.includeWitr !== false,
+    yearBasis: raw.yearBasis === 354 ? 354 : 365,
+    dailyTargetWaqt:
+      typeof raw.dailyTargetWaqt === 'number' && Number.isFinite(raw.dailyTargetWaqt)
+        ? Math.max(1, Math.min(60, Math.floor(raw.dailyTargetWaqt)))
+        : raw.includeWitr === false
+          ? 5
+          : 6,
+    initialCounts: sanitizeWaqtCounts(raw.initialCounts),
+    remainingCounts: sanitizeWaqtCounts(raw.remainingCounts),
+    totalCompleted:
+      typeof raw.totalCompleted === 'number' && Number.isFinite(raw.totalCompleted)
+        ? Math.max(0, Math.min(1000000, Math.floor(raw.totalCompleted)))
+        : 0,
+    totalAddedAfterSetup:
+      typeof raw.totalAddedAfterSetup === 'number' && Number.isFinite(raw.totalAddedAfterSetup)
+        ? Math.max(0, Math.min(1000000, Math.floor(raw.totalAddedAfterSetup)))
+        : 0,
+    ...(typeof raw.setupDismissedOnHome === 'boolean'
+      ? { setupDismissedOnHome: raw.setupDismissedOnHome }
+      : {}),
+    createdAt,
+    updatedAt,
+  };
+}
+
+export function toCloudQazaPayload(
+  profile: QazaProfile
+): CloudQazaProfilePayload {
+  const safe = sanitizeCloudQazaProfile(profile)!;
+  return {
+    configured: safe.configured,
+    includeWitr: safe.includeWitr,
+    yearBasis: safe.yearBasis,
+    dailyTargetWaqt: safe.dailyTargetWaqt,
+    initialCounts: safe.initialCounts,
+    remainingCounts: safe.remainingCounts,
+    totalCompleted: safe.totalCompleted,
+    totalAddedAfterSetup: safe.totalAddedAfterSetup,
+    ...(typeof safe.setupDismissedOnHome === 'boolean'
+      ? { setupDismissedOnHome: safe.setupDismissedOnHome }
+      : {}),
+    createdAt: Math.max(1, Math.floor(safe.createdAt)),
+    updatedAt: Math.max(1, Math.floor(safe.updatedAt)),
+  };
+}
+
+export function mergeQazaProfile(
+  local?: QazaProfile | null,
+  cloud?: Partial<CloudQazaProfilePayload> | null
+): QazaProfile | null {
+  const safeLocal = sanitizeCloudQazaProfile(local);
+  const safeCloud = sanitizeCloudQazaProfile(cloud);
+
+  if (!safeLocal && !safeCloud) return null;
+  if (safeLocal && !safeCloud) return safeLocal;
+  if (!safeLocal && safeCloud) return safeCloud;
+
+  // Both exist: prefer configured over unconfigured if one was never set up and older,
+  // otherwise last-write-wins by updatedAt (preserving earliest createdAt).
+  const winner =
+    safeLocal!.updatedAt >= safeCloud!.updatedAt ? safeLocal! : safeCloud!;
+  return {
+    ...winner,
+    createdAt: Math.min(safeLocal!.createdAt, safeCloud!.createdAt),
+  };
 }

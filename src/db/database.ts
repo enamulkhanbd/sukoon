@@ -26,6 +26,18 @@ import {
   type HijriOffsetMode,
 } from '../utils/fasting';
 import { getIslamicDayKeyForInstant } from '../utils/islamicTime';
+import {
+  QAZA_WAQT_KEYS,
+  createDefaultQazaProfile,
+  createEmptyWaqtCounts,
+  getActiveWaqtMeta,
+  sanitizeWaqtCount,
+  sanitizeWaqtCounts,
+  type QazaProfile,
+  type QazaWaqtCounts,
+  type QazaWaqtKey,
+  type QazaYearBasis,
+} from '../utils/qaza';
 
 export interface SurahRoutineItem {
   kind?: 'surah';
@@ -179,6 +191,8 @@ export interface ReadingHistory {
   checklistCount?: number;
   readingSeconds?: number;
   goalMinutesTarget?: number;
+  qazaCompletedCount?: number;
+  qazaByWaqt?: Partial<QazaWaqtCounts>;
 }
 
 export interface CachedVerse {
@@ -326,6 +340,7 @@ export class SukoonDatabase extends Dexie {
   customDuas!: Table<CustomDua, string>;
   muhasabahLogs!: Table<MuhasabahDailyLog, string>;
   muhasabahCustomItems!: Table<MuhasabahCustomItem, string>;
+  qazaProfile!: Table<QazaProfile, 'default'>;
   remoteDuas!: Table<RemoteDuaDoc, string>;
   remoteDuaChapters!: Table<RemoteDuaChapterDoc, number>;
   remoteRoutineTemplates!: Table<RemoteRoutineTemplateDoc, string>;
@@ -408,6 +423,25 @@ export class SukoonDatabase extends Dexie {
       remoteTazkiyahItems: 'id, section, categoryId, updatedAt',
       cmsSyncMeta: 'collection',
     });
+    this.version(6).stores({
+      routines: 'id, createdAt, updatedAt',
+      routineProgress: 'routineId, lastUpdated',
+      globalLastRead: 'id',
+      readingHistory: 'date',
+      cachedSurahs: 'surahId',
+      settings: 'key',
+      customDuas: 'id, createdAt, updatedAt',
+      muhasabahLogs: 'date, updatedAt',
+      muhasabahCustomItems: 'id, categoryKey, createdAt',
+      qazaProfile: 'key',
+      remoteDuas: 'id, chapterId, updatedAt',
+      remoteDuaChapters: 'id, updatedAt',
+      remoteRoutineTemplates: 'id, updatedAt',
+      remoteSurahOverrides: 'surahId, updatedAt',
+      remoteFeaturedCards: 'id, updatedAt',
+      remoteTazkiyahItems: 'id, section, categoryId, updatedAt',
+      cmsSyncMeta: 'collection',
+    });
   }
 }
 
@@ -419,7 +453,8 @@ export type PersonalDataTableName =
   | 'routineProgress'
   | 'readingHistory'
   | 'globalLastRead'
-  | 'settings';
+  | 'settings'
+  | 'qazaProfile';
 
 export interface PersonalDataChangeEvent {
   table: PersonalDataTableName;
@@ -481,6 +516,7 @@ function attachPersonalSyncHooks(): void {
       table: db.globalLastRead as Table<unknown, string>,
     },
     { name: 'settings', table: db.settings as Table<unknown, string> },
+    { name: 'qazaProfile', table: db.qazaProfile as Table<unknown, string> },
   ];
 
   for (const { name, table } of tables) {
@@ -649,6 +685,29 @@ export function normalizeHistoryRecord(
       )
     : [];
 
+  const cleanQazaByWaqt: Partial<QazaWaqtCounts> = {};
+  let qazaByWaqtSum = 0;
+  if (existing?.qazaByWaqt && typeof existing.qazaByWaqt === 'object') {
+    for (const waqt of QAZA_WAQT_KEYS) {
+      const val = existing.qazaByWaqt[waqt];
+      if (typeof val === 'number' && Number.isFinite(val) && val > 0) {
+        const clamped = Math.min(1000, Math.floor(val));
+        cleanQazaByWaqt[waqt] = clamped;
+        qazaByWaqtSum += clamped;
+      }
+    }
+  }
+  const cleanQazaCompletedCount = Math.min(
+    1000,
+    Math.max(
+      qazaByWaqtSum,
+      typeof existing?.qazaCompletedCount === 'number' &&
+        Number.isFinite(existing.qazaCompletedCount)
+        ? Math.max(0, Math.floor(existing.qazaCompletedCount))
+        : 0
+    )
+  );
+
   return {
     date,
     ayahsCount:
@@ -677,6 +736,12 @@ export function normalizeHistoryRecord(
     Number.isFinite(existing.goalMinutesTarget) &&
     existing.goalMinutesTarget > 0
       ? { goalMinutesTarget: Math.floor(existing.goalMinutesTarget) }
+      : {}),
+    ...(cleanQazaCompletedCount > 0
+      ? { qazaCompletedCount: cleanQazaCompletedCount }
+      : {}),
+    ...(Object.keys(cleanQazaByWaqt).length > 0
+      ? { qazaByWaqt: cleanQazaByWaqt }
       : {}),
   };
 }
@@ -2209,4 +2274,340 @@ export async function importUserData(raw: unknown): Promise<{
     historyDays: readingHistory.length,
     customDuasCount: validCustomDuas.length,
   };
+}
+
+
+// ============================================================================
+// Qaza Namaz (কাজা নামাজ) Persistence Helpers
+// ============================================================================
+
+export async function getQazaProfile(): Promise<QazaProfile | undefined> {
+  return db.qazaProfile.get('default');
+}
+
+export async function saveQazaProfileSetup(params: {
+  counts: QazaWaqtCounts;
+  includeWitr: boolean;
+  yearBasis: QazaYearBasis;
+  dailyTargetWaqt: number;
+  preserveCompletedProgress?: boolean;
+}): Promise<QazaProfile> {
+  const now = Date.now();
+  const safeCounts = sanitizeWaqtCounts(params.counts);
+  if (!params.includeWitr) {
+    safeCounts.witr = 0;
+  }
+  const safeDailyTarget = Math.max(1, Math.min(60, Math.floor(params.dailyTargetWaqt)));
+
+  return db.transaction('rw', db.qazaProfile, async () => {
+    const existing = await db.qazaProfile.get('default');
+    const keepProgress = params.preserveCompletedProgress === true && existing?.configured;
+    const next: QazaProfile = {
+      key: 'default',
+      configured: true,
+      includeWitr: params.includeWitr,
+      yearBasis: params.yearBasis === 354 ? 354 : 365,
+      dailyTargetWaqt: safeDailyTarget,
+      initialCounts: keepProgress
+        ? sanitizeWaqtCounts(existing.initialCounts)
+        : { ...safeCounts },
+      remainingCounts: { ...safeCounts },
+      totalCompleted: keepProgress ? Math.max(0, Math.floor(existing.totalCompleted ?? 0)) : 0,
+      totalAddedAfterSetup: keepProgress
+        ? Math.max(0, Math.floor(existing.totalAddedAfterSetup ?? 0))
+        : 0,
+      setupDismissedOnHome: false,
+      createdAt: existing?.createdAt && existing.createdAt > 0 ? existing.createdAt : now,
+      updatedAt: now,
+    };
+    await db.qazaProfile.put(next);
+    return next;
+  });
+}
+
+export async function completeQazaWaqt(
+  waqt: QazaWaqtKey,
+  count = 1,
+  dateKey = getTodayDateKey()
+): Promise<{ applied: number; profile: QazaProfile | null }> {
+  const safeCount = Math.max(1, Math.min(100, Math.floor(count)));
+  return db.transaction('rw', [db.qazaProfile, db.readingHistory], async () => {
+    const existing = await db.qazaProfile.get('default');
+    if (!existing || !existing.configured) {
+      return { applied: 0, profile: null };
+    }
+    const currentRem = sanitizeWaqtCount(existing.remainingCounts[waqt]);
+    const applied = Math.min(currentRem, safeCount);
+    if (applied <= 0) {
+      return { applied: 0, profile: existing };
+    }
+
+    const now = Date.now();
+    const updatedProfile: QazaProfile = {
+      ...existing,
+      remainingCounts: {
+        ...existing.remainingCounts,
+        [waqt]: currentRem - applied,
+      },
+      totalCompleted: Math.min(1000000, Math.max(0, Math.floor(existing.totalCompleted ?? 0)) + applied),
+      updatedAt: now,
+    };
+    await db.qazaProfile.put(updatedProfile);
+
+    const existingHistory = await db.readingHistory.get(dateKey);
+    const record = normalizeHistoryRecord(dateKey, existingHistory);
+    const nextQazaByWaqt: Partial<QazaWaqtCounts> = { ...(record.qazaByWaqt ?? {}) };
+    nextQazaByWaqt[waqt] = Math.min(1000, (nextQazaByWaqt[waqt] ?? 0) + applied);
+    const nextTotal = Math.min(1000, (record.qazaCompletedCount ?? 0) + applied);
+    await db.readingHistory.put({
+      ...record,
+      qazaCompletedCount: nextTotal,
+      qazaByWaqt: nextQazaByWaqt,
+    });
+
+    return { applied, profile: updatedProfile };
+  });
+}
+
+export async function undoQazaWaqtCompletion(
+  waqt: QazaWaqtKey,
+  count: number,
+  dateKey = getTodayDateKey()
+): Promise<QazaProfile | null> {
+  const safeCount = Math.max(1, Math.min(100, Math.floor(count)));
+  return db.transaction('rw', [db.qazaProfile, db.readingHistory], async () => {
+    const existing = await db.qazaProfile.get('default');
+    if (!existing || !existing.configured) return null;
+
+    const now = Date.now();
+    const updatedProfile: QazaProfile = {
+      ...existing,
+      remainingCounts: {
+        ...existing.remainingCounts,
+        [waqt]: sanitizeWaqtCount(existing.remainingCounts[waqt] + safeCount),
+      },
+      totalCompleted: Math.max(0, Math.floor(existing.totalCompleted ?? 0) - safeCount),
+      updatedAt: now,
+    };
+    await db.qazaProfile.put(updatedProfile);
+
+    const existingHistory = await db.readingHistory.get(dateKey);
+    if (existingHistory) {
+      const record = normalizeHistoryRecord(dateKey, existingHistory);
+      const nextQazaByWaqt: Partial<QazaWaqtCounts> = { ...(record.qazaByWaqt ?? {}) };
+      const prevWaqtVal = nextQazaByWaqt[waqt] ?? 0;
+      const nextWaqtVal = Math.max(0, prevWaqtVal - safeCount);
+      if (nextWaqtVal > 0) {
+        nextQazaByWaqt[waqt] = nextWaqtVal;
+      } else {
+        delete nextQazaByWaqt[waqt];
+      }
+      const nextTotal = Math.max(0, (record.qazaCompletedCount ?? 0) - safeCount);
+      const nextRecord: ReadingHistory = { ...record };
+      if (nextTotal > 0) {
+        nextRecord.qazaCompletedCount = nextTotal;
+      } else {
+        delete nextRecord.qazaCompletedCount;
+      }
+      if (Object.keys(nextQazaByWaqt).length > 0) {
+        nextRecord.qazaByWaqt = nextQazaByWaqt;
+      } else {
+        delete nextRecord.qazaByWaqt;
+      }
+      await db.readingHistory.put(nextRecord);
+    }
+
+    return updatedProfile;
+  });
+}
+
+export async function completeFullDayQaza(
+  dateKey = getTodayDateKey()
+): Promise<{ appliedDeltas: Partial<QazaWaqtCounts>; appliedTotal: number; profile: QazaProfile | null }> {
+  return db.transaction('rw', [db.qazaProfile, db.readingHistory], async () => {
+    const existing = await db.qazaProfile.get('default');
+    if (!existing || !existing.configured) {
+      return { appliedDeltas: {}, appliedTotal: 0, profile: null };
+    }
+
+    const activeMeta = getActiveWaqtMeta(existing.includeWitr);
+    const appliedDeltas: Partial<QazaWaqtCounts> = {};
+    const nextRemaining: QazaWaqtCounts = { ...existing.remainingCounts };
+    let appliedTotal = 0;
+
+    for (const meta of activeMeta) {
+      const rem = sanitizeWaqtCount(nextRemaining[meta.key]);
+      if (rem > 0) {
+        nextRemaining[meta.key] = rem - 1;
+        appliedDeltas[meta.key] = 1;
+        appliedTotal += 1;
+      }
+    }
+
+    if (appliedTotal === 0) {
+      return { appliedDeltas: {}, appliedTotal: 0, profile: existing };
+    }
+
+    const now = Date.now();
+    const updatedProfile: QazaProfile = {
+      ...existing,
+      remainingCounts: nextRemaining,
+      totalCompleted: Math.min(1000000, Math.max(0, Math.floor(existing.totalCompleted ?? 0)) + appliedTotal),
+      updatedAt: now,
+    };
+    await db.qazaProfile.put(updatedProfile);
+
+    const existingHistory = await db.readingHistory.get(dateKey);
+    const record = normalizeHistoryRecord(dateKey, existingHistory);
+    const nextQazaByWaqt: Partial<QazaWaqtCounts> = { ...(record.qazaByWaqt ?? {}) };
+    for (const [k, delta] of Object.entries(appliedDeltas) as Array<[QazaWaqtKey, number]>) {
+      nextQazaByWaqt[k] = Math.min(1000, (nextQazaByWaqt[k] ?? 0) + delta);
+    }
+    await db.readingHistory.put({
+      ...record,
+      qazaCompletedCount: Math.min(1000, (record.qazaCompletedCount ?? 0) + appliedTotal),
+      qazaByWaqt: nextQazaByWaqt,
+    });
+
+    return { appliedDeltas, appliedTotal, profile: updatedProfile };
+  });
+}
+
+export async function undoFullDayQaza(
+  appliedDeltas: Partial<QazaWaqtCounts>,
+  dateKey = getTodayDateKey()
+): Promise<QazaProfile | null> {
+  const entries = (Object.entries(appliedDeltas) as Array<[QazaWaqtKey, number]>).filter(
+    ([, v]) => typeof v === 'number' && v > 0
+  );
+  if (entries.length === 0) return null;
+
+  return db.transaction('rw', [db.qazaProfile, db.readingHistory], async () => {
+    const existing = await db.qazaProfile.get('default');
+    if (!existing || !existing.configured) return null;
+
+    const nextRemaining: QazaWaqtCounts = { ...existing.remainingCounts };
+    let totalUndo = 0;
+    for (const [k, delta] of entries) {
+      nextRemaining[k] = sanitizeWaqtCount(nextRemaining[k] + delta);
+      totalUndo += delta;
+    }
+
+    const updatedProfile: QazaProfile = {
+      ...existing,
+      remainingCounts: nextRemaining,
+      totalCompleted: Math.max(0, Math.floor(existing.totalCompleted ?? 0) - totalUndo),
+      updatedAt: Date.now(),
+    };
+    await db.qazaProfile.put(updatedProfile);
+
+    const existingHistory = await db.readingHistory.get(dateKey);
+    if (existingHistory) {
+      const record = normalizeHistoryRecord(dateKey, existingHistory);
+      const nextQazaByWaqt: Partial<QazaWaqtCounts> = { ...(record.qazaByWaqt ?? {}) };
+      for (const [k, delta] of entries) {
+        const nextVal = Math.max(0, (nextQazaByWaqt[k] ?? 0) - delta);
+        if (nextVal > 0) {
+          nextQazaByWaqt[k] = nextVal;
+        } else {
+          delete nextQazaByWaqt[k];
+        }
+      }
+      const nextTotal = Math.max(0, (record.qazaCompletedCount ?? 0) - totalUndo);
+      const nextRecord: ReadingHistory = { ...record };
+      if (nextTotal > 0) {
+        nextRecord.qazaCompletedCount = nextTotal;
+      } else {
+        delete nextRecord.qazaCompletedCount;
+      }
+      if (Object.keys(nextQazaByWaqt).length > 0) {
+        nextRecord.qazaByWaqt = nextQazaByWaqt;
+      } else {
+        delete nextRecord.qazaByWaqt;
+      }
+      await db.readingHistory.put(nextRecord);
+    }
+
+    return updatedProfile;
+  });
+}
+
+export async function addMissedQaza(
+  deltas: Partial<QazaWaqtCounts>
+): Promise<{ addedTotal: number; profile: QazaProfile | null }> {
+  return db.transaction('rw', db.qazaProfile, async () => {
+    const now = Date.now();
+    const existing = (await db.qazaProfile.get('default')) ?? createDefaultQazaProfile(now);
+    const nextRemaining: QazaWaqtCounts = { ...existing.remainingCounts };
+    let addedTotal = 0;
+
+    for (const key of QAZA_WAQT_KEYS) {
+      const delta = sanitizeWaqtCount(deltas[key]);
+      if (delta > 0) {
+        nextRemaining[key] = sanitizeWaqtCount(nextRemaining[key] + delta);
+        addedTotal += delta;
+      }
+    }
+
+    if (addedTotal === 0) {
+      return { addedTotal: 0, profile: existing };
+    }
+
+    const updatedProfile: QazaProfile = {
+      ...existing,
+      configured: true,
+      includeWitr: existing.includeWitr || (deltas.witr ?? 0) > 0,
+      remainingCounts: nextRemaining,
+      initialCounts: existing.configured
+        ? existing.initialCounts
+        : { ...nextRemaining },
+      totalAddedAfterSetup: existing.configured
+        ? Math.min(1000000, Math.max(0, Math.floor(existing.totalAddedAfterSetup ?? 0)) + addedTotal)
+        : 0,
+      setupDismissedOnHome: false,
+      createdAt: existing.createdAt > 0 ? existing.createdAt : now,
+      updatedAt: now,
+    };
+    await db.qazaProfile.put(updatedProfile);
+    return { addedTotal, profile: updatedProfile };
+  });
+}
+
+export async function updateQazaSettings(patch: {
+  dailyTargetWaqt?: number;
+  includeWitr?: boolean;
+  setupDismissedOnHome?: boolean;
+}): Promise<QazaProfile> {
+  return db.transaction('rw', db.qazaProfile, async () => {
+    const now = Date.now();
+    const existing = (await db.qazaProfile.get('default')) ?? createDefaultQazaProfile(now);
+    const next: QazaProfile = {
+      ...existing,
+      ...(typeof patch.dailyTargetWaqt === 'number'
+        ? { dailyTargetWaqt: Math.max(1, Math.min(60, Math.floor(patch.dailyTargetWaqt))) }
+        : {}),
+      ...(typeof patch.includeWitr === 'boolean' ? { includeWitr: patch.includeWitr } : {}),
+      ...(typeof patch.setupDismissedOnHome === 'boolean'
+        ? { setupDismissedOnHome: patch.setupDismissedOnHome }
+        : {}),
+      createdAt: existing.createdAt > 0 ? existing.createdAt : now,
+      updatedAt: now,
+    };
+    await db.qazaProfile.put(next);
+    return next;
+  });
+}
+
+export async function resetQazaProfile(): Promise<QazaProfile> {
+  const now = Date.now();
+  const empty: QazaProfile = {
+    ...createDefaultQazaProfile(now),
+    initialCounts: createEmptyWaqtCounts(),
+    remainingCounts: createEmptyWaqtCounts(),
+    configured: false,
+    setupDismissedOnHome: false,
+    updatedAt: now,
+  };
+  await db.qazaProfile.put(empty);
+  return empty;
 }

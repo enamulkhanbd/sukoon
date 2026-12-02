@@ -9,6 +9,7 @@ import { FastingScheduleView } from './components/FastingScheduleView';
 import { GlobalSearchOverlay } from './components/GlobalSearchOverlay';
 import { HomeView } from './components/HomeView';
 import { ProfileView, type ProfileSection } from './components/ProfileView';
+import { QazaView } from './components/QazaView';
 import { ReaderView } from './components/ReaderView';
 import { RoutineDetailView } from './components/RoutineDetailView';
 import { RoutinesView } from './components/RoutinesView';
@@ -148,6 +149,7 @@ export function App() {
       !isReaderRoute(route) &&
       route.type !== 'ramadan' &&
       route.type !== 'tazkiyah' &&
+      route.type !== 'qaza' &&
       route.type !== 'settings'
     ) {
       lastBaseRouteRef.current = route;
@@ -661,6 +663,12 @@ export function App() {
             { replace: Boolean(opts?.reuseOverlayHistory) }
           );
         }}
+        onSelectQaza={(opts) => {
+          navigate(
+            { type: 'qaza' },
+            { replace: Boolean(opts?.reuseOverlayHistory) }
+          );
+        }}
         onSelectSettings={(opts) => {
           navigate(
             { type: 'settings' },
@@ -844,6 +852,21 @@ export function App() {
     );
   }
 
+  if (route.type === 'qaza') {
+    return (
+      <>
+        <QazaView
+          settings={settings}
+          onBack={closeSubView}
+          onOpenQazaRoutine={() =>
+            navigate({ type: 'tab', tab: 'routines', routineSubTab: 'qaza' })
+          }
+        />
+        {globalOverlays}
+      </>
+    );
+  }
+
   if (route.type === 'tazkiyah') {
     return (
       <>
@@ -899,6 +922,10 @@ export function App() {
     route.type === 'tab' && route.tab === 'duas'
       ? route.duaSubTab ?? null
       : null;
+  const activeRoutineSubTab =
+    route.type === 'tab' && route.tab === 'routines'
+      ? route.routineSubTab ?? null
+      : null;
 
   return (
     <div className="min-h-dvh paper-frame">
@@ -920,6 +947,10 @@ export function App() {
           onOpenStats={openStats}
           onOpenFastingSchedule={openRamadanSchedule}
           onOpenTazkiyah={openTazkiyah}
+          onOpenQazaSetup={() => navigate({ type: 'qaza' })}
+          onOpenQazaRoutine={() =>
+            navigate({ type: 'tab', tab: 'routines', routineSubTab: 'qaza' })
+          }
           onGoToRoutines={() => {
             setOpenCreateRoutine(true);
             navigate({ type: 'tab', tab: 'routines' });
@@ -971,6 +1002,18 @@ export function App() {
           menuOpen={menuOpen}
           onOpenMenu={() => setMenuOpen(true)}
           onOpenRoutineDetails={openRoutineDetails}
+          onOpenQaza={() => navigate({ type: 'qaza' })}
+          activeSubTab={activeRoutineSubTab}
+          onChangeSubTab={(subTab) =>
+            navigate(
+              {
+                type: 'tab',
+                tab: 'routines',
+                ...(subTab ? { routineSubTab: subTab } : {}),
+              },
+              { replace: true }
+            )
+          }
           shouldOpenCreate={openCreateRoutine}
           onHandledCreate={() => setOpenCreateRoutine(false)}
           highlightTemplateId={highlightTemplateId}

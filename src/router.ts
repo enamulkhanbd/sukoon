@@ -18,6 +18,7 @@ export type AdminSection =
   | 'hijri';
 
 export type DuaSubTabRoute = 'custom';
+export type RoutineSubTabRoute = 'qaza';
 export type TazkiyahTabRoute = 'virtues' | 'sins' | 'saved';
 
 export type AppRoute =
@@ -26,10 +27,12 @@ export type AppRoute =
       tab: AppTab;
       duaChapterId?: number | null;
       duaSubTab?: DuaSubTabRoute | null;
+      routineSubTab?: RoutineSubTabRoute | null;
     }
   | { type: 'surah'; surahId: number; initialAyah: number; initialPage?: number }
   | { type: 'dua'; duaId: string }
   | { type: 'ramadan' }
+  | { type: 'qaza' }
   | { type: 'tazkiyah'; tab?: TazkiyahTabRoute; focusItemId?: string }
   | { type: 'settings' }
   | { type: 'admin'; section: AdminSection }
@@ -102,6 +105,9 @@ export function parseRoute(
   if (path === '/routines') {
     return { type: 'tab', tab: 'routines' };
   }
+  if (path === '/routines/qaza') {
+    return { type: 'tab', tab: 'routines', routineSubTab: 'qaza' };
+  }
   if (path === '/profile' || path === '/stats') {
     return { type: 'tab', tab: 'profile' };
   }
@@ -110,6 +116,9 @@ export function parseRoute(
   }
   if (path === '/ramadan') {
     return { type: 'ramadan' };
+  }
+  if (path === '/qaza') {
+    return { type: 'qaza' };
   }
   if (path === '/tazkiyah') {
     const catalogSnap = getCatalogSnapshot();
@@ -257,6 +266,9 @@ export function buildPath(route: AppRoute): string {
           }
           return '/duas';
         case 'routines':
+          if (route.routineSubTab === 'qaza') {
+            return '/routines/qaza';
+          }
           return '/routines';
         case 'profile':
           return '/profile';
@@ -274,6 +286,8 @@ export function buildPath(route: AppRoute): string {
       return `/dua/${encodeURIComponent(route.duaId)}`;
     case 'ramadan':
       return '/ramadan';
+    case 'qaza':
+      return '/qaza';
     case 'tazkiyah': {
       const qs = new URLSearchParams();
       if (route.tab && route.tab !== 'virtues') {
@@ -312,6 +326,7 @@ export function hidesBottomNav(route: AppRoute): boolean {
   return (
     isReaderRoute(route) ||
     route.type === 'ramadan' ||
+    route.type === 'qaza' ||
     route.type === 'tazkiyah' ||
     route.type === 'settings' ||
     route.type === 'admin' ||

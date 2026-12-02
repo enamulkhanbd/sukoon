@@ -18,15 +18,22 @@ import {
 
 export type ToastVariant = 'success' | 'warning' | 'error' | 'info';
 
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
+
 export interface ToastOptions {
   variant?: ToastVariant;
   durationMs?: number;
+  action?: ToastAction;
 }
 
 interface ToastItem {
   id: number;
   message: string;
   variant: ToastVariant;
+  action?: ToastAction;
 }
 
 interface ToastContextValue {
@@ -104,7 +111,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       const variant: ToastVariant = options?.variant ?? 'info';
       const durationMs = options?.durationMs ?? 2800;
 
-      setToasts((prev) => [...prev.slice(-2), { id, message, variant }]);
+      setToasts((prev) => [
+        ...prev.slice(-2),
+        { id, message, variant, action: options?.action },
+      ]);
 
       const timer = window.setTimeout(() => {
         dismiss(id);
@@ -157,6 +167,23 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   <Icon className="w-3.5 h-3.5" />
                 </span>
                 <span className="flex-1 leading-snug">{t.message}</span>
+                {t.action && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const fn = t.action?.onClick;
+                      dismiss(t.id);
+                      fn?.();
+                    }}
+                    className="px-2.5 py-1 rounded-full text-[11px] font-semibold shrink-0 cursor-pointer transition-opacity active:opacity-75"
+                    style={{
+                      backgroundColor: 'var(--accent-soft)',
+                      color: 'var(--accent)',
+                    }}
+                  >
+                    {t.action.label}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => dismiss(t.id)}

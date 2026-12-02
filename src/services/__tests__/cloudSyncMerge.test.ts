@@ -7,6 +7,7 @@ import {
   hasMeaningfulLocalPersonalData,
   mergeCustomDuas,
   mergeGlobalLastRead,
+  mergeQazaProfile,
   mergeReadingHistory,
   mergeRoutines,
   mergeSettings,
@@ -517,5 +518,60 @@ describe('cloudSyncMerge — smart-merge, tombstones & multi-account safety', ()
 
     expect(merged.bookmarkedDuaIds).toEqual(['2-2']);
     expect(merged.bookmarkedTazkiyahIds).toEqual(['tv-heart-01']);
+  });
+
+  it('merges Qaza profiles by updatedAt while preserving earliest createdAt, and merges daily qaza logs', () => {
+    const mergedProfile = mergeQazaProfile(
+      {
+        key: 'default',
+        configured: true,
+        includeWitr: true,
+        yearBasis: 365,
+        dailyTargetWaqt: 6,
+        initialCounts: { fajr: 100, dhuhr: 100, asr: 100, maghrib: 100, isha: 100, witr: 100 },
+        remainingCounts: { fajr: 90, dhuhr: 90, asr: 90, maghrib: 90, isha: 90, witr: 90 },
+        totalCompleted: 60,
+        totalAddedAfterSetup: 0,
+        createdAt: 1000,
+        updatedAt: 2000,
+      },
+      {
+        configured: true,
+        includeWitr: true,
+        yearBasis: 365,
+        dailyTargetWaqt: 6,
+        initialCounts: { fajr: 100, dhuhr: 100, asr: 100, maghrib: 100, isha: 100, witr: 100 },
+        remainingCounts: { fajr: 85, dhuhr: 85, asr: 85, maghrib: 85, isha: 85, witr: 85 },
+        totalCompleted: 90,
+        totalAddedAfterSetup: 0,
+        createdAt: 1500,
+        updatedAt: 5000,
+      }
+    );
+
+    expect(mergedProfile?.totalCompleted).toBe(90);
+    expect(mergedProfile?.remainingCounts.fajr).toBe(85);
+    expect(mergedProfile?.createdAt).toBe(1000);
+
+    const mergedHist = mergeSingleHistoryRecord(
+      '2026-12-02',
+      {
+        date: '2026-12-02',
+        ayahsCount: 0,
+        routinesCompleted: [],
+        qazaCompletedCount: 2,
+        qazaByWaqt: { fajr: 2 },
+      },
+      {
+        date: '2026-12-02',
+        ayahsCount: 0,
+        routinesCompleted: [],
+        qazaCompletedCount: 3,
+        qazaByWaqt: { fajr: 1, dhuhr: 2 },
+      }
+    );
+
+    expect(mergedHist.qazaByWaqt).toEqual({ fajr: 2, dhuhr: 2 });
+    expect(mergedHist.qazaCompletedCount).toBe(4);
   });
 });

@@ -53,6 +53,7 @@ import {
 } from '../utils/stats';
 import { FastingCard } from './FastingCard';
 import { HeroCalligraphy } from './HeroCalligraphy';
+import { HomeQazaCard } from './HomeQazaCard';
 import { LastReadSurahCard } from './LastReadSurahCard';
 import { TwoLineMenuButton } from './NavigationChrome';
 import { SukoonLogo } from './SukoonLogo';
@@ -74,6 +75,8 @@ interface HomeViewProps {
     tab?: TazkiyahTabRoute;
     focusItemId?: string;
   }) => void;
+  onOpenQazaSetup: () => void;
+  onOpenQazaRoutine: () => void;
   onGoToRoutines?: () => void;
   onGoToSurahs?: () => void;
 }
@@ -92,6 +95,8 @@ export function HomeView({
   onOpenStats,
   onOpenFastingSchedule,
   onOpenTazkiyah,
+  onOpenQazaSetup,
+  onOpenQazaRoutine,
 }: HomeViewProps) {
 
   const clock = useIslamicClock(settings);
@@ -656,6 +661,13 @@ export function HomeView({
             </div>
           )}
         </section>
+
+        {/* Qaza Namaz Read-Only Stats / Setup Card */}
+        <HomeQazaCard
+          todayKey={clock.islamicDayKey}
+          onOpenQazaSetup={onOpenQazaSetup}
+          onOpenQazaRoutine={onOpenQazaRoutine}
+        />
 
         {/* Daily Tazkiyah Reflection Card (1 Noble Quality + 1 Major Sin Warning) */}
         <section className="space-y-2.5">

@@ -31,13 +31,16 @@ import {
   hasMeaningfulLocalPersonalData,
   mergeCustomDuas,
   mergeGlobalLastRead,
+  mergeQazaProfile,
   mergeReadingHistory,
   mergeRoutineProgress,
   mergeRoutines,
   mergeSettings,
+  sanitizeCloudQazaProfile,
   shouldRunAutoSyncCheck,
   shouldSkipFullSyncFromRootGate,
   stripUndefinedDeep,
+  toCloudQazaPayload,
   toCloudSettingsPayload,
   type AutoSyncReason,
   type CloudCustomDuaDoc,
@@ -674,6 +677,7 @@ async function performCloudSync(
             localOfflineDownloaded
           )
         : buildSafeLocalSettings(DEFAULT_SETTINGS, localOfflineDownloaded);
+      const nextQaza = sanitizeCloudQazaProfile(cloud.rootDoc?.qaza);
 
       await runWithoutPersonalSyncHooks(async () => {
         await db.transaction(
@@ -685,6 +689,7 @@ async function performCloudSync(
             db.globalLastRead,
             db.readingHistory,
             db.settings,
+            db.qazaProfile,
           ],
           async () => {
             await db.customDuas.clear();
@@ -692,6 +697,7 @@ async function performCloudSync(
             await db.routineProgress.clear();
             await db.globalLastRead.clear();
             await db.readingHistory.clear();
+            await db.qazaProfile.clear();
 
             if (nextCustomDuas.length > 0) {
               await db.customDuas.bulkPut(nextCustomDuas);
@@ -707,6 +713,9 @@ async function performCloudSync(
             }
             if (nextHistory.length > 0) {
               await db.readingHistory.bulkPut(nextHistory);
+            }
+            if (nextQaza) {
+              await db.qazaProfile.put(nextQaza);
             }
             await db.settings.put(nextSettings);
           }
@@ -769,6 +778,7 @@ async function performCloudSync(
       localLastRead,
       localHistory,
       localSettings,
+      localQaza,
     ] = await Promise.all([
       db.customDuas.toArray(),
       db.routines.toArray(),
@@ -776,6 +786,7 @@ async function performCloudSync(
       db.globalLastRead.toArray(),
       db.readingHistory.toArray(),
       db.settings.get('app'),
+      db.qazaProfile.get('default'),
     ]);
 
     const customMerge = mergeCustomDuas(
@@ -812,6 +823,7 @@ async function performCloudSync(
       preferLocalLists: preferListsSnapshot,
       preferCloudLists: isSameSyncedUser && !preferListsSnapshot,
     });
+    const mergedQaza = mergeQazaProfile(localQaza, cloud.rootDoc?.qaza);
 
     // Apply merged state locally without firing sync loop hooks
     await runWithoutPersonalSyncHooks(async () => {
@@ -824,6 +836,7 @@ async function performCloudSync(
           db.globalLastRead,
           db.readingHistory,
           db.settings,
+          db.qazaProfile,
         ],
         async () => {
           await db.customDuas.clear();
@@ -849,6 +862,10 @@ async function performCloudSync(
           await db.readingHistory.clear();
           if (historyMerge.mergedLocal.length > 0) {
             await db.readingHistory.bulkPut(historyMerge.mergedLocal);
+          }
+
+          if (mergedQaza) {
+            await db.qazaProfile.put(mergedQaza);
           }
 
           await db.settings.put(mergedSettings);
@@ -979,6 +996,15 @@ async function performCloudSync(
             normalized.goalMinutesTarget <= 1440
               ? Math.floor(normalized.goalMinutesTarget)
               : undefined,
+          qazaCompletedCount:
+            typeof normalized.qazaCompletedCount === 'number' &&
+            normalized.qazaCompletedCount > 0
+              ? Math.min(1000, Math.floor(normalized.qazaCompletedCount))
+              : undefined,
+          qazaByWaqt:
+            normalized.qazaByWaqt && Object.keys(normalized.qazaByWaqt).length > 0
+              ? normalized.qazaByWaqt
+              : undefined,
           updatedAtMs: nowMs,
           updatedAt: serverTimestamp(),
         }),
@@ -1000,6 +1026,7 @@ async function performCloudSync(
         settings: toCloudSettingsPayload(mergedSettings),
         globalLastRead: mergedLastRead.slice(0, 120),
         routineProgress: sanitizeRoutineProgressForCloud(mergedProgress),
+        qaza: mergedQaza ? toCloudQazaPayload(mergedQaza) : undefined,
         updatedAt: serverTimestamp(),
       });
       await withSyncTimeout(
@@ -1328,13 +1355,14 @@ async function resolveSyncDecisionForActiveUser(): Promise<
   'merge' | 'replace-from-cloud' | null
 > {
   if (!state.user || state.pendingAccountConflict) return null;
-  const [customDuas, routines, readingHistory, globalLastRead, settings] =
+  const [customDuas, routines, readingHistory, globalLastRead, settings, qazaProfile] =
     await Promise.all([
       db.customDuas.toArray(),
       db.routines.toArray(),
       db.readingHistory.toArray(),
       db.globalLastRead.toArray(),
       db.settings.get('app'),
+      db.qazaProfile.get('default'),
     ]);
 
   const decision = determineSignInSyncDecision({
@@ -1347,6 +1375,7 @@ async function resolveSyncDecisionForActiveUser(): Promise<
       readingHistory,
       globalLastRead,
       settings,
+      qazaProfile,
     }),
   });
 

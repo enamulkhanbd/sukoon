@@ -62,6 +62,7 @@ import {
   toBanglaDigits,
 } from '../utils/formatters';
 import { searchDuas, searchSurahs } from '../utils/searchEngine';
+import { QazaRoutineTab } from './QazaRoutineTab';
 import {
   SoftSearchInput,
   TabHeader,
@@ -166,6 +167,9 @@ interface RoutinesViewProps {
   menuOpen: boolean;
   onOpenMenu: () => void;
   onOpenRoutineDetails: (routine: Routine) => void;
+  onOpenQaza: () => void;
+  activeSubTab?: 'qaza' | null;
+  onChangeSubTab?: (subTab: 'qaza' | null) => void;
   shouldOpenCreate?: boolean;
   onHandledCreate?: () => void;
   highlightTemplateId?: string | null;
@@ -177,6 +181,9 @@ export function RoutinesView({
   menuOpen,
   onOpenMenu,
   onOpenRoutineDetails,
+  onOpenQaza,
+  activeSubTab = null,
+  onChangeSubTab,
   shouldOpenCreate = false,
   onHandledCreate,
   highlightTemplateId = null,
@@ -200,7 +207,27 @@ export function RoutinesView({
     isCustomDuaId(duaId) ? customDuaMap[duaId] : DUA_MAP[duaId];
   const { templates: routineTemplates, templateMap: routineTemplateMap } =
     useRoutineTemplates();
-  const [activeTab, setActiveTab] = useState<'mine' | 'suggested'>('mine');
+  const [activeTab, setActiveTab] = useState<'mine' | 'suggested' | 'qaza'>(
+    activeSubTab === 'qaza' ? 'qaza' : 'mine'
+  );
+
+  useEffect(() => {
+    if (activeSubTab === 'qaza') {
+      setActiveTab('qaza');
+    } else if (activeTab === 'qaza') {
+      setActiveTab('mine');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeSubTab]);
+
+  const handleSelectTab = (next: 'mine' | 'suggested' | 'qaza') => {
+    setActiveTab(next);
+    if (next === 'qaza') {
+      onChangeSubTab?.('qaza');
+    } else if (activeSubTab === 'qaza') {
+      onChangeSubTab?.(null);
+    }
+  };
   const [previewTemplate, setPreviewTemplate] =
     useState<ActiveRoutineTemplate | null>(null);
   const [updateCandidate, setUpdateCandidate] = useState<{
@@ -1269,51 +1296,62 @@ export function RoutinesView({
 
       {/* Open Editorial Canvas Below (Zero Boxes) */}
       <div className="max-w-2xl mx-auto px-5 pt-4 space-y-5">
-        {routineTemplates.length > 0 && (
-          <UnderlineTabs<'mine' | 'suggested'>
-            value={activeTab}
-            onChange={setActiveTab}
-            ariaLabel="রুটিন বিভাগ নির্বাচন"
-            tabs={[
-              {
-                id: 'mine',
-                label: 'আমার রুটিন',
-                count:
-                  (routines ?? []).length > 0
-                    ? toBanglaDigits((routines ?? []).length)
-                    : undefined,
-              },
-              {
-                id: 'suggested',
-                label: 'সাজেস্টেড রুটিন',
-                count: toBanglaDigits(routineTemplates.length),
-              },
-            ]}
-            rightAction={
-              activeTab === 'mine' && (routines ?? []).length >= 2 ? (
-                <button
-                  type="button"
-                  onClick={isReordering ? cancelReorderMode : enterReorderMode}
-                  title={isReordering ? 'ক্রম সাজানো বাতিল করুন' : 'ক্রম সাজান'}
-                  aria-label={
-                    isReordering
-                      ? 'ক্রম সাজানো বাতিল করুন'
-                      : 'রুটিনের ক্রম সাজান'
-                  }
-                  aria-pressed={isReordering}
-                  className="w-8 h-8 flex items-center justify-center cursor-pointer transition-colors active:opacity-70"
-                  style={{
-                    color: isReordering ? 'var(--accent)' : 'var(--text-muted)',
-                  }}
-                >
-                  <ArrowUpDown className="w-4 h-4" />
-                </button>
-              ) : undefined
-            }
-          />
-        )}
+        <UnderlineTabs<'mine' | 'suggested' | 'qaza'>
+          value={activeTab}
+          onChange={handleSelectTab}
+          ariaLabel="রুটিন বিভাগ নির্বাচন"
+          tabs={[
+            {
+              id: 'mine',
+              label: 'আমার রুটিন',
+              count:
+                (routines ?? []).length > 0
+                  ? toBanglaDigits((routines ?? []).length)
+                  : undefined,
+            },
+            ...(routineTemplates.length > 0
+              ? [
+                  {
+                    id: 'suggested' as const,
+                    label: 'সাজেস্টেড',
+                    count: toBanglaDigits(routineTemplates.length),
+                  },
+                ]
+              : []),
+            {
+              id: 'qaza',
+              label: 'কাজা নামাজ',
+            },
+          ]}
+          rightAction={
+            activeTab === 'mine' && (routines ?? []).length >= 2 ? (
+              <button
+                type="button"
+                onClick={isReordering ? cancelReorderMode : enterReorderMode}
+                title={isReordering ? 'ক্রম সাজানো বাতিল করুন' : 'ক্রম সাজান'}
+                aria-label={
+                  isReordering
+                    ? 'ক্রম সাজানো বাতিল করুন'
+                    : 'রুটিনের ক্রম সাজান'
+                }
+                aria-pressed={isReordering}
+                className="w-8 h-8 flex items-center justify-center cursor-pointer transition-colors active:opacity-70"
+                style={{
+                  color: isReordering ? 'var(--accent)' : 'var(--text-muted)',
+                }}
+              >
+                <ArrowUpDown className="w-4 h-4" />
+              </button>
+            ) : undefined
+          }
+        />
 
-        {activeTab === 'suggested' && routineTemplates.length > 0 ? (
+        {activeTab === 'qaza' ? (
+          <QazaRoutineTab
+            todayKey={clock.islamicDayKey}
+            onOpenQazaDetails={onOpenQaza}
+          />
+        ) : activeTab === 'suggested' && routineTemplates.length > 0 ? (
           <section>
             {sortedRoutineTemplates.map((tpl) => {
               const isAdopted = adoptedRoutineByTemplateId.has(tpl.id);

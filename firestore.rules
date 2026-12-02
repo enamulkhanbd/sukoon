@@ -150,13 +150,18 @@ rules_version = '2';
 //    Document ID: Firebase Auth `uid` (strictly owner-only, NO PII stored)
 //    Access:
 //      - read / create / update / delete: strictly `isOwner(uid)` ONLY
-//    Required & Allowed Fields:
+//    Required Fields:
 //      - uid: string (1..128 chars, == uid == request.auth.uid, immutable)
 //      - schemaVersion: int (== 1)
 //      - settings: map (validated preferences, dua & optional tazkiyah bookmarks [0..1000], prayer location/method)
 //      - globalLastRead: list (size 0..120)
 //      - routineProgress: list (size 0..200)
 //      - updatedAt: timestamp (== request.time via serverTimestamp())
+//    Optional Fields:
+//      - qaza: map (Qaza Namaz profile: configured, includeWitr, yearBasis in [354, 365], dailyTargetWaqt 1..60,
+//                   initialCounts & remainingCounts maps [6 exact waqt keys, ints 0..50000],
+//                   totalCompleted & totalAddedAfterSetup ints 0..1000000, optional setupDismissedOnHome bool,
+//                   createdAt & updatedAt epoch ms ints)
 //
 // 9. Subcollection: /userSync/{uid}/customDuas/{duaId}
 //    Document ID: string matching `^custom-dua-[a-zA-Z0-9_-]{1,108}$`
@@ -208,6 +213,8 @@ rules_version = '2';
 //       - readingSeconds: int (0..172800)
 //       - goalMinutesTarget: int (1..1440, optional)
 //       - checklistCount: int (0..10000, optional)
+//       - qazaCompletedCount: int (0..1000, optional)
+//       - qazaByWaqt: map (size 0..6, keys subset of ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha', 'witr'], values int 0..1000, optional)
 //       - updatedAtMs: int
 //       - updatedAt: timestamp (== request.time)
 //
@@ -690,13 +697,51 @@ service cloud.firestore {
         isOptionalIntInRange(s, 'userModifiedAt', 1, 9999999999999);
     }
 
+    function isValidQazaWaqtCounts(counts) {
+      return counts is map &&
+        hasRequiredFields(counts, ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha', 'witr']) &&
+        hasOnlyAllowedFields(counts, ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha', 'witr']) &&
+        isIntInRange(counts.fajr, 0, 50000) &&
+        isIntInRange(counts.dhuhr, 0, 50000) &&
+        isIntInRange(counts.asr, 0, 50000) &&
+        isIntInRange(counts.maghrib, 0, 50000) &&
+        isIntInRange(counts.isha, 0, 50000) &&
+        isIntInRange(counts.witr, 0, 50000);
+    }
+
+    function isValidUserQazaProfile(q) {
+      return q is map &&
+        hasRequiredFields(q, [
+          'configured', 'includeWitr', 'yearBasis', 'dailyTargetWaqt',
+          'initialCounts', 'remainingCounts', 'totalCompleted',
+          'totalAddedAfterSetup', 'createdAt', 'updatedAt'
+        ]) &&
+        hasOnlyAllowedFields(q, [
+          'configured', 'includeWitr', 'yearBasis', 'dailyTargetWaqt',
+          'initialCounts', 'remainingCounts', 'totalCompleted',
+          'totalAddedAfterSetup', 'setupDismissedOnHome', 'createdAt', 'updatedAt'
+        ]) &&
+        q.configured is bool &&
+        q.includeWitr is bool &&
+        q.yearBasis is int &&
+        q.yearBasis in [354, 365] &&
+        isIntInRange(q.dailyTargetWaqt, 1, 60) &&
+        isValidQazaWaqtCounts(q.initialCounts) &&
+        isValidQazaWaqtCounts(q.remainingCounts) &&
+        isIntInRange(q.totalCompleted, 0, 1000000) &&
+        isIntInRange(q.totalAddedAfterSetup, 0, 1000000) &&
+        isOptionalBool(q, 'setupDismissedOnHome') &&
+        isIntInRange(q.createdAt, 1, 9999999999999) &&
+        isIntInRange(q.updatedAt, 1, 9999999999999);
+    }
+
     function isValidUserSyncRoot(data, uid) {
       return isStringInRange(uid, 1, 128) &&
         hasRequiredFields(data, [
           'uid', 'schemaVersion', 'settings', 'globalLastRead', 'routineProgress', 'updatedAt'
         ]) &&
         hasOnlyAllowedFields(data, [
-          'uid', 'schemaVersion', 'settings', 'globalLastRead', 'routineProgress', 'updatedAt'
+          'uid', 'schemaVersion', 'settings', 'globalLastRead', 'routineProgress', 'qaza', 'updatedAt'
         ]) &&
         isStringInRange(data.uid, 1, 128) &&
         data.uid == uid &&
@@ -706,6 +751,7 @@ service cloud.firestore {
         isValidUserSyncSettings(data.settings) &&
         isListInRange(data.globalLastRead, 0, 120) &&
         isListInRange(data.routineProgress, 0, 200) &&
+        (!('qaza' in data) || isValidUserQazaProfile(data.qaza)) &&
         isValidUpdatedAt(data);
     }
 
@@ -808,6 +854,18 @@ service cloud.firestore {
         (isTombstone(data) || isTombstone(existingData) || data.createdAt == existingData.createdAt);
     }
 
+    function isValidOptionalQazaByWaqt(m) {
+      return m is map &&
+        m.size() <= 6 &&
+        m.keys().hasOnly(['fajr', 'dhuhr', 'asr', 'maghrib', 'isha', 'witr']) &&
+        isOptionalIntInRange(m, 'fajr', 0, 1000) &&
+        isOptionalIntInRange(m, 'dhuhr', 0, 1000) &&
+        isOptionalIntInRange(m, 'asr', 0, 1000) &&
+        isOptionalIntInRange(m, 'maghrib', 0, 1000) &&
+        isOptionalIntInRange(m, 'isha', 0, 1000) &&
+        isOptionalIntInRange(m, 'witr', 0, 1000);
+    }
+
     function isValidUserHistory(data, dateKey) {
       return isStringInRange(dateKey, 10, 10) &&
         dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
@@ -819,7 +877,8 @@ service cloud.firestore {
         hasOnlyAllowedFields(data, [
           'date', 'ayahsCount', 'routinesCompleted', 'dhikirCount',
           'dhikirByDua', 'duasCompleted', 'duaCounts', 'readingSeconds',
-          'goalMinutesTarget', 'checklistCount', 'updatedAtMs', 'updatedAt'
+          'goalMinutesTarget', 'checklistCount', 'qazaCompletedCount',
+          'qazaByWaqt', 'updatedAtMs', 'updatedAt'
         ]) &&
         isStringInRange(data.date, 10, 10) &&
         data.date == dateKey &&
@@ -834,6 +893,8 @@ service cloud.firestore {
         isIntInRange(data.readingSeconds, 0, 172800) &&
         isOptionalIntInRange(data, 'goalMinutesTarget', 1, 1440) &&
         isOptionalIntInRange(data, 'checklistCount', 0, 10000) &&
+        isOptionalIntInRange(data, 'qazaCompletedCount', 0, 1000) &&
+        (!('qazaByWaqt' in data) || isValidOptionalQazaByWaqt(data.qazaByWaqt)) &&
         isIntInRange(data.updatedAtMs, 1, 9999999999999) &&
         isValidUpdatedAt(data);
     }

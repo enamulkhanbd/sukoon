@@ -2126,6 +2126,7 @@ export interface BackupPayload {
     readingHistory: ReadingHistory[];
     settings: Settings | undefined;
     customDuas?: CustomDua[];
+    qazaProfile?: QazaProfile;
   };
 }
 
@@ -2137,6 +2138,7 @@ export async function exportUserData(): Promise<BackupPayload> {
     readingHistory,
     settings,
     customDuas,
+    qazaProfile,
   ] = await Promise.all([
     db.routines.toArray(),
     db.routineProgress.toArray(),
@@ -2144,6 +2146,7 @@ export async function exportUserData(): Promise<BackupPayload> {
     db.readingHistory.toArray(),
     db.settings.get('app'),
     db.customDuas.orderBy('createdAt').toArray(),
+    db.qazaProfile.get('default'),
   ]);
 
   return {
@@ -2157,6 +2160,7 @@ export async function exportUserData(): Promise<BackupPayload> {
       readingHistory,
       settings,
       customDuas,
+      ...(qazaProfile ? { qazaProfile } : {}),
     },
   };
 }
@@ -2181,6 +2185,7 @@ export async function importUserData(raw: unknown): Promise<{
     readingHistory = [],
     settings,
     customDuas = [],
+    qazaProfile,
   } = payload.data;
 
   if (
@@ -2205,6 +2210,7 @@ export async function importUserData(raw: unknown): Promise<{
       db.cachedSurahs,
       db.settings,
       db.customDuas,
+      db.qazaProfile,
     ],
     async () => {
       await db.routines.clear();
@@ -2212,6 +2218,38 @@ export async function importUserData(raw: unknown): Promise<{
       await db.globalLastRead.clear();
       await db.readingHistory.clear();
       await db.customDuas.clear();
+      await db.qazaProfile.clear();
+
+      if (qazaProfile && typeof qazaProfile === 'object' && typeof qazaProfile.configured === 'boolean') {
+        const now = Date.now();
+        await db.qazaProfile.put({
+          key: 'default',
+          configured: qazaProfile.configured,
+          includeWitr: qazaProfile.includeWitr !== false,
+          includeFajrSunnat: qazaProfile.includeFajrSunnat === true,
+          yearBasis: qazaProfile.yearBasis === 354 ? 354 : 365,
+          dailyTargetWaqt:
+            typeof qazaProfile.dailyTargetWaqt === 'number' && Number.isFinite(qazaProfile.dailyTargetWaqt)
+              ? Math.max(1, Math.min(60, Math.floor(qazaProfile.dailyTargetWaqt)))
+              : 6,
+          initialCounts: sanitizeWaqtCounts(qazaProfile.initialCounts),
+          remainingCounts: sanitizeWaqtCounts(qazaProfile.remainingCounts),
+          totalCompleted:
+            typeof qazaProfile.totalCompleted === 'number' && Number.isFinite(qazaProfile.totalCompleted)
+              ? Math.max(0, Math.min(1000000, Math.floor(qazaProfile.totalCompleted)))
+              : 0,
+          totalAddedAfterSetup:
+            typeof qazaProfile.totalAddedAfterSetup === 'number' && Number.isFinite(qazaProfile.totalAddedAfterSetup)
+              ? Math.max(0, Math.min(1000000, Math.floor(qazaProfile.totalAddedAfterSetup)))
+              : 0,
+          setupDismissedOnHome: qazaProfile.setupDismissedOnHome === true,
+          createdAt:
+            typeof qazaProfile.createdAt === 'number' && qazaProfile.createdAt > 0
+              ? Math.floor(qazaProfile.createdAt)
+              : now,
+          updatedAt: now,
+        });
+      }
 
       if (validCustomDuas.length > 0) {
         await db.customDuas.bulkPut(validCustomDuas);

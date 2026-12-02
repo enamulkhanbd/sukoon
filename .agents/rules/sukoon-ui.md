@@ -1,0 +1,17 @@
+# Sukoon UI & Design Consistency Rules
+
+Apply these rules whenever creating or editing React components in `src/components/`:
+
+1. **Follow `DESIGN.md` (Plain Open Editorial):**
+   - Do not wrap sections, welcome states, stats, or list rows in bordered card boxes (`rounded-2xl border` / `rounded-3xl border`).
+   - Use open canvas spacing (`space-y-5` / `space-y-6`) and subtle hairline dividers (`1px solid color-mix(in srgb, var(--border-subtle) 65%, transparent)`).
+2. **Theme Tokens Only:**
+   - Use CSS variables from `src/index.css` (`--bg-page`, `--bg-surface`, `--bg-elevated`, `--border-subtle`, `--text-primary`, `--text-secondary`, `--text-muted`, `--accent`, `--accent-soft`, `--accent-text`, `--gold`, `--danger`).
+   - Never use `divide-y` with an inline `borderColor` — render explicit `borderTop` on child rows or `<div className="h-px" style={{ backgroundColor: 'var(--border-subtle)' }} />`.
+3. **Standard Chrome & Motion:**
+   - Use `TopBar` (`rightActions` prop), `UnderlineTabs`, and `useBottomSheet` (`sheet.panelTransform` + `{...sheet.dragHandleProps}`) from `src/components/NavigationChrome.tsx`.
+   - Use `h-[3px]` slim progress bars.
+4. **Bangla & Error Recovery:**
+   - Format all displayed numbers with `toBanglaDigits()` and `tabular-nums`.
+   - Use `ToastProvider` with `action: { label: 'ফিরিয়ে আনুন', onClick }` for 1-tap logging actions, plus a clear confirmation modal for destructive actions.
+   - Keep `HomeView` calm and read-only for tracking summaries — put interactive workflows in their dedicated tab or route.

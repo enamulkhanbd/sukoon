@@ -2288,14 +2288,19 @@ export async function getQazaProfile(): Promise<QazaProfile | undefined> {
 export async function saveQazaProfileSetup(params: {
   counts: QazaWaqtCounts;
   includeWitr: boolean;
+  includeFajrSunnat?: boolean;
   yearBasis: QazaYearBasis;
   dailyTargetWaqt: number;
   preserveCompletedProgress?: boolean;
 }): Promise<QazaProfile> {
   const now = Date.now();
+  const includeFajrSunnat = params.includeFajrSunnat === true;
   const safeCounts = sanitizeWaqtCounts(params.counts);
   if (!params.includeWitr) {
     safeCounts.witr = 0;
+  }
+  if (!includeFajrSunnat) {
+    safeCounts.fajrSunnat = 0;
   }
   const safeDailyTarget = Math.max(1, Math.min(60, Math.floor(params.dailyTargetWaqt)));
 
@@ -2306,6 +2311,7 @@ export async function saveQazaProfileSetup(params: {
       key: 'default',
       configured: true,
       includeWitr: params.includeWitr,
+      includeFajrSunnat,
       yearBasis: params.yearBasis === 354 ? 354 : 365,
       dailyTargetWaqt: safeDailyTarget,
       initialCounts: keepProgress
@@ -2384,7 +2390,7 @@ export async function undoQazaWaqtCompletion(
       ...existing,
       remainingCounts: {
         ...existing.remainingCounts,
-        [waqt]: sanitizeWaqtCount(existing.remainingCounts[waqt] + safeCount),
+        [waqt]: sanitizeWaqtCount((existing.remainingCounts[waqt] ?? 0) + safeCount),
       },
       totalCompleted: Math.max(0, Math.floor(existing.totalCompleted ?? 0) - safeCount),
       updatedAt: now,
@@ -2430,7 +2436,10 @@ export async function completeFullDayQaza(
       return { appliedDeltas: {}, appliedTotal: 0, profile: null };
     }
 
-    const activeMeta = getActiveWaqtMeta(existing.includeWitr);
+    const activeMeta = getActiveWaqtMeta(
+      existing.includeWitr,
+      existing.includeFajrSunnat === true
+    );
     const appliedDeltas: Partial<QazaWaqtCounts> = {};
     const nextRemaining: QazaWaqtCounts = { ...existing.remainingCounts };
     let appliedTotal = 0;
@@ -2489,7 +2498,7 @@ export async function undoFullDayQaza(
     const nextRemaining: QazaWaqtCounts = { ...existing.remainingCounts };
     let totalUndo = 0;
     for (const [k, delta] of entries) {
-      nextRemaining[k] = sanitizeWaqtCount(nextRemaining[k] + delta);
+      nextRemaining[k] = sanitizeWaqtCount((nextRemaining[k] ?? 0) + delta);
       totalUndo += delta;
     }
 
@@ -2544,7 +2553,7 @@ export async function addMissedQaza(
     for (const key of QAZA_WAQT_KEYS) {
       const delta = sanitizeWaqtCount(deltas[key]);
       if (delta > 0) {
-        nextRemaining[key] = sanitizeWaqtCount(nextRemaining[key] + delta);
+        nextRemaining[key] = sanitizeWaqtCount((nextRemaining[key] ?? 0) + delta);
         addedTotal += delta;
       }
     }
@@ -2557,6 +2566,8 @@ export async function addMissedQaza(
       ...existing,
       configured: true,
       includeWitr: existing.includeWitr || (deltas.witr ?? 0) > 0,
+      includeFajrSunnat:
+        existing.includeFajrSunnat === true || (deltas.fajrSunnat ?? 0) > 0,
       remainingCounts: nextRemaining,
       initialCounts: existing.configured
         ? existing.initialCounts
@@ -2576,6 +2587,7 @@ export async function addMissedQaza(
 export async function updateQazaSettings(patch: {
   dailyTargetWaqt?: number;
   includeWitr?: boolean;
+  includeFajrSunnat?: boolean;
   setupDismissedOnHome?: boolean;
 }): Promise<QazaProfile> {
   return db.transaction('rw', db.qazaProfile, async () => {
@@ -2587,6 +2599,9 @@ export async function updateQazaSettings(patch: {
         ? { dailyTargetWaqt: Math.max(1, Math.min(60, Math.floor(patch.dailyTargetWaqt))) }
         : {}),
       ...(typeof patch.includeWitr === 'boolean' ? { includeWitr: patch.includeWitr } : {}),
+      ...(typeof patch.includeFajrSunnat === 'boolean'
+        ? { includeFajrSunnat: patch.includeFajrSunnat }
+        : {}),
       ...(typeof patch.setupDismissedOnHome === 'boolean'
         ? { setupDismissedOnHome: patch.setupDismissedOnHome }
         : {}),

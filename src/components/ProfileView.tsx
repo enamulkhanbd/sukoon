@@ -29,6 +29,7 @@ interface ProfileViewProps {
   onChangeSection?: (section: ProfileSection) => void;
   onUpdateSettings: (patch: Partial<Settings>) => Promise<void>;
   onOpenFastingSchedule?: () => void;
+  onOpenQaza?: () => void;
 }
 
 export function ProfileView({
@@ -36,6 +37,7 @@ export function ProfileView({
   menuOpen,
   onOpenMenu,
   onUpdateSettings,
+  onOpenQaza,
 }: ProfileViewProps) {
   const toast = useToast();
   const clock = useIslamicClock(settings);
@@ -173,7 +175,7 @@ export function ProfileView({
           )}
         </section>
 
-        <StatsDashboard settings={settings} />
+        <StatsDashboard settings={settings} onOpenQaza={onOpenQaza} />
       </main>
 
       <DailyGoalSheet

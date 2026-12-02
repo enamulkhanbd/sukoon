@@ -220,10 +220,10 @@ export function QazaRoutineTab({
         </div>
       </div>
 
-      {/* Editorial Hairline List for 6 Waqts (Matches Regular Routines) */}
+      {/* Editorial Hairline List for Active Waqts (Matches Regular Routines) */}
       <div>
         {summary.activeWaqts.map((w) => {
-          const rem = profile.remainingCounts[w.key];
+          const rem = profile.remainingCounts[w.key] ?? 0;
           const doneToday = todayByWaqt[w.key] ?? 0;
           const disabled = rem <= 0;
 
@@ -307,6 +307,7 @@ export function QazaRoutineTab({
       <QazaAddMissedSheet
         open={addMissedOpen}
         includeWitr={profile.includeWitr}
+        includeFajrSunnat={profile.includeFajrSunnat === true}
         onClose={() => setAddMissedOpen(false)}
       />
     </div>

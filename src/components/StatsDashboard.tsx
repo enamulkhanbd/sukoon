@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ChevronLeft, ChevronRight, Flame } from 'lucide-react';
+import { CalendarClock, ChevronLeft, ChevronRight, Flame } from 'lucide-react';
 import { useDuasCatalog } from '../services/contentCatalog';
 import { isCustomDuaId, useCustomDuas } from '../services/customDuas';
 import { db, type Routine, type Settings } from '../db/database';
 import { useIslamicClock } from '../hooks/useIslamicClock';
 import { toBanglaDigits } from '../utils/formatters';
 import { formatReadingDurationBn } from '../utils/islamicTime';
+import { computeQazaSummary } from '../utils/qaza';
 import {
   buildHistoryMap,
   buildMonthlyStats,
@@ -26,6 +27,7 @@ import {
 
 interface StatsDashboardProps {
   settings: Settings;
+  onOpenQaza?: () => void;
 }
 
 const PERIOD_TABS: Array<{ id: StatsPeriod; label: string }> = [
@@ -76,7 +78,7 @@ function getHeatmapCellColors(level: 0 | 1 | 2 | 3 | 4): {
   }
 }
 
-export function StatsDashboard({ settings }: StatsDashboardProps) {
+export function StatsDashboard({ settings, onOpenQaza }: StatsDashboardProps) {
   const { duaMap: DUA_MAP } = useDuasCatalog();
   const { customDuaMap, version: customVersion } = useCustomDuas();
   const clock = useIslamicClock(settings);
@@ -93,6 +95,7 @@ export function StatsDashboard({ settings }: StatsDashboardProps) {
 
   const historyRows = useLiveQuery(() => db.readingHistory.toArray(), []);
   const routines = useLiveQuery(() => db.routines.toArray(), []);
+  const qazaProfile = useLiveQuery(() => db.qazaProfile.get('default'), []);
 
   const historyMap = useMemo(
     () => buildHistoryMap(historyRows ?? []),
@@ -156,6 +159,28 @@ export function StatsDashboard({ settings }: StatsDashboardProps) {
       : period === 'monthly'
         ? monthly.records
         : yearly.records;
+
+  const periodQazaCompleted = useMemo(
+    () =>
+      activeRecords.reduce(
+        (sum, r) => sum + Math.max(0, Math.floor(r.qazaCompletedCount ?? 0)),
+        0
+      ),
+    [activeRecords]
+  );
+
+  const periodQazaActiveDays = useMemo(
+    () =>
+      activeRecords.filter((r) => (r.qazaCompletedCount ?? 0) > 0).length,
+    [activeRecords]
+  );
+
+  const qazaSummary = useMemo(() => {
+    if (!qazaProfile?.configured) return null;
+    const todayCompleted =
+      historyMap.get(clock.islamicDayKey)?.qazaCompletedCount ?? 0;
+    return computeQazaSummary(qazaProfile, todayCompleted);
+  }, [qazaProfile, historyMap, clock.islamicDayKey]);
 
   const activeLabel =
     period === 'weekly'
@@ -1178,6 +1203,117 @@ export function StatsDashboard({ settings }: StatsDashboardProps) {
           </div>
         )}
       </section>
+
+      {/* Dedicated Qaza Namaz Statistics Section */}
+      {(qazaSummary || periodQazaCompleted > 0) && (
+        <section
+          className="pt-5 space-y-3"
+          style={{
+            borderTop:
+              '1px solid color-mix(in srgb, var(--border-subtle) 70%, transparent)',
+          }}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold">কাজা নামাজ</h3>
+            {onOpenQaza && (
+              <button
+                type="button"
+                onClick={onOpenQaza}
+                className="inline-flex items-center gap-0.5 text-xs font-medium cursor-pointer transition-opacity active:opacity-70"
+                style={{ color: 'var(--accent)' }}
+              >
+                <span>বিস্তারিত</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          <div
+            className="rounded-2xl p-4 space-y-3"
+            style={{ backgroundColor: 'var(--bg-surface)' }}
+          >
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <div>
+                <div
+                  className="text-base font-bold tabular-nums"
+                  style={{ color: 'var(--accent)' }}
+                >
+                  {toBanglaDigits(periodQazaCompleted)}
+                </div>
+                <div
+                  className="text-[11px] mt-0.5"
+                  style={{ color: 'var(--text-muted)' }}
+                >
+                  {period === 'weekly'
+                    ? 'এই সপ্তাহে আদায়'
+                    : period === 'monthly'
+                      ? 'এই মাসে আদায়'
+                      : 'এই বছরে আদায়'}
+                </div>
+              </div>
+              <div>
+                <div className="text-base font-bold tabular-nums">
+                  {toBanglaDigits(
+                    qazaSummary?.totalCompletedWaqt ?? periodQazaCompleted
+                  )}
+                </div>
+                <div
+                  className="text-[11px] mt-0.5"
+                  style={{ color: 'var(--text-muted)' }}
+                >
+                  মোট আদায়
+                </div>
+              </div>
+              <div>
+                <div className="text-base font-bold tabular-nums">
+                  {toBanglaDigits(qazaSummary?.totalRemainingWaqt ?? 0)}
+                </div>
+                <div
+                  className="text-[11px] mt-0.5"
+                  style={{ color: 'var(--text-muted)' }}
+                >
+                  বাকি ওয়াক্ত
+                </div>
+              </div>
+            </div>
+
+            {qazaSummary && (
+              <div className="space-y-1.5 pt-0.5">
+                <div
+                  className="h-[3px] w-full rounded-full overflow-hidden"
+                  style={{
+                    backgroundColor:
+                      'color-mix(in srgb, var(--text-primary) 10%, transparent)',
+                  }}
+                >
+                  <div
+                    className="h-full rounded-full transition-all duration-500"
+                    style={{
+                      width: `${qazaSummary.progressPercent}%`,
+                      backgroundColor: 'var(--accent)',
+                    }}
+                  />
+                </div>
+                <div
+                  className="flex items-center justify-between gap-2 text-[11px]"
+                  style={{ color: 'var(--text-muted)' }}
+                >
+                  <span>
+                    অগ্রগতি: {toBanglaDigits(qazaSummary.progressPercent)}% •{' '}
+                    {toBanglaDigits(periodQazaActiveDays)} দিন আদায়
+                  </span>
+                  {qazaSummary.estimatedCompletionLabelBn && (
+                    <span className="inline-flex items-center gap-1 shrink-0">
+                      <CalendarClock className="w-3 h-3" />
+                      <span>{qazaSummary.estimatedCompletionLabelBn}</span>
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

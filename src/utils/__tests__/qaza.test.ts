@@ -23,6 +23,7 @@ describe('qaza calculation engine', () => {
     expect(res.effectiveDays).toBe(365);
     expect(res.counts).toEqual({
       fajr: 365,
+      fajrSunnat: 0,
       dhuhr: 365,
       asr: 365,
       maghrib: 365,
@@ -31,6 +32,23 @@ describe('qaza calculation engine', () => {
     });
     expect(res.totalWaqt).toBe(365 * 6);
     expect(res.totalRakat).toBe(365 * 20);
+  });
+
+  it('supports optional 2-rakat Fajr Sunnat when enabled (7 waqt, 22 rakat)', () => {
+    const res = calculateSmartQazaDays({
+      mode: 'quick',
+      years: 0,
+      months: 0,
+      days: 10,
+      yearBasis: 365,
+      missedPercent: 100,
+      includeWitr: true,
+      includeFajrSunnat: true,
+    });
+
+    expect(res.counts.fajrSunnat).toBe(10);
+    expect(res.totalWaqt).toBe(70);
+    expect(res.totalRakat).toBe(220);
   });
 
   it('supports 354-day Hijri year basis and disabling Witr (5 waqt, 17 rakat)', () => {

@@ -6,12 +6,14 @@ import {
   Calculator,
   CalendarClock,
   Check,
+  ChevronRight,
+  Edit3,
   History,
   Info,
   Plus,
-  RotateCcw,
   Settings2,
   Sparkles,
+  Trash2,
   X,
 } from 'lucide-react';
 import {
@@ -347,7 +349,7 @@ export function QazaView({ settings, onBack, onOpenQazaRoutine }: QazaViewProps)
 
               <div className="grid grid-cols-3 gap-2">
                 {summary.activeWaqts.map((w) => {
-                  const rem = profile.remainingCounts[w.key];
+                  const rem = profile.remainingCounts[w.key] ?? 0;
                   const doneToday = todayByWaqt[w.key] ?? 0;
 
                   return (
@@ -462,81 +464,116 @@ export function QazaView({ settings, onBack, onOpenQazaRoutine }: QazaViewProps)
               )}
             </section>
 
-            {/* 5. Settings & Management Footer */}
-            <section
-              className="rounded-2xl border p-4 space-y-3"
-              style={{
-                backgroundColor: 'var(--bg-surface)',
-                borderColor: 'var(--border-subtle)',
-              }}
-            >
-              <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
-                  <Settings2 className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
-                  দৈনিক লক্ষ্য পরিবর্তন
-                </span>
-                <div className="flex items-center gap-1">
-                  {[3, profile.includeWitr ? 6 : 5, profile.includeWitr ? 12 : 10].map(
-                    (val) => (
-                      <button
-                        key={val}
-                        type="button"
-                        onClick={() => void updateQazaSettings({ dailyTargetWaqt: val })}
-                        className="px-2.5 py-1 rounded-lg text-[11px] font-semibold tabular-nums cursor-pointer"
-                        style={{
-                          backgroundColor:
-                            profile.dailyTargetWaqt === val
-                              ? 'var(--accent)'
-                              : 'var(--bg-elevated)',
-                          color:
-                            profile.dailyTargetWaqt === val
-                              ? 'var(--accent-text)'
-                              : 'var(--text-secondary)',
-                        }}
-                      >
-                        {toBanglaDigits(val)}/দিন
-                      </button>
-                    )
-                  )}
-                </div>
-              </div>
+            {/* 5. Clean Management & Settings Section */}
+            <section className="space-y-2.5">
+              <h2 className="text-sm font-semibold">হিসাব ও সেটিংস</h2>
 
-              <div className="flex flex-wrap items-center gap-2 pt-1">
+              <div
+                className="rounded-2xl overflow-hidden"
+                style={{ backgroundColor: 'var(--bg-surface)' }}
+              >
+                {/* Daily Target Row */}
+                <div className="px-4 py-3.5 flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-2 text-xs font-medium">
+                    <Settings2 className="w-4 h-4 shrink-0" style={{ color: 'var(--accent)' }} />
+                    দৈনিক লক্ষ্য
+                  </span>
+                  <div className="flex items-center gap-1">
+                    {(() => {
+                      const dayCount = summary.activeWaqts.length;
+                      return [3, dayCount, dayCount * 2].map((val) => (
+                        <button
+                          key={val}
+                          type="button"
+                          onClick={() => void updateQazaSettings({ dailyTargetWaqt: val })}
+                          className="px-2.5 py-1 rounded-full text-[11px] font-semibold tabular-nums cursor-pointer transition-colors"
+                          style={{
+                            backgroundColor:
+                              profile.dailyTargetWaqt === val
+                                ? 'var(--accent)'
+                                : 'var(--bg-elevated)',
+                            color:
+                              profile.dailyTargetWaqt === val
+                                ? 'var(--accent-text)'
+                                : 'var(--text-secondary)',
+                          }}
+                        >
+                          {toBanglaDigits(val)}/দিন
+                        </button>
+                      ));
+                    })()}
+                  </div>
+                </div>
+
+                <div
+                  className="h-px mx-4"
+                  style={{ backgroundColor: 'var(--border-subtle)' }}
+                />
+
+                {/* Edit Qaza Setup Row */}
                 <button
                   type="button"
                   onClick={() => setSetupOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium cursor-pointer"
-                  style={{
-                    backgroundColor: 'var(--bg-elevated)',
-                    color: 'var(--text-primary)',
-                  }}
+                  className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer transition-opacity active:opacity-75"
                 >
-                  <Calculator className="w-3.5 h-3.5" />
-                  <span>হিসাব এডিট / পুনর্গণনা</span>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <Edit3 className="w-4 h-4 shrink-0" style={{ color: 'var(--accent)' }} />
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold">কাজা হিসাব এডিট করুন</div>
+                      <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                        বাকি সংখ্যা, বিতর/ফজরের সুন্নত বা পুনরায় ক্যালকুলেট
+                      </div>
+                    </div>
+                  </div>
+                  <ChevronRight className="w-4 h-4 shrink-0" style={{ color: 'var(--text-muted)' }} />
                 </button>
+
+                <div
+                  className="h-px mx-4"
+                  style={{ backgroundColor: 'var(--border-subtle)' }}
+                />
+
+                {/* Fiqh Reference Row */}
                 <button
                   type="button"
                   onClick={() => setFiqhInfoOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium cursor-pointer"
-                  style={{
-                    backgroundColor: 'var(--bg-elevated)',
-                    color: 'var(--text-primary)',
-                  }}
+                  className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer transition-opacity active:opacity-75"
                 >
-                  <BookOpen className="w-3.5 h-3.5" />
-                  <span>জরুরি মাসআলা</span>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <BookOpen className="w-4 h-4 shrink-0" style={{ color: 'var(--text-secondary)' }} />
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold">কাজা নামাজের জরুরি মাসআলা</div>
+                      <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                        নিষিদ্ধ ৩ ওয়াক্ত ও প্রয়োজনীয় নিয়মাবলি
+                      </div>
+                    </div>
+                  </div>
+                  <ChevronRight className="w-4 h-4 shrink-0" style={{ color: 'var(--text-muted)' }} />
                 </button>
+
+                <div
+                  className="h-px mx-4"
+                  style={{ backgroundColor: 'var(--border-subtle)' }}
+                />
+
+                {/* Delete / Reset Row */}
                 <button
                   type="button"
                   onClick={() => setConfirmResetOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium cursor-pointer ml-auto"
-                  style={{
-                    backgroundColor: 'var(--danger-soft)',
-                    color: 'var(--danger)',
-                  }}
+                  className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer transition-opacity active:opacity-75"
                 >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>রিসেট</span>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <Trash2 className="w-4 h-4 shrink-0" style={{ color: 'var(--danger)' }} />
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold" style={{ color: 'var(--danger)' }}>
+                        কাজা হিসাব মুছে ফেলুন
+                      </div>
+                      <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                        বর্তমান হিসাব মুছে একদম নতুন করে শুরু করুন
+                      </div>
+                    </div>
+                  </div>
+                  <ChevronRight className="w-4 h-4 shrink-0" style={{ color: 'var(--text-muted)' }} />
                 </button>
               </div>
             </section>
@@ -554,6 +591,7 @@ export function QazaView({ settings, onBack, onOpenQazaRoutine }: QazaViewProps)
       <QazaAddMissedSheet
         open={addMissedOpen}
         includeWitr={profile?.includeWitr ?? true}
+        includeFajrSunnat={profile?.includeFajrSunnat === true}
         onClose={() => setAddMissedOpen(false)}
       />
 
@@ -642,9 +680,9 @@ export function QazaView({ settings, onBack, onOpenQazaRoutine }: QazaViewProps)
             }}
           >
             <div className="space-y-1.5">
-              <h3 className="text-sm font-bold">কাজা হিসাব রিসেট করবেন?</h3>
+              <h3 className="text-sm font-bold">কাজা হিসাব মুছে ফেলবেন?</h3>
               <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                এতে আপনার বর্তমান বাকি কাজা নামাজের সংখ্যা মুছে যাবে এবং নতুন করে সেটআপ করতে হবে।
+                এতে আপনার বর্তমান বাকি কাজা নামাজের হিসাব ও সেটআপ মুছে যাবে এবং চাইলে আবার নতুন করে সেটআপ করতে পারবেন।
               </p>
             </div>
             <div className="flex items-center gap-2.5">
@@ -668,7 +706,7 @@ export function QazaView({ settings, onBack, onOpenQazaRoutine }: QazaViewProps)
                   color: '#ffffff',
                 }}
               >
-                হ্যাঁ, রিসেট করুন
+                হ্যাঁ, মুছে ফেলুন
               </button>
             </div>
           </div>

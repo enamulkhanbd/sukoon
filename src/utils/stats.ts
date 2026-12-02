@@ -238,6 +238,7 @@ export function computeActiveScore(counts: {
   routines: number;
   ayahs: number;
   muhasabah?: number;
+  qaza?: number;
   readingSeconds?: number;
 }): number {
   return (
@@ -246,6 +247,7 @@ export function computeActiveScore(counts: {
     counts.routines * 20 +
     counts.ayahs * 2 +
     (counts.muhasabah ?? 0) * 3 +
+    (counts.qaza ?? 0) * 10 +
     Math.floor((counts.readingSeconds ?? 0) / 60) * 3
   );
 }
@@ -271,6 +273,7 @@ export function buildDayMetrics(
     routines,
     ayahs,
     muhasabah,
+    qaza,
     readingSeconds,
   });
 

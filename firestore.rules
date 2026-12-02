@@ -158,8 +158,8 @@ rules_version = '2';
 //      - routineProgress: list (size 0..200)
 //      - updatedAt: timestamp (== request.time via serverTimestamp())
 //    Optional Fields:
-//      - qaza: map (Qaza Namaz profile: configured, includeWitr, yearBasis in [354, 365], dailyTargetWaqt 1..60,
-//                   initialCounts & remainingCounts maps [6 exact waqt keys, ints 0..50000],
+//      - qaza: map (Qaza Namaz profile: configured, includeWitr, optional includeFajrSunnat, yearBasis in [354, 365], dailyTargetWaqt 1..60,
+//                   initialCounts & remainingCounts maps [6 required waqt keys + optional fajrSunnat, ints 0..50000],
 //                   totalCompleted & totalAddedAfterSetup ints 0..1000000, optional setupDismissedOnHome bool,
 //                   createdAt & updatedAt epoch ms ints)
 //
@@ -214,7 +214,7 @@ rules_version = '2';
 //       - goalMinutesTarget: int (1..1440, optional)
 //       - checklistCount: int (0..10000, optional)
 //       - qazaCompletedCount: int (0..1000, optional)
-//       - qazaByWaqt: map (size 0..6, keys subset of ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha', 'witr'], values int 0..1000, optional)
+//       - qazaByWaqt: map (size 0..7, keys subset of ['fajr', 'fajrSunnat', 'dhuhr', 'asr', 'maghrib', 'isha', 'witr'], values int 0..1000, optional)
 //       - updatedAtMs: int
 //       - updatedAt: timestamp (== request.time)
 //
@@ -700,8 +700,9 @@ service cloud.firestore {
     function isValidQazaWaqtCounts(counts) {
       return counts is map &&
         hasRequiredFields(counts, ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha', 'witr']) &&
-        hasOnlyAllowedFields(counts, ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha', 'witr']) &&
+        hasOnlyAllowedFields(counts, ['fajr', 'fajrSunnat', 'dhuhr', 'asr', 'maghrib', 'isha', 'witr']) &&
         isIntInRange(counts.fajr, 0, 50000) &&
+        isOptionalIntInRange(counts, 'fajrSunnat', 0, 50000) &&
         isIntInRange(counts.dhuhr, 0, 50000) &&
         isIntInRange(counts.asr, 0, 50000) &&
         isIntInRange(counts.maghrib, 0, 50000) &&
@@ -717,12 +718,13 @@ service cloud.firestore {
           'totalAddedAfterSetup', 'createdAt', 'updatedAt'
         ]) &&
         hasOnlyAllowedFields(q, [
-          'configured', 'includeWitr', 'yearBasis', 'dailyTargetWaqt',
+          'configured', 'includeWitr', 'includeFajrSunnat', 'yearBasis', 'dailyTargetWaqt',
           'initialCounts', 'remainingCounts', 'totalCompleted',
           'totalAddedAfterSetup', 'setupDismissedOnHome', 'createdAt', 'updatedAt'
         ]) &&
         q.configured is bool &&
         q.includeWitr is bool &&
+        isOptionalBool(q, 'includeFajrSunnat') &&
         q.yearBasis is int &&
         q.yearBasis in [354, 365] &&
         isIntInRange(q.dailyTargetWaqt, 1, 60) &&
@@ -856,9 +858,10 @@ service cloud.firestore {
 
     function isValidOptionalQazaByWaqt(m) {
       return m is map &&
-        m.size() <= 6 &&
-        m.keys().hasOnly(['fajr', 'dhuhr', 'asr', 'maghrib', 'isha', 'witr']) &&
+        m.size() <= 7 &&
+        m.keys().hasOnly(['fajr', 'fajrSunnat', 'dhuhr', 'asr', 'maghrib', 'isha', 'witr']) &&
         isOptionalIntInRange(m, 'fajr', 0, 1000) &&
+        isOptionalIntInRange(m, 'fajrSunnat', 0, 1000) &&
         isOptionalIntInRange(m, 'dhuhr', 0, 1000) &&
         isOptionalIntInRange(m, 'asr', 0, 1000) &&
         isOptionalIntInRange(m, 'maghrib', 0, 1000) &&

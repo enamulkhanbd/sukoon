@@ -1029,6 +1029,7 @@ export function App() {
           onChangeSection={setProfileSection}
           onUpdateSettings={handleUpdateSettings}
           onOpenFastingSchedule={openRamadanSchedule}
+          onOpenQaza={() => navigate({ type: 'qaza' })}
         />
       )}
 

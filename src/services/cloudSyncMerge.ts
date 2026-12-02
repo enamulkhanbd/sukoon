@@ -83,6 +83,7 @@ export interface CloudRootSettingsPayload {
 export interface CloudQazaProfilePayload {
   configured: boolean;
   includeWitr: boolean;
+  includeFajrSunnat?: boolean;
   yearBasis: 354 | 365;
   dailyTargetWaqt: number;
   initialCounts: QazaWaqtCounts;
@@ -1190,6 +1191,9 @@ export function sanitizeCloudQazaProfile(
     key: 'default',
     configured: raw.configured,
     includeWitr: raw.includeWitr !== false,
+    ...(typeof raw.includeFajrSunnat === 'boolean'
+      ? { includeFajrSunnat: raw.includeFajrSunnat }
+      : {}),
     yearBasis: raw.yearBasis === 354 ? 354 : 365,
     dailyTargetWaqt:
       typeof raw.dailyTargetWaqt === 'number' && Number.isFinite(raw.dailyTargetWaqt)
@@ -1222,6 +1226,9 @@ export function toCloudQazaPayload(
   return {
     configured: safe.configured,
     includeWitr: safe.includeWitr,
+    ...(typeof safe.includeFajrSunnat === 'boolean'
+      ? { includeFajrSunnat: safe.includeFajrSunnat }
+      : {}),
     yearBasis: safe.yearBasis,
     dailyTargetWaqt: safe.dailyTargetWaqt,
     initialCounts: safe.initialCounts,

@@ -14,12 +14,14 @@ import { useToast } from './ToastProvider';
 interface QazaAddMissedSheetProps {
   open: boolean;
   includeWitr: boolean;
+  includeFajrSunnat?: boolean;
   onClose: () => void;
 }
 
 export function QazaAddMissedSheet({
   open,
   includeWitr,
+  includeFajrSunnat = false,
   onClose,
 }: QazaAddMissedSheetProps) {
   const toast = useToast();
@@ -33,13 +35,13 @@ export function QazaAddMissedSheet({
     }
   }, [open]);
 
-  const activeWaqts = getActiveWaqtMeta(includeWitr);
-  const totalSelected = activeWaqts.reduce((sum, w) => sum + deltas[w.key], 0);
+  const activeWaqts = getActiveWaqtMeta(includeWitr, includeFajrSunnat);
+  const totalSelected = activeWaqts.reduce((sum, w) => sum + (deltas[w.key] ?? 0), 0);
 
   const adjust = (key: QazaWaqtKey, delta: number) => {
     setDeltas((prev) => ({
       ...prev,
-      [key]: Math.max(0, Math.min(365, prev[key] + delta)),
+      [key]: Math.max(0, Math.min(365, (prev[key] ?? 0) + delta)),
     }));
   };
 
@@ -47,7 +49,7 @@ export function QazaAddMissedSheet({
     setDeltas((prev) => {
       const next = { ...prev };
       for (const w of activeWaqts) {
-        next[w.key] = Math.min(365, next[w.key] + 1);
+        next[w.key] = Math.min(365, (next[w.key] ?? 0) + 1);
       }
       return next;
     });
@@ -152,7 +154,7 @@ export function QazaAddMissedSheet({
 
           <div className="space-y-2">
             {activeWaqts.map((w) => {
-              const count = deltas[w.key];
+              const count = deltas[w.key] ?? 0;
               return (
                 <div
                   key={w.key}

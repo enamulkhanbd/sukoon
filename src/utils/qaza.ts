@@ -1,9 +1,24 @@
 import { toBanglaDigits } from './formatters';
 import { MONTH_NAMES_BN } from './stats';
 
-export type QazaWaqtKey = 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha' | 'witr';
+export type QazaWaqtKey =
+  | 'fajr'
+  | 'fajrSunnat'
+  | 'dhuhr'
+  | 'asr'
+  | 'maghrib'
+  | 'isha'
+  | 'witr';
 
-export type QazaWaqtCounts = Record<QazaWaqtKey, number>;
+export type QazaWaqtCounts = {
+  fajr: number;
+  fajrSunnat?: number;
+  dhuhr: number;
+  asr: number;
+  maghrib: number;
+  isha: number;
+  witr: number;
+};
 
 export type QazaYearBasis = 365 | 354;
 
@@ -13,10 +28,12 @@ export interface QazaWaqtMeta {
   shortLabelBn: string;
   rakat: number;
   isWitr?: boolean;
+  isFajrSunnat?: boolean;
 }
 
 export const QAZA_WAQT_KEYS: readonly QazaWaqtKey[] = [
   'fajr',
+  'fajrSunnat',
   'dhuhr',
   'asr',
   'maghrib',
@@ -26,6 +43,13 @@ export const QAZA_WAQT_KEYS: readonly QazaWaqtKey[] = [
 
 export const QAZA_WAQT_META: readonly QazaWaqtMeta[] = [
   { key: 'fajr', labelBn: 'ফজর', shortLabelBn: 'ফজর', rakat: 2 },
+  {
+    key: 'fajrSunnat',
+    labelBn: 'ফজর (সুন্নত)',
+    shortLabelBn: 'ফজর সুন্নত',
+    rakat: 2,
+    isFajrSunnat: true,
+  },
   { key: 'dhuhr', labelBn: 'জোহর', shortLabelBn: 'জোহর', rakat: 4 },
   { key: 'asr', labelBn: 'আসর', shortLabelBn: 'আসর', rakat: 4 },
   { key: 'maghrib', labelBn: 'মাগরিব', shortLabelBn: 'মাগরিব', rakat: 3 },
@@ -35,17 +59,19 @@ export const QAZA_WAQT_META: readonly QazaWaqtMeta[] = [
 
 export const QAZA_WAQT_MAP: Readonly<Record<QazaWaqtKey, QazaWaqtMeta>> = {
   fajr: QAZA_WAQT_META[0],
-  dhuhr: QAZA_WAQT_META[1],
-  asr: QAZA_WAQT_META[2],
-  maghrib: QAZA_WAQT_META[3],
-  isha: QAZA_WAQT_META[4],
-  witr: QAZA_WAQT_META[5],
+  fajrSunnat: QAZA_WAQT_META[1],
+  dhuhr: QAZA_WAQT_META[2],
+  asr: QAZA_WAQT_META[3],
+  maghrib: QAZA_WAQT_META[4],
+  isha: QAZA_WAQT_META[5],
+  witr: QAZA_WAQT_META[6],
 };
 
 export interface QazaProfile {
   key: 'default';
   configured: boolean;
   includeWitr: boolean;
+  includeFajrSunnat?: boolean;
   yearBasis: QazaYearBasis;
   dailyTargetWaqt: number; // e.g., 6 (1 full day) or custom 1..60
   initialCounts: QazaWaqtCounts;
@@ -71,6 +97,7 @@ export interface SmartQazaCalculationInput {
   missedPercent: number; // 1..100
   menstruationDaysPerMonth?: number; // 0..15 (optional sisters' exemption)
   includeWitr: boolean;
+  includeFajrSunnat?: boolean;
 }
 
 export interface SmartQazaCalculationResult {
@@ -104,6 +131,7 @@ export const MAX_QAZA_WAQT_COUNT = 50000;
 export function createEmptyWaqtCounts(): QazaWaqtCounts {
   return {
     fajr: 0,
+    fajrSunnat: 0,
     dhuhr: 0,
     asr: 0,
     maghrib: 0,
@@ -122,6 +150,7 @@ export function sanitizeWaqtCounts(
 ): QazaWaqtCounts {
   return {
     fajr: sanitizeWaqtCount(raw?.fajr),
+    fajrSunnat: sanitizeWaqtCount(raw?.fajrSunnat),
     dhuhr: sanitizeWaqtCount(raw?.dhuhr),
     asr: sanitizeWaqtCount(raw?.asr),
     maghrib: sanitizeWaqtCount(raw?.maghrib),
@@ -130,18 +159,22 @@ export function sanitizeWaqtCounts(
   };
 }
 
-export function getActiveWaqtMeta(includeWitr: boolean): readonly QazaWaqtMeta[] {
-  return includeWitr
-    ? QAZA_WAQT_META
-    : QAZA_WAQT_META.filter((w) => !w.isWitr);
+export function getActiveWaqtMeta(
+  includeWitr: boolean,
+  includeFajrSunnat = false
+): readonly QazaWaqtMeta[] {
+  return QAZA_WAQT_META.filter(
+    (w) => (includeWitr || !w.isWitr) && (includeFajrSunnat || !w.isFajrSunnat)
+  );
 }
 
 export function sumWaqtCounts(
   counts: QazaWaqtCounts,
-  includeWitr = true
+  includeWitr = true,
+  includeFajrSunnat = false
 ): number {
   let total = 0;
-  for (const meta of getActiveWaqtMeta(includeWitr)) {
+  for (const meta of getActiveWaqtMeta(includeWitr, includeFajrSunnat)) {
     total += sanitizeWaqtCount(counts[meta.key]);
   }
   return total;
@@ -149,10 +182,11 @@ export function sumWaqtCounts(
 
 export function sumWaqtRakats(
   counts: QazaWaqtCounts,
-  includeWitr = true
+  includeWitr = true,
+  includeFajrSunnat = false
 ): number {
   let total = 0;
-  for (const meta of getActiveWaqtMeta(includeWitr)) {
+  for (const meta of getActiveWaqtMeta(includeWitr, includeFajrSunnat)) {
     total += sanitizeWaqtCount(counts[meta.key]) * meta.rakat;
   }
   return total;
@@ -201,8 +235,10 @@ export function calculateSmartQazaDays(
     Math.round((afterExemption * missedPercent) / 100)
   );
 
+  const includeFajrSunnat = input.includeFajrSunnat === true;
   const counts: QazaWaqtCounts = {
     fajr: effectiveDays,
+    fajrSunnat: includeFajrSunnat ? effectiveDays : 0,
     dhuhr: effectiveDays,
     asr: effectiveDays,
     maghrib: effectiveDays,
@@ -215,8 +251,8 @@ export function calculateSmartQazaDays(
     exemptDays,
     effectiveDays,
     counts,
-    totalWaqt: sumWaqtCounts(counts, input.includeWitr),
-    totalRakat: sumWaqtRakats(counts, input.includeWitr),
+    totalWaqt: sumWaqtCounts(counts, input.includeWitr, includeFajrSunnat),
+    totalRakat: sumWaqtRakats(counts, input.includeWitr, includeFajrSunnat),
   };
 }
 
@@ -246,10 +282,23 @@ export function computeQazaSummary(
   todayCompleted = 0,
   referenceDate = new Date()
 ): QazaSummary {
-  const activeWaqts = getActiveWaqtMeta(profile.includeWitr);
-  const totalRemainingWaqt = sumWaqtCounts(profile.remainingCounts, profile.includeWitr);
-  const totalRemainingRakat = sumWaqtRakats(profile.remainingCounts, profile.includeWitr);
-  const totalInitialWaqt = sumWaqtCounts(profile.initialCounts, profile.includeWitr);
+  const includeFajrSunnat = profile.includeFajrSunnat === true;
+  const activeWaqts = getActiveWaqtMeta(profile.includeWitr, includeFajrSunnat);
+  const totalRemainingWaqt = sumWaqtCounts(
+    profile.remainingCounts,
+    profile.includeWitr,
+    includeFajrSunnat
+  );
+  const totalRemainingRakat = sumWaqtRakats(
+    profile.remainingCounts,
+    profile.includeWitr,
+    includeFajrSunnat
+  );
+  const totalInitialWaqt = sumWaqtCounts(
+    profile.initialCounts,
+    profile.includeWitr,
+    includeFajrSunnat
+  );
   const totalCompletedWaqt = Math.max(0, Math.floor(profile.totalCompleted ?? 0));
   const totalPlannedWaqt = Math.max(
     totalInitialWaqt + Math.max(0, Math.floor(profile.totalAddedAfterSetup ?? 0)),
@@ -320,6 +369,7 @@ export function createDefaultQazaProfile(now = Date.now()): QazaProfile {
     key: 'default',
     configured: false,
     includeWitr: true,
+    includeFajrSunnat: false,
     yearBasis: 365,
     dailyTargetWaqt: 6,
     initialCounts: createEmptyWaqtCounts(),

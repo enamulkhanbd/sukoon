@@ -11,6 +11,7 @@ import {
 import { db, updateQazaSettings } from '../db/database';
 import { toBanglaDigits } from '../utils/formatters';
 import { computeQazaSummary } from '../utils/qaza';
+import { ProgressBar } from './ui';
 
 interface HomeQazaCardProps {
   todayKey: string;
@@ -50,24 +51,19 @@ export function HomeQazaCard({
             type="button"
             onClick={() => void updateQazaSettings({ setupDismissedOnHome: true })}
             aria-label="লুকান"
-            className="w-7 h-7 rounded-full flex items-center justify-center cursor-pointer transition-opacity active:opacity-70"
-            style={{ color: 'var(--text-muted)' }}
+            className="w-7 h-7 rounded-full flex items-center justify-center cursor-pointer transition-opacity active:opacity-70 text-muted"
           >
             <X className="w-3.5 h-3.5" />
           </button>
         </div>
         <div className="space-y-2">
-          <p
-            className="text-xs leading-relaxed"
-            style={{ color: 'var(--text-secondary)' }}
-          >
+          <p className="text-xs leading-relaxed text-secondary">
             ৫ ওয়াক্ত ফরজ ও বিতর কাজা নামাজের হিসাব রাখুন এবং প্রতিদিন একটু একটু করে আদায় করুন।
           </p>
           <button
             type="button"
             onClick={onOpenQazaSetup}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer transition-opacity active:opacity-75"
-            style={{ color: 'var(--accent)' }}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer transition-opacity active:opacity-75 text-accent"
           >
             <Sparkles className="w-3.5 h-3.5" />
             <span>হিসাব সেটআপ করুন</span>
@@ -101,28 +97,19 @@ export function HomeQazaCard({
         <div className="flex items-center gap-2 min-w-0">
           <h2 className="text-sm font-semibold">কাজা নামাজ</h2>
           {summary.todayCompleted > 0 && (
-            <span
-              className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full tabular-nums"
-              style={{
-                backgroundColor: 'var(--accent-soft)',
-                color: 'var(--accent)',
-              }}
-            >
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full tabular-nums bg-accent-soft text-accent">
               <Check className="w-3 h-3 stroke-[2.5]" />
               আজ {toBanglaDigits(summary.todayCompleted)}/{toBanglaDigits(summary.dailyTargetWaqt)}
             </span>
           )}
         </div>
-        <ChevronRight
-          className="w-4 h-4 shrink-0 transition-transform group-hover:translate-x-0.5"
-          style={{ color: 'var(--text-muted)' }}
-        />
+        <ChevronRight className="w-4 h-4 shrink-0 transition-transform group-hover:translate-x-0.5 text-muted" />
       </div>
 
       <div className="space-y-2">
         <div className="flex items-baseline justify-between gap-2">
           {allCleared ? (
-            <div className="text-xs font-semibold" style={{ color: 'var(--accent)' }}>
+            <div className="text-xs font-semibold text-accent">
               মাশাআল্লাহ! সব কাজা আদায় সম্পন্ন হয়েছে
             </div>
           ) : (
@@ -131,44 +118,21 @@ export function HomeQazaCard({
                 {toBanglaDigits(summary.totalRemainingWaqt)} ওয়াক্ত বাকি
               </span>
               {summary.estimatedCompletionLabelBn && (
-                <span
-                  className="inline-flex items-center gap-1 text-[11px]"
-                  style={{ color: 'var(--text-muted)' }}
-                >
+                <span className="inline-flex items-center gap-1 text-[11px] text-muted">
                   <CalendarClock className="w-3 h-3 shrink-0" />
                   <span>{summary.estimatedCompletionLabelBn}</span>
                 </span>
               )}
             </div>
           )}
-          <span
-            className="text-xs font-semibold tabular-nums shrink-0"
-            style={{ color: 'var(--accent)' }}
-          >
+          <span className="text-xs font-semibold tabular-nums shrink-0 text-accent">
             {toBanglaDigits(summary.progressPercent)}%
           </span>
         </div>
 
         <div className="space-y-1.5">
-          <div
-            className="h-[3px] w-full rounded-full overflow-hidden"
-            style={{
-              backgroundColor:
-                'color-mix(in srgb, var(--text-primary) 10%, transparent)',
-            }}
-          >
-            <div
-              className="h-full rounded-full transition-all duration-500"
-              style={{
-                width: `${summary.todayGoalPercent}%`,
-                backgroundColor: 'var(--accent)',
-              }}
-            />
-          </div>
-          <div
-            className="flex items-center justify-between text-[11px]"
-            style={{ color: 'var(--text-muted)' }}
-          >
+          <ProgressBar value={summary.todayGoalPercent} />
+          <div className="flex items-center justify-between text-[11px] text-muted">
             <span>
               আজকের লক্ষ্য: {toBanglaDigits(summary.todayCompleted)}/{toBanglaDigits(summary.dailyTargetWaqt)} ওয়াক্ত • মোট আদায় {toBanglaDigits(summary.totalCompletedWaqt)}
             </span>

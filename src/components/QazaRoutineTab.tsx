@@ -26,6 +26,7 @@ import {
 } from '../utils/qaza';
 import { QazaAddMissedSheet } from './QazaAddMissedSheet';
 import { useToast } from './ToastProvider';
+import { PillButton, ProgressBar } from './ui';
 
 interface QazaRoutineTabProps {
   todayKey: string;
@@ -56,37 +57,20 @@ export function QazaRoutineTab({
   if (!profile?.configured || !summary) {
     return (
       <div className="py-6 text-center space-y-4">
-        <div
-          className="w-11 h-11 mx-auto rounded-full flex items-center justify-center"
-          style={{
-            backgroundColor: 'var(--accent-soft)',
-            color: 'var(--accent)',
-          }}
-        >
+        <div className="w-11 h-11 mx-auto rounded-full flex items-center justify-center bg-accent-soft text-accent">
           <Calculator className="w-5 h-5" />
         </div>
         <div className="space-y-1.5">
           <h2 className="text-sm font-semibold">কাজা নামাজ সেটআপ করুন</h2>
-          <p
-            className="text-xs leading-relaxed max-w-xs mx-auto"
-            style={{ color: 'var(--text-secondary)' }}
-          >
+          <p className="text-xs leading-relaxed max-w-xs mx-auto text-secondary">
             বিগত ছুটে যাওয়া কাজা নামাজের হিসাব তৈরি করুন, তারপর প্রতিদিন এখান থেকেই সহজে আদায় চিহ্নিত করতে পারবেন।
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onOpenQazaDetails}
-          className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full text-xs font-semibold cursor-pointer transition-opacity active:opacity-85"
-          style={{
-            backgroundColor: 'var(--accent)',
-            color: 'var(--accent-text)',
-          }}
-        >
+        <PillButton onClick={onOpenQazaDetails} className="px-5 py-2.5">
           <Sparkles className="w-3.5 h-3.5" />
           <span>হিসাব সেটআপ করুন</span>
           <ArrowRight className="w-3.5 h-3.5" />
-        </button>
+        </PillButton>
       </div>
     );
   }
@@ -136,7 +120,7 @@ export function QazaRoutineTab({
 
   return (
     <div className="space-y-4">
-      {/* Open Editorial Progress Summary (Zero Outer Box) */}
+      {/* Open Editorial Progress Summary */}
       <div className="space-y-2.5">
         <div className="flex items-baseline justify-between gap-2">
           <div className="flex items-baseline gap-2 flex-wrap min-w-0">
@@ -144,10 +128,7 @@ export function QazaRoutineTab({
               আজ {toBanglaDigits(summary.todayCompleted)}/{toBanglaDigits(summary.dailyTargetWaqt)} ওয়াক্ত
             </span>
             {summary.estimatedCompletionLabelBn && (
-              <span
-                className="inline-flex items-center gap-1 text-[11px]"
-                style={{ color: 'var(--text-muted)' }}
-              >
+              <span className="inline-flex items-center gap-1 text-[11px] text-muted">
                 <CalendarClock className="w-3 h-3" />
                 <span>{summary.estimatedCompletionLabelBn}</span>
               </span>
@@ -156,71 +137,38 @@ export function QazaRoutineTab({
           <button
             type="button"
             onClick={onOpenQazaDetails}
-            className="inline-flex items-center gap-0.5 text-xs font-medium shrink-0 cursor-pointer transition-opacity active:opacity-70"
-            style={{ color: 'var(--accent)' }}
+            className="inline-flex items-center gap-0.5 text-xs font-medium shrink-0 cursor-pointer transition-opacity active:opacity-70 text-accent"
           >
             <span>বিস্তারিত</span>
             <ChevronRight className="w-3.5 h-3.5" />
           </button>
         </div>
 
-        {/* Ultra-Slim Progress Bar */}
         <div className="space-y-1.5">
-          <div
-            className="h-[3px] w-full rounded-full overflow-hidden"
-            style={{
-              backgroundColor:
-                'color-mix(in srgb, var(--text-primary) 10%, transparent)',
-            }}
-          >
-            <div
-              className="h-full rounded-full transition-all duration-500"
-              style={{
-                width: `${summary.todayGoalPercent}%`,
-                backgroundColor: 'var(--accent)',
-              }}
-            />
-          </div>
-          <div
-            className="flex items-center justify-between text-[11px]"
-            style={{ color: 'var(--text-muted)' }}
-          >
+          <ProgressBar value={summary.todayGoalPercent} />
+          <div className="flex items-center justify-between text-[11px] text-muted">
             <span>বাকি: {toBanglaDigits(summary.totalRemainingWaqt)} ওয়াক্ত</span>
             <span>মোট অগ্রগতি: {toBanglaDigits(summary.progressPercent)}%</span>
           </div>
         </div>
 
-        {/* Light Action Pills */}
         <div className="flex items-center gap-2 pt-1">
-          <button
-            type="button"
+          <PillButton
+            variant="primary"
             disabled={summary.totalRemainingWaqt === 0}
             onClick={() => void handleCompleteFullDay()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold cursor-pointer transition-opacity active:opacity-85 disabled:opacity-45"
-            style={{
-              backgroundColor: 'var(--accent)',
-              color: 'var(--accent-text)',
-            }}
           >
             <CheckCheck className="w-3.5 h-3.5 shrink-0" />
             <span>১ দিনের কাজা সম্পন্ন</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setAddMissedOpen(true)}
-            className="inline-flex items-center gap-1 px-3.5 py-2 rounded-full text-xs font-medium cursor-pointer transition-opacity active:opacity-75"
-            style={{
-              backgroundColor: 'var(--bg-surface)',
-              color: 'var(--text-secondary)',
-            }}
-          >
+          </PillButton>
+          <PillButton variant="subtle" onClick={() => setAddMissedOpen(true)}>
             <Plus className="w-3.5 h-3.5 shrink-0" />
             <span>কাজা যোগ</span>
-          </button>
+          </PillButton>
         </div>
       </div>
 
-      {/* Editorial Hairline List for Active Waqts (Matches Regular Routines) */}
+      {/* Editorial Hairline List for Active Waqts */}
       <div>
         {summary.activeWaqts.map((w) => {
           const rem = profile.remainingCounts[w.key] ?? 0;
@@ -230,40 +178,24 @@ export function QazaRoutineTab({
           return (
             <div
               key={w.key}
-              className="py-3 flex items-center justify-between gap-3"
-              style={{
-                borderTop:
-                  '1px solid color-mix(in srgb, var(--border-subtle) 65%, transparent)',
-              }}
+              className="py-3 flex items-center justify-between gap-3 sukoon-divider-top"
             >
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <span className="text-[15px] font-semibold leading-snug">
                     {w.labelBn}
                   </span>
-                  <span
-                    className="text-[11px]"
-                    style={{ color: 'var(--text-muted)' }}
-                  >
+                  <span className="text-[11px] text-muted">
                     {toBanglaDigits(w.rakat)} রাকাত
                   </span>
                   {doneToday > 0 && (
-                    <span
-                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-semibold tabular-nums"
-                      style={{
-                        backgroundColor: 'var(--accent-soft)',
-                        color: 'var(--accent)',
-                      }}
-                    >
+                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-semibold tabular-nums bg-accent-soft text-accent">
                       <Check className="w-2.5 h-2.5 stroke-[3]" />
                       +{toBanglaDigits(doneToday)}
                     </span>
                   )}
                 </div>
-                <div
-                  className="text-xs tabular-nums mt-0.5"
-                  style={{ color: 'var(--text-secondary)' }}
-                >
+                <div className="text-xs tabular-nums mt-0.5 text-secondary">
                   {toBanglaDigits(rem)} ওয়াক্ত বাকি
                 </div>
               </div>
@@ -275,29 +207,20 @@ export function QazaRoutineTab({
                     onClick={() => void handleUndoWaqt(w.key)}
                     title={`${w.labelBn} আজকের ১ ওয়াক্ত ফিরিয়ে আনুন`}
                     aria-label={`${w.labelBn} আজকের ১ ওয়াক্ত ফিরিয়ে আনুন`}
-                    className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer transition-opacity active:opacity-70"
-                    style={{
-                      backgroundColor: 'var(--bg-surface)',
-                      color: 'var(--text-secondary)',
-                    }}
+                    className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer transition-opacity active:opacity-70 bg-surface text-secondary"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                   </button>
                 )}
-                <button
-                  type="button"
+                <PillButton
+                  variant={disabled ? 'subtle' : 'soft'}
+                  size="sm"
                   disabled={disabled}
                   onClick={() => void handleCompleteWaqt(w.key)}
-                  className="px-3.5 py-1.5 rounded-full text-xs font-semibold shrink-0 cursor-pointer transition-all active:scale-95 disabled:opacity-40 disabled:cursor-default"
-                  style={{
-                    backgroundColor: disabled
-                      ? 'var(--bg-surface)'
-                      : 'var(--accent-soft)',
-                    color: disabled ? 'var(--text-muted)' : 'var(--accent)',
-                  }}
+                  className="active:scale-95"
                 >
                   আদায় (-১)
-                </button>
+                </PillButton>
               </div>
             </div>
           );

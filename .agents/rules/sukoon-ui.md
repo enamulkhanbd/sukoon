@@ -5,9 +5,10 @@ Apply these rules whenever creating or editing React components in `src/componen
 1. **Follow `DESIGN.md` (Plain Open Editorial):**
    - Do not wrap sections, welcome states, stats, or list rows in bordered card boxes (`rounded-2xl border` / `rounded-3xl border`).
    - Use open canvas spacing (`space-y-5` / `space-y-6`) and subtle hairline dividers (`1px solid color-mix(in srgb, var(--border-subtle) 65%, transparent)`).
-2. **Theme Tokens Only:**
-   - Use CSS variables from `src/index.css` (`--bg-page`, `--bg-surface`, `--bg-elevated`, `--border-subtle`, `--text-primary`, `--text-secondary`, `--text-muted`, `--accent`, `--accent-soft`, `--accent-text`, `--gold`, `--danger`).
-   - Never use `divide-y` with an inline `borderColor` — render explicit `borderTop` on child rows or `<div className="h-px" style={{ backgroundColor: 'var(--border-subtle)' }} />`.
+2. **Token Utilities & Primitives First:**
+   - Prefer Tailwind v4 `@theme inline` token utilities from `src/styles/tokens.css` (`bg-page`, `bg-surface`, `bg-elevated`, `border-subtle`, `text-primary`, `text-secondary`, `text-muted`, `bg-accent`, `bg-accent-soft`, `text-accent`, `text-accent-text`, `bg-gold-soft`, `text-gold`, `bg-danger`, `text-danger`, `sukoon-divider-top`, `sukoon-divider-soft-top`, `sukoon-hairline`) over verbose inline `style={{ ... }}`.
+   - Reuse `Section`, `ListRow`, `ProgressBar`, `PillButton`, `Switch`, and `BottomSheet` from `src/components/ui`.
+   - Never use `divide-y` with an inline `borderColor`.
 3. **Standard Chrome & Motion:**
    - Use `TopBar` (`rightActions` prop), `UnderlineTabs`, and `useBottomSheet` (`sheet.panelTransform` + `{...sheet.dragHandleProps}`) from `src/components/NavigationChrome.tsx`.
    - Use `h-[3px]` slim progress bars.

@@ -21,25 +21,28 @@ Sukoon's visual identity is **calm, editorial, paper-inspired, and distraction-f
 
 ---
 
-## 2. Theme System (3 Themes × Light/Dark)
+## 2. Tokenized Theme System (`src/styles/tokens.css` + `src/index.css`)
 
-Defined in `src/index.css` via `[data-theme="paper" | "olive" | "sky"]` and dark mode variants. **Always use CSS variables, never hardcoded hex colors.**
+Sukoon uses a 3-tier token architecture across 3 themes (`paper`, `olive`, `sky`) × Light/Dark modes. **Always use Tailwind v4 token utilities (`@theme inline` in `src/styles/tokens.css`) or CSS variables — never hardcoded hex colors.**
 
-| Token | Role |
-| --- | --- |
-| `--bg-page` | Main open canvas background |
-| `--bg-surface` | Soft secondary surface (inputs, secondary pills, sheet list groups) |
-| `--bg-elevated` | Modals, bottom sheets, active toggle thumb |
-| `--border-subtle` | Hairline dividers & input borders |
-| `--text-primary` | Primary headings & body |
-| `--text-secondary` | Supporting copy & secondary labels |
-| `--text-muted` | Metadata, hints, rakat counts, dates |
-| `--accent` / `--accent-soft` / `--accent-text` | Primary actions, active tabs, progress bars, positive badges |
-| `--gold` / `--gold-soft` | Streaks (`টানা X দিন`), subtle highlights |
-| `--danger` / `--danger-soft` | Destructive actions (Delete/Reset) & major sin warnings |
+| CSS Variable | Tailwind v4 Utility | Role |
+| --- | --- | --- |
+| `--bg-page` | `bg-page` | Main open canvas background |
+| `--bg-surface` | `bg-surface` | Soft secondary surface (inputs, secondary pills, sheet groups) |
+| `--bg-elevated` | `bg-elevated` | Modals, bottom sheets, active toggle thumb |
+| `--border-subtle` | `border-subtle` / `bg-subtle` | Hairline dividers & input borders |
+| `--text-primary` | `text-primary` | Primary headings & body |
+| `--text-secondary` | `text-secondary` | Supporting copy & secondary labels |
+| `--text-muted` | `text-muted` | Metadata, hints, rakat counts, dates |
+| `--accent` / `--accent-soft` / `--accent-text` | `bg-accent` / `bg-accent-soft` / `text-accent` / `text-accent-text` | Primary actions, active tabs, progress bars, positive badges |
+| `--gold` / `--gold-soft` | `bg-gold` / `bg-gold-soft` / `text-gold` | Streaks (`টানা X দিন`), subtle highlights |
+| `--danger` / `--danger-soft` | `bg-danger` / `bg-danger-soft` / `text-danger` | Destructive actions (Delete/Reset) & major sin warnings |
 
-### Known Tailwind v4 Pitfall
-- **NEVER use `divide-y` with inline `style={{ borderColor: 'var(--border-subtle)' }}`** — `divide-y` colors children using `currentColor` (dark text), producing harsh black lines. Use explicit child `borderTop` or `<div className="h-px mx-4" style={{ backgroundColor: 'var(--border-subtle)' }} />`.
+### Hairline & Semantic Helpers (`src/styles/tokens.css`)
+- `.sukoon-divider-top`: `1px solid var(--divider-hairline)` (section top divider)
+- `.sukoon-divider-soft-top`: `1px solid var(--divider-soft)` (list row top divider)
+- `.sukoon-hairline`: `1px` full-width divider line (`bg` = `--border-subtle`)
+- **NEVER use `divide-y` with inline `style={{ borderColor: 'var(--border-subtle)' }}`** — use `sukoon-divider-soft-top`, `sukoon-hairline`, or `ListRow` (`divided`).
 
 ---
 
@@ -58,12 +61,19 @@ Defined in `src/index.css` via `[data-theme="paper" | "olive" | "sky"]` and dark
 
 ## 4. Standard UI Primitives
 
-Reuse existing primitives from `src/components/NavigationChrome.tsx` and `src/components/ToastProvider.tsx`:
+Reuse existing primitives from `src/components/ui/`, `src/components/NavigationChrome.tsx`, and `src/components/ToastProvider.tsx`:
 
+### Editorial Primitives (`src/components/ui/index.ts`)
+- **`<Section title badge rightAction divided />`:** Plain editorial section with optional top hairline divider (`sukoon-divider-top`).
+- **`<ListRow leading title subtitle trailing divided danger onClick />`:** Hairline-separated plain row (zero outer card box).
+- **`<ProgressBar value={0..100} />`:** Unified `3px` slim progress bar (`--progress-height`, `--progress-track`, `bg-accent`).
+- **`<PillButton variant="primary|soft|subtle|danger" size="sm|md" />`:** Standardized pill actions.
+- **`<Switch checked onChange ariaLabel />`:** Accessible token-aware toggle switch.
+- **`<BottomSheet open onClose title subtitle icon footer />`:** Standardized wrapper over `useBottomSheet` with drag handle, scrollable body, and sticky footer.
+
+### Navigation & Feedback Chrome
 - **`TopBar`:** Full-page sub-views (`/qaza`, `/tazkiyah`, `/settings`, `/ramadan`). Uses `title`, `onBack`, and `rightActions` (NOT `right`).
 - **`UnderlineTabs`:** Section switcher inside main tabs (e.g., `RoutinesView`).
-- **`useBottomSheet(open, onClose)`:** Native drag-to-dismiss bottom sheets. Always bind `ref={sheet.panelRef}`, `transform: sheet.panelTransform`, and `{...sheet.dragHandleProps}` on the header.
-- **Progress Bars:** Ultra-slim `h-[3px] rounded-full` with track `color-mix(in srgb, var(--text-primary) 10%, transparent)` and fill `var(--accent)`.
 - **Undo & Safety UX:**
   - Any 1-tap logging or decrement action MUST fire a 5-second Undo toast via `toast.showToast(msg, { variant: 'success', durationMs: 5000, action: { label: 'ফিরিয়ে আনুন', onClick } })`.
   - Keep a quiet inline Undo (`RotateCcw`) option for same-day items so users can recover even after a toast dismisses.

@@ -1228,10 +1228,7 @@ export function StatsDashboard({ settings, onOpenQaza }: StatsDashboardProps) {
             )}
           </div>
 
-          <div
-            className="rounded-2xl p-4 space-y-3"
-            style={{ backgroundColor: 'var(--bg-surface)' }}
-          >
+          <div className="space-y-3">
             <div className="grid grid-cols-3 gap-2 text-center">
               <div>
                 <div

@@ -108,25 +108,19 @@ export function QazaView({ settings, onBack, onOpenQazaRoutine }: QazaViewProps)
         }
       />
 
-      <div className="max-w-2xl mx-auto px-4 pt-3 space-y-5">
+      <div className="max-w-2xl mx-auto px-5 pt-4 space-y-6">
         {!profile?.configured || !summary ? (
-          /* Unconfigured Welcome State */
-          <div className="space-y-4 pt-4">
-            <div
-              className="rounded-3xl p-6 border text-center space-y-4"
-              style={{
-                backgroundColor: 'var(--bg-elevated)',
-                borderColor: 'var(--border-subtle)',
-              }}
-            >
+          /* Plain Open Editorial Welcome State (Zero Cards/Boxes) */
+          <div className="space-y-6 pt-4">
+            <div className="text-center space-y-3">
               <div
-                className="w-14 h-14 mx-auto rounded-2xl flex items-center justify-center"
+                className="w-12 h-12 mx-auto rounded-full flex items-center justify-center"
                 style={{
                   backgroundColor: 'var(--accent-soft)',
                   color: 'var(--accent)',
                 }}
               >
-                <Calculator className="w-7 h-7" />
+                <Calculator className="w-6 h-6" />
               </div>
               <div className="space-y-1.5">
                 <h1 className="text-lg font-bold">কাজা নামাজের সহজ হিসাব</h1>
@@ -138,45 +132,23 @@ export function QazaView({ settings, onBack, onOpenQazaRoutine }: QazaViewProps)
                 </p>
               </div>
 
-              <div className="grid grid-cols-3 gap-2 pt-1 text-left">
-                {[
-                  { title: 'স্মার্ট হিসাব', desc: 'বছর/বয়স ও মিস % থেকে অটো ক্যালকুলেশন' },
-                  { title: 'আনুমানিক তারিখ', desc: 'দৈনিক লক্ষ্য অনুযায়ী শেষ হওয়ার রোডম্যাপ' },
-                  { title: 'ক্লাউড ব্যাকআপ', desc: 'জিমেইল সিঙ্কে হিসাব সবসময় নিরাপদ' },
-                ].map((item) => (
-                  <div
-                    key={item.title}
-                    className="p-3 rounded-2xl"
-                    style={{ backgroundColor: 'var(--bg-surface)' }}
-                  >
-                    <div className="text-[11px] font-semibold">{item.title}</div>
-                    <p
-                      className="text-[10px] mt-1 leading-snug"
-                      style={{ color: 'var(--text-muted)' }}
-                    >
-                      {item.desc}
-                    </p>
-                  </div>
-                ))}
-              </div>
-
               <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-2.5">
                 <button
                   type="button"
                   onClick={() => setSetupOpen(true)}
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full text-xs font-semibold cursor-pointer transition-opacity active:opacity-85"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-full text-xs font-semibold cursor-pointer transition-opacity active:opacity-85"
                   style={{
                     backgroundColor: 'var(--accent)',
                     color: 'var(--accent-text)',
                   }}
                 >
-                  <Sparkles className="w-4 h-4" />
+                  <Sparkles className="w-3.5 h-3.5" />
                   <span>কাজা হিসাব শুরু করুন</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setAddMissedOpen(true)}
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-5 py-3 rounded-full text-xs font-semibold cursor-pointer"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-full text-xs font-medium cursor-pointer transition-opacity active:opacity-75"
                   style={{
                     backgroundColor: 'var(--bg-surface)',
                     color: 'var(--text-primary)',
@@ -188,42 +160,56 @@ export function QazaView({ settings, onBack, onOpenQazaRoutine }: QazaViewProps)
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setFiqhInfoOpen(true)}
-              className="w-full p-3.5 rounded-2xl border flex items-center justify-between text-left cursor-pointer"
+            {/* Plain Feature List */}
+            <div
+              className="pt-4 space-y-3"
               style={{
-                backgroundColor: 'var(--bg-surface)',
-                borderColor: 'var(--border-subtle)',
+                borderTop:
+                  '1px solid color-mix(in srgb, var(--border-subtle) 65%, transparent)',
               }}
             >
-              <div className="flex items-center gap-2.5">
-                <BookOpen className="w-4 h-4" style={{ color: 'var(--accent)' }} />
-                <div>
-                  <div className="text-xs font-semibold">কাজা নামাজের জরুরি মাসআলা</div>
-                  <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                    কোন নামাজের কাজা হয় ও নিষিদ্ধ ৩ ওয়াক্ত জেনে নিন
+              {[
+                {
+                  title: 'স্মার্ট ক্যালকুলেটর',
+                  desc: 'বছর/বয়স, মিস % এবং নারীদের ওজর বাদ দিয়ে অটো হিসাব',
+                },
+                {
+                  title: 'আনুমানিক শেষের তারিখ',
+                  desc: 'দৈনিক লক্ষ্য অনুযায়ী শেষ হওয়ার রোডম্যাপ',
+                },
+                {
+                  title: 'ক্লাউড ব্যাকআপ',
+                  desc: 'জিমেইল সিঙ্কে আপনার হিসাব সবসময় নিরাপদ',
+                },
+              ].map((item) => (
+                <div key={item.title} className="flex items-start gap-2.5">
+                  <span
+                    className="w-1.5 h-1.5 rounded-full mt-1.5 shrink-0"
+                    style={{ backgroundColor: 'var(--accent)' }}
+                  />
+                  <div>
+                    <div className="text-xs font-semibold">{item.title}</div>
+                    <p
+                      className="text-[11px] leading-snug mt-0.5"
+                      style={{ color: 'var(--text-muted)' }}
+                    >
+                      {item.desc}
+                    </p>
                   </div>
                 </div>
-              </div>
-              <Info className="w-4 h-4" style={{ color: 'var(--text-muted)' }} />
-            </button>
+              ))}
+            </div>
           </div>
         ) : (
-          /* Configured Full Dashboard */
+          /* Configured Plain Editorial Dashboard (Zero Cards/Boxes) */
           <>
-            {/* 1. Hero Progress & ETA Card */}
-            <section
-              className="rounded-2xl p-4 space-y-3.5"
-              style={{
-                backgroundColor: 'var(--bg-surface)',
-              }}
-            >
+            {/* 1. Open Progress & ETA Summary */}
+            <section className="space-y-3">
               <div className="flex items-start justify-between gap-3">
-                <div className="space-y-1">
+                <div className="space-y-0.5">
                   <span
-                    className="text-[11px] font-semibold"
-                    style={{ color: 'var(--accent)' }}
+                    className="text-[11px] font-medium"
+                    style={{ color: 'var(--text-muted)' }}
                   >
                     মোট বাকি কাজা নামাজ
                   </span>
@@ -240,20 +226,17 @@ export function QazaView({ settings, onBack, onOpenQazaRoutine }: QazaViewProps)
                   </div>
                 </div>
                 <span
-                  className="px-2.5 py-1 rounded-full text-xs font-bold tabular-nums shrink-0"
-                  style={{
-                    backgroundColor: 'var(--accent-soft)',
-                    color: 'var(--accent)',
-                  }}
+                  className="text-sm font-bold tabular-nums shrink-0"
+                  style={{ color: 'var(--accent)' }}
                 >
                   {toBanglaDigits(summary.progressPercent)}%
                 </span>
               </div>
 
-              {/* Overall Progress Bar */}
+              {/* Ultra-Slim Overall Progress Bar */}
               <div className="space-y-1.5">
                 <div
-                  className="h-2 w-full rounded-full overflow-hidden"
+                  className="h-[3px] w-full rounded-full overflow-hidden"
                   style={{
                     backgroundColor:
                       'color-mix(in srgb, var(--text-primary) 10%, transparent)',
@@ -280,13 +263,10 @@ export function QazaView({ settings, onBack, onOpenQazaRoutine }: QazaViewProps)
                 </div>
               </div>
 
-              {/* Hopeful ETA Banner */}
-              <div
-                className="rounded-2xl px-3.5 py-2.5 flex items-center gap-2.5"
-                style={{ backgroundColor: 'var(--bg-surface)' }}
-              >
+              {/* Plain ETA Line */}
+              <div className="flex items-start gap-2 pt-0.5">
                 <CalendarClock
-                  className="w-4 h-4 shrink-0"
+                  className="w-3.5 h-3.5 shrink-0 mt-0.5"
                   style={{ color: 'var(--accent)' }}
                 />
                 {summary.totalRemainingWaqt === 0 ? (
@@ -307,39 +287,44 @@ export function QazaView({ settings, onBack, onOpenQazaRoutine }: QazaViewProps)
                   </p>
                 )}
               </div>
+
+              {/* Light Action Pills */}
+              <div className="flex items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={onOpenQazaRoutine}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold cursor-pointer transition-opacity active:opacity-85"
+                  style={{
+                    backgroundColor: 'var(--accent)',
+                    color: 'var(--accent-text)',
+                  }}
+                >
+                  <span>আজকের কাজা আদায় করুন</span>
+                  <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAddMissedOpen(true)}
+                  className="inline-flex items-center gap-1 px-3.5 py-2 rounded-full text-xs font-medium cursor-pointer transition-opacity active:opacity-75"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    color: 'var(--text-secondary)',
+                  }}
+                >
+                  <Plus className="w-3.5 h-3.5 shrink-0" />
+                  <span>নতুন কাজা যোগ</span>
+                </button>
+              </div>
             </section>
 
-            {/* 2. Primary Navigation & Add Missed Actions */}
-            <section className="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={onOpenQazaRoutine}
-                className="flex items-center justify-center gap-1.5 py-3 px-3 rounded-2xl text-xs font-semibold cursor-pointer transition-opacity active:opacity-85"
-                style={{
-                  backgroundColor: 'var(--accent)',
-                  color: 'var(--accent-text)',
-                }}
-              >
-                <span>আজকের কাজা আদায় করুন</span>
-                <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setAddMissedOpen(true)}
-                className="flex items-center justify-center gap-1.5 py-3 px-3 rounded-2xl text-xs font-semibold cursor-pointer border transition-opacity active:opacity-80"
-                style={{
-                  backgroundColor: 'var(--bg-elevated)',
-                  color: 'var(--text-primary)',
-                  borderColor: 'var(--border-subtle)',
-                }}
-              >
-                <Plus className="w-4 h-4 shrink-0" style={{ color: 'var(--gold)' }} />
-                <span>নতুন কাজা যোগ করুন</span>
-              </button>
-            </section>
-
-            {/* 3. Per-Waqt Remaining Breakdown (Read-Only Overview) */}
-            <section className="space-y-2.5">
+            {/* 2. Per-Waqt Remaining Breakdown (Plain Hairline List) */}
+            <section
+              className="pt-5 space-y-2"
+              style={{
+                borderTop:
+                  '1px solid color-mix(in srgb, var(--border-subtle) 65%, transparent)',
+              }}
+            >
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-semibold">ওয়াক্ত অনুযায়ী বাকি হিসাব</h2>
                 <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
@@ -347,72 +332,70 @@ export function QazaView({ settings, onBack, onOpenQazaRoutine }: QazaViewProps)
                 </span>
               </div>
 
-              <div className="grid grid-cols-3 gap-2">
-                {summary.activeWaqts.map((w) => {
+              <div>
+                {summary.activeWaqts.map((w, idx) => {
                   const rem = profile.remainingCounts[w.key] ?? 0;
                   const doneToday = todayByWaqt[w.key] ?? 0;
 
                   return (
                     <div
                       key={w.key}
-                      className="rounded-2xl p-3 text-center space-y-0.5"
-                      style={{
-                        backgroundColor:
-                          doneToday > 0
-                            ? 'var(--accent-soft)'
-                            : 'var(--bg-surface)',
-                      }}
+                      className="py-2.5 flex items-center justify-between gap-3"
+                      style={
+                        idx > 0
+                          ? {
+                              borderTop:
+                                '1px solid color-mix(in srgb, var(--border-subtle) 55%, transparent)',
+                            }
+                          : undefined
+                      }
                     >
-                      <div className="text-xs font-semibold">{w.labelBn}</div>
-                      <div className="text-base font-bold tabular-nums leading-tight">
-                        {toBanglaDigits(rem)}
-                      </div>
-                      <div
-                        className="text-[10px]"
-                        style={{ color: 'var(--text-muted)' }}
-                      >
-                        {toBanglaDigits(w.rakat)} রাকাত
-                      </div>
-                      {doneToday > 0 && (
-                        <div
-                          className="inline-flex items-center gap-0.5 text-[10px] font-semibold tabular-nums pt-0.5"
-                          style={{ color: 'var(--accent)' }}
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-sm font-medium">{w.labelBn}</span>
+                        <span
+                          className="text-[11px]"
+                          style={{ color: 'var(--text-muted)' }}
                         >
-                          <Check className="w-2.5 h-2.5 stroke-[3]" />
-                          আজ +{toBanglaDigits(doneToday)}
-                        </div>
-                      )}
+                          {toBanglaDigits(w.rakat)} রাকাত
+                        </span>
+                        {doneToday > 0 && (
+                          <span
+                            className="inline-flex items-center gap-0.5 text-[10px] font-semibold tabular-nums"
+                            style={{ color: 'var(--accent)' }}
+                          >
+                            <Check className="w-2.5 h-2.5 stroke-[3]" />
+                            আজ +{toBanglaDigits(doneToday)}
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-sm font-semibold tabular-nums">
+                        {toBanglaDigits(rem)}
+                      </span>
                     </div>
                   );
                 })}
               </div>
             </section>
 
-            {/* 4. Recent Daily Qaza Log */}
-            <section className="space-y-2.5">
+            {/* 3. Recent Daily Qaza Log (Plain Hairline List) */}
+            <section
+              className="pt-5 space-y-2"
+              style={{
+                borderTop:
+                  '1px solid color-mix(in srgb, var(--border-subtle) 65%, transparent)',
+              }}
+            >
               <div className="flex items-center gap-2">
                 <History className="w-4 h-4" style={{ color: 'var(--text-secondary)' }} />
                 <h2 className="text-sm font-semibold">সাম্প্রতিক আদায়ের লগ</h2>
               </div>
 
               {recentQazaLogs.length === 0 ? (
-                <div
-                  className="rounded-2xl p-4 text-center text-xs"
-                  style={{
-                    backgroundColor: 'var(--bg-surface)',
-                    color: 'var(--text-muted)',
-                  }}
-                >
+                <p className="py-2 text-xs" style={{ color: 'var(--text-muted)' }}>
                   কাজা আদায় শুরু করলে এখানে প্রতিদিনের লগ দেখা যাবে।
-                </div>
+                </p>
               ) : (
-                <div
-                  className="rounded-2xl border overflow-hidden"
-                  style={{
-                    backgroundColor: 'var(--bg-elevated)',
-                    borderColor: 'var(--border-subtle)',
-                  }}
-                >
+                <div>
                   {recentQazaLogs.map((log, idx) => {
                     const byWaqt = log.qazaByWaqt ?? {};
                     const chips = (Object.entries(byWaqt) as Array<[QazaWaqtKey, number]>).filter(
@@ -421,10 +404,13 @@ export function QazaView({ settings, onBack, onOpenQazaRoutine }: QazaViewProps)
                     return (
                       <div
                         key={log.date}
-                        className="px-3.5 py-2.5 flex items-center justify-between gap-2"
+                        className="py-2.5 flex items-center justify-between gap-2"
                         style={
                           idx > 0
-                            ? { borderTop: '1px solid var(--border-subtle)' }
+                            ? {
+                                borderTop:
+                                  '1px solid color-mix(in srgb, var(--border-subtle) 55%, transparent)',
+                              }
                             : undefined
                         }
                       >
@@ -449,11 +435,8 @@ export function QazaView({ settings, onBack, onOpenQazaRoutine }: QazaViewProps)
                           )}
                         </div>
                         <span
-                          className="px-2.5 py-1 rounded-full text-[11px] font-semibold tabular-nums shrink-0"
-                          style={{
-                            backgroundColor: 'var(--accent-soft)',
-                            color: 'var(--accent)',
-                          }}
+                          className="text-xs font-semibold tabular-nums shrink-0"
+                          style={{ color: 'var(--accent)' }}
                         >
                           {toBanglaDigits(log.qazaCompletedCount ?? 0)} ওয়াক্ত
                         </span>
@@ -464,16 +447,19 @@ export function QazaView({ settings, onBack, onOpenQazaRoutine }: QazaViewProps)
               )}
             </section>
 
-            {/* 5. Clean Management & Settings Section */}
-            <section className="space-y-2.5">
+            {/* 4. Plain Management & Settings List */}
+            <section
+              className="pt-5 space-y-2"
+              style={{
+                borderTop:
+                  '1px solid color-mix(in srgb, var(--border-subtle) 65%, transparent)',
+              }}
+            >
               <h2 className="text-sm font-semibold">হিসাব ও সেটিংস</h2>
 
-              <div
-                className="rounded-2xl overflow-hidden"
-                style={{ backgroundColor: 'var(--bg-surface)' }}
-              >
+              <div>
                 {/* Daily Target Row */}
-                <div className="px-4 py-3.5 flex items-center justify-between gap-2">
+                <div className="py-3 flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-2 text-xs font-medium">
                     <Settings2 className="w-4 h-4 shrink-0" style={{ color: 'var(--accent)' }} />
                     দৈনিক লক্ষ্য
@@ -491,7 +477,7 @@ export function QazaView({ settings, onBack, onOpenQazaRoutine }: QazaViewProps)
                             backgroundColor:
                               profile.dailyTargetWaqt === val
                                 ? 'var(--accent)'
-                                : 'var(--bg-elevated)',
+                                : 'var(--bg-surface)',
                             color:
                               profile.dailyTargetWaqt === val
                                 ? 'var(--accent-text)'
@@ -505,16 +491,15 @@ export function QazaView({ settings, onBack, onOpenQazaRoutine }: QazaViewProps)
                   </div>
                 </div>
 
-                <div
-                  className="h-px mx-4"
-                  style={{ backgroundColor: 'var(--border-subtle)' }}
-                />
-
                 {/* Edit Qaza Setup Row */}
                 <button
                   type="button"
                   onClick={() => setSetupOpen(true)}
-                  className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer transition-opacity active:opacity-75"
+                  className="w-full py-3 flex items-center justify-between gap-3 text-left cursor-pointer transition-opacity active:opacity-70"
+                  style={{
+                    borderTop:
+                      '1px solid color-mix(in srgb, var(--border-subtle) 55%, transparent)',
+                  }}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <Edit3 className="w-4 h-4 shrink-0" style={{ color: 'var(--accent)' }} />
@@ -528,16 +513,15 @@ export function QazaView({ settings, onBack, onOpenQazaRoutine }: QazaViewProps)
                   <ChevronRight className="w-4 h-4 shrink-0" style={{ color: 'var(--text-muted)' }} />
                 </button>
 
-                <div
-                  className="h-px mx-4"
-                  style={{ backgroundColor: 'var(--border-subtle)' }}
-                />
-
                 {/* Fiqh Reference Row */}
                 <button
                   type="button"
                   onClick={() => setFiqhInfoOpen(true)}
-                  className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer transition-opacity active:opacity-75"
+                  className="w-full py-3 flex items-center justify-between gap-3 text-left cursor-pointer transition-opacity active:opacity-70"
+                  style={{
+                    borderTop:
+                      '1px solid color-mix(in srgb, var(--border-subtle) 55%, transparent)',
+                  }}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <BookOpen className="w-4 h-4 shrink-0" style={{ color: 'var(--text-secondary)' }} />
@@ -551,16 +535,15 @@ export function QazaView({ settings, onBack, onOpenQazaRoutine }: QazaViewProps)
                   <ChevronRight className="w-4 h-4 shrink-0" style={{ color: 'var(--text-muted)' }} />
                 </button>
 
-                <div
-                  className="h-px mx-4"
-                  style={{ backgroundColor: 'var(--border-subtle)' }}
-                />
-
                 {/* Delete / Reset Row */}
                 <button
                   type="button"
                   onClick={() => setConfirmResetOpen(true)}
-                  className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer transition-opacity active:opacity-75"
+                  className="w-full py-3 flex items-center justify-between gap-3 text-left cursor-pointer transition-opacity active:opacity-70"
+                  style={{
+                    borderTop:
+                      '1px solid color-mix(in srgb, var(--border-subtle) 55%, transparent)',
+                  }}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <Trash2 className="w-4 h-4 shrink-0" style={{ color: 'var(--danger)' }} />

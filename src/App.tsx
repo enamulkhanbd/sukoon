@@ -9,6 +9,7 @@ import { FastingScheduleView } from './components/FastingScheduleView';
 import { GlobalSearchOverlay } from './components/GlobalSearchOverlay';
 import { HomeView } from './components/HomeView';
 import { ProfileView, type ProfileSection } from './components/ProfileView';
+import { PwaInstallPrompt } from './components/PwaInstallPrompt';
 import { QazaView } from './components/QazaView';
 import { ReaderView } from './components/ReaderView';
 import { RoutineDetailView } from './components/RoutineDetailView';
@@ -1036,6 +1037,8 @@ export function App() {
       {!hidesBottomNav(route) && (
         <BottomNav activeTab={activeTab} onChange={handleTabChange} />
       )}
+
+      {dbReady && <PwaInstallPrompt hasBottomNav={!hidesBottomNav(route)} />}
 
       {globalOverlays}
     </div>

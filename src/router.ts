@@ -1,4 +1,5 @@
 import type { AppTab } from './components/BottomNav';
+import { ASMA_MAP } from './data/asmaUlHusna';
 import { SURAH_MAP } from './data/surahs';
 import { TAZKIYAH_ITEM_MAP } from './data/tazkiyahGuide';
 import { getCatalogSnapshot } from './services/catalogSnapshot';
@@ -20,6 +21,7 @@ export type AdminSection =
 export type DuaSubTabRoute = 'custom';
 export type RoutineSubTabRoute = 'qaza';
 export type TazkiyahTabRoute = 'virtues' | 'sins' | 'saved';
+export type AsmaTabRoute = 'all' | 'memorized' | 'saved';
 
 export type AppRoute =
   | {
@@ -34,6 +36,7 @@ export type AppRoute =
   | { type: 'ramadan' }
   | { type: 'qaza' }
   | { type: 'tazkiyah'; tab?: TazkiyahTabRoute; focusItemId?: string }
+  | { type: 'asma'; tab?: AsmaTabRoute; focusId?: string }
   | { type: 'settings' }
   | { type: 'admin'; section: AdminSection }
   | { type: 'routineDetail'; routineId: string }
@@ -139,6 +142,20 @@ export function parseRoute(
       type: 'tazkiyah',
       ...(tab ? { tab } : {}),
       ...(focusItem ? { focusItemId: focusItem } : {}),
+    };
+  }
+  if (path === '/asma' || path === '/names') {
+    const rawTab = params.get('tab');
+    const rawItem = params.get('item');
+    const focusId = rawItem && ASMA_MAP[rawItem] ? rawItem : undefined;
+    const tab: AsmaTabRoute | undefined =
+      rawTab === 'all' || rawTab === 'memorized' || rawTab === 'saved'
+        ? rawTab
+        : undefined;
+    return {
+      type: 'asma',
+      ...(tab ? { tab } : {}),
+      ...(focusId ? { focusId } : {}),
     };
   }
   if (path === '/admin') {
@@ -299,6 +316,17 @@ export function buildPath(route: AppRoute): string {
       const queryStr = qs.toString();
       return queryStr ? `/tazkiyah?${queryStr}` : '/tazkiyah';
     }
+    case 'asma': {
+      const qs = new URLSearchParams();
+      if (route.tab && route.tab !== 'all') {
+        qs.set('tab', route.tab);
+      }
+      if (route.focusId) {
+        qs.set('item', route.focusId);
+      }
+      const queryStr = qs.toString();
+      return queryStr ? `/asma?${queryStr}` : '/asma';
+    }
     case 'settings':
       return '/settings';
     case 'admin': {
@@ -328,6 +356,7 @@ export function hidesBottomNav(route: AppRoute): boolean {
     route.type === 'ramadan' ||
     route.type === 'qaza' ||
     route.type === 'tazkiyah' ||
+    route.type === 'asma' ||
     route.type === 'settings' ||
     route.type === 'admin' ||
     route.type === 'routineDetail' ||

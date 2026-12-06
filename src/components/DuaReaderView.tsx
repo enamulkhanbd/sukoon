@@ -44,6 +44,7 @@ import {
 } from './NavigationChrome';
 import { TasbihCounterSheet } from './TasbihCounterSheet';
 import { useToast } from './ToastProvider';
+import { ConfirmDialog, PillButton } from './ui';
 
 type ActiveCounterTarget =
   | { mode: 'single' }
@@ -552,7 +553,7 @@ export function DuaReaderView({
           onClick={() =>
             onOpenQuranRef(dua.quranRef!.surahId, dua.quranRef!.startAyah)
           }
-          className="inline-flex items-center gap-1 font-semibold cursor-pointer"
+          className="inline-flex items-center gap-1 min-h-[38px] sm:min-h-0 py-1 sm:py-0 text-sm sm:text-xs font-semibold cursor-pointer"
           style={{ color: 'var(--accent)' }}
         >
           <BookOpen className="w-3.5 h-3.5" />
@@ -706,7 +707,7 @@ export function DuaReaderView({
       <main className="max-w-2xl mx-auto px-5 pt-5 space-y-7">
         {/* Editorial Context Row */}
         <div
-          className="pb-3.5 border-b flex items-center justify-between gap-2 flex-wrap text-xs"
+          className="pb-3.5 border-b flex items-center justify-between gap-2 flex-wrap text-[13px] sm:text-xs"
           style={{ borderColor: 'var(--border-subtle)' }}
         >
           <span style={{ color: 'var(--text-secondary)' }}>
@@ -718,7 +719,7 @@ export function DuaReaderView({
                 : chapter?.titleBangla || 'দুআ ও জিকির')}
           </span>
           <span
-            className="text-[11px] font-medium px-2.5 py-0.5 rounded-full shrink-0"
+            className="text-xs sm:text-[11px] font-medium px-2.5 py-0.5 rounded-full shrink-0"
             style={{
               backgroundColor: 'var(--accent-soft)',
               color: 'var(--accent)',
@@ -750,14 +751,14 @@ export function DuaReaderView({
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span
-                        className="text-xs font-medium leading-snug"
+                        className="text-sm sm:text-xs font-medium leading-snug"
                         style={{ color: partDone ? 'var(--accent)' : 'var(--text-secondary)' }}
                       >
                         অংশ {toBanglaDigits(idx + 1)}
                         {part.labelBangla ? ` • ${part.labelBangla}` : ''}
                       </span>
                       <span
-                        className="text-[11px] font-medium px-2.5 py-0.5 rounded-full shrink-0"
+                        className="text-xs sm:text-[11px] font-medium px-2.5 py-0.5 rounded-full shrink-0"
                         style={{
                           backgroundColor: 'var(--bg-surface)',
                           color: 'var(--accent)',
@@ -816,11 +817,11 @@ export function DuaReaderView({
                   }}
                 >
                   <div className="min-w-0">
-                    <div className="text-xs font-medium">
+                    <div className="text-sm sm:text-xs font-medium">
                       {isStandaloneMarkedToday ? 'আজ পড়া হয়েছে' : 'আজকের আমল'}
                     </div>
                     <div
-                      className="text-[11px]"
+                      className="text-[13px] sm:text-[11px]"
                       style={{ color: 'var(--text-secondary)' }}
                     >
                       {isStandaloneMarkedToday
@@ -828,24 +829,17 @@ export function DuaReaderView({
                         : 'দুআটি পড়া শেষ হলে চিহ্নিত করুন'}
                     </div>
                   </div>
-                  <button
-                    type="button"
+                  <PillButton
+                    variant={isStandaloneMarkedToday ? 'soft' : 'primary'}
+                    size="sm"
                     onClick={() => void handleToggleStandaloneRead()}
-                    className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-medium transition-opacity active:opacity-85 cursor-pointer"
-                    style={{
-                      backgroundColor: isStandaloneMarkedToday
-                        ? 'var(--bg-elevated)'
-                        : 'var(--accent)',
-                      color: isStandaloneMarkedToday
-                        ? 'var(--accent)'
-                        : 'var(--accent-text)',
-                    }}
+                    className={`shrink-0 ${isStandaloneMarkedToday ? 'bg-elevated' : ''}`}
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     <span>
                       {isStandaloneMarkedToday ? 'চিহ্নিত' : 'পড়া হয়েছে'}
                     </span>
-                  </button>
+                  </PillButton>
                 </div>
               )}
 
@@ -893,11 +887,11 @@ export function DuaReaderView({
                 }}
               >
                 <div className="min-w-0">
-                  <div className="text-xs font-medium">
+                  <div className="text-sm sm:text-xs font-medium">
                     {isStandaloneMarkedToday ? 'আজ পড়া হয়েছে' : 'আজকের আমল'}
                   </div>
                   <div
-                    className="text-[11px]"
+                    className="text-[13px] sm:text-[11px]"
                     style={{ color: 'var(--text-secondary)' }}
                   >
                     {isStandaloneMarkedToday
@@ -907,15 +901,11 @@ export function DuaReaderView({
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   {isCustomDua && (
-                    <button
-                      type="button"
+                    <PillButton
+                      variant="subtle"
+                      size="sm"
                       onClick={() => openCounterSheet({ mode: 'single' })}
-                      className="inline-flex items-center gap-1 px-3 py-2 rounded-full text-xs font-medium border transition-opacity active:opacity-80 cursor-pointer"
-                      style={{
-                        backgroundColor: 'var(--bg-elevated)',
-                        borderColor: 'var(--border-subtle)',
-                        color: 'var(--text-primary)',
-                      }}
+                      className="bg-elevated border border-subtle text-primary"
                     >
                       <span>
                         {tapCount > 0
@@ -923,24 +913,17 @@ export function DuaReaderView({
                           : 'তাসবিহ'}
                       </span>
                       <ChevronUp className="w-3.5 h-3.5" />
-                    </button>
+                    </PillButton>
                   )}
-                  <button
-                    type="button"
+                  <PillButton
+                    variant={isStandaloneMarkedToday ? 'soft' : 'primary'}
+                    size="sm"
                     onClick={() => void handleToggleStandaloneRead()}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-medium transition-opacity active:opacity-85 cursor-pointer"
-                    style={{
-                      backgroundColor: isStandaloneMarkedToday
-                        ? 'var(--bg-elevated)'
-                        : 'var(--accent)',
-                      color: isStandaloneMarkedToday
-                        ? 'var(--accent)'
-                        : 'var(--accent-text)',
-                    }}
+                    className={isStandaloneMarkedToday ? 'bg-elevated' : ''}
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     <span>{isStandaloneMarkedToday ? 'চিহ্নিত' : 'পড়া হয়েছে'}</span>
-                  </button>
+                  </PillButton>
                 </div>
               </div>
             )}
@@ -1112,65 +1095,17 @@ export function DuaReaderView({
         />
       )}
 
-      {isCustomDua && confirmDeleteOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-[2px]"
-          style={{ backgroundColor: 'var(--backdrop-scrim)' }}
-          onClick={() => !deletingCustom && setConfirmDeleteOpen(false)}
-        >
-          <div
-            role="alertdialog"
-            aria-modal="true"
-            aria-labelledby="delete-custom-dua-title"
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-3xl p-5 border space-y-4 shadow-xl"
-            style={{
-              backgroundColor: 'var(--bg-elevated)',
-              borderColor: 'var(--border-subtle)',
-            }}
-          >
-            <div className="space-y-1.5">
-              <h2
-                id="delete-custom-dua-title"
-                className="text-base font-semibold"
-              >
-                দুআটি মুছে ফেলবেন?
-              </h2>
-              <p
-                className="text-xs leading-relaxed"
-                style={{ color: 'var(--text-secondary)' }}
-              >
-                “{dua.titleBangla}” আপনার “আমার দুআ” তালিকা থেকে স্থায়ীভাবে মুছে যাবে।
-              </p>
-            </div>
-            <div className="flex items-center gap-2.5 pt-1">
-              <button
-                type="button"
-                disabled={deletingCustom}
-                onClick={() => setConfirmDeleteOpen(false)}
-                className="flex-1 py-2.5 rounded-2xl text-xs font-medium cursor-pointer transition-opacity active:opacity-80"
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  color: 'var(--text-secondary)',
-                }}
-              >
-                বাতিল
-              </button>
-              <button
-                type="button"
-                disabled={deletingCustom}
-                onClick={() => void handleConfirmDeleteCustomDua()}
-                className="flex-1 py-2.5 rounded-2xl text-xs font-semibold cursor-pointer transition-opacity active:opacity-85 disabled:opacity-60"
-                style={{
-                  backgroundColor: 'var(--danger)',
-                  color: '#ffffff',
-                }}
-              >
-                {deletingCustom ? 'মুছে ফেলা হচ্ছে...' : 'হ্যাঁ, মুছুন'}
-              </button>
-            </div>
-          </div>
-        </div>
+      {isCustomDua && (
+        <ConfirmDialog
+          open={confirmDeleteOpen}
+          title="দুআটি মুছে ফেলবেন?"
+          description={`“${dua.titleBangla}” আপনার “আমার দুআ” তালিকা থেকে স্থায়ীভাবে মুছে যাবে।`}
+          confirmLabel="হ্যাঁ, মুছুন"
+          busy={deletingCustom}
+          busyLabel="মুছে ফেলা হচ্ছে..."
+          onConfirm={handleConfirmDeleteCustomDua}
+          onCancel={() => setConfirmDeleteOpen(false)}
+        />
       )}
     </div>
   );

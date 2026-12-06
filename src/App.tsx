@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks';
 import { AccountSwitchModal } from './components/AccountSwitchModal';
 import { AppMenuDrawer } from './components/AppMenuDrawer';
+import { AsmaUlHusnaView } from './components/AsmaUlHusnaView';
 import { BottomNav, type AppTab } from './components/BottomNav';
 import { DuaReaderView } from './components/DuaReaderView';
 import { DuasView } from './components/DuasView';
@@ -9,6 +10,7 @@ import { FastingScheduleView } from './components/FastingScheduleView';
 import { GlobalSearchOverlay } from './components/GlobalSearchOverlay';
 import { HomeView } from './components/HomeView';
 import { ProfileView, type ProfileSection } from './components/ProfileView';
+import { PwaInstallPrompt } from './components/PwaInstallPrompt';
 import { QazaView } from './components/QazaView';
 import { ReaderView } from './components/ReaderView';
 import { RoutineDetailView } from './components/RoutineDetailView';
@@ -56,6 +58,7 @@ import {
   isReaderRoute,
   parseRoute,
   type AppRoute,
+  type AsmaTabRoute,
   type TazkiyahTabRoute,
 } from './router';
 import { applyThemeIcons } from './utils/themeIcons';
@@ -83,6 +86,13 @@ export function App() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [savedDuasNonce, setSavedDuasNonce] = useState(0);
   const lastBaseRouteRef = useRef<AppRoute>({ type: 'tab', tab: 'home' });
+  const readerReturnRouteRef = useRef<AppRoute>({ type: 'tab', tab: 'home' });
+  const inAppNavDepthRef = useRef<number>(
+    typeof window !== 'undefined' &&
+      typeof (window.history.state as { sukoonDepth?: unknown } | null)?.sukoonDepth === 'number'
+      ? ((window.history.state as { sukoonDepth: number }).sukoonDepth)
+      : 0
+  );
   const scrollPositionsRef = useRef<Record<string, number>>({});
   const restoreScrollRef = useRef(false);
 
@@ -90,6 +100,7 @@ export function App() {
     const handleShortcut = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
+        setMenuOpen(false);
         setSearchOpen((prev) => !prev);
       }
     };
@@ -114,51 +125,67 @@ export function App() {
     return initAutoCloudSync();
   }, [dbReady]);
 
+  const latestHeartbeatMetaRef = useRef({
+    isAdmin: route.type === 'admin',
+    theme: DEFAULT_SETTINGS.theme,
+  });
+
   // Silent incremental delta sync from Firestore into IndexedDB (startup + reconnect)
   useEffect(() => {
     if (!dbReady) return;
     void syncCmsFromFirestore({ toast });
-    if (route.type !== 'admin') {
-      void recordDailyUserHeartbeat(settings.theme);
+    if (!latestHeartbeatMetaRef.current.isAdmin) {
+      void recordDailyUserHeartbeat(latestHeartbeatMetaRef.current.theme);
     }
     const handleOnline = () => {
       void syncCmsFromFirestore({ toast });
-      if (route.type !== 'admin') {
-        void recordDailyUserHeartbeat(settings.theme);
+      if (!latestHeartbeatMetaRef.current.isAdmin) {
+        void recordDailyUserHeartbeat(latestHeartbeatMetaRef.current.theme);
       }
     };
     window.addEventListener('online', handleOnline);
     return () => window.removeEventListener('online', handleOnline);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dbReady, toast]);
 
   // Normalize unknown/malformed initial URL to canonical clean path
   useEffect(() => {
     const canonical = buildPath(route);
     const current = window.location.pathname + window.location.search;
-    if (current !== canonical) {
-      window.history.replaceState(null, '', canonical);
-    }
+    const prevState =
+      window.history.state && typeof window.history.state === 'object'
+        ? (window.history.state as Record<string, unknown>)
+        : {};
+    const depth =
+      typeof prevState.sukoonDepth === 'number' ? prevState.sukoonDepth : 0;
+    inAppNavDepthRef.current = depth;
+    window.history.replaceState(
+      { ...prevState, sukoonDepth: depth },
+      '',
+      canonical !== current ? canonical : current
+    );
     // Run once on initial mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Keep non-reader return destination up to date
+  // Keep base tab return destination & reader return destination up to date
   useEffect(() => {
-    if (
-      !isReaderRoute(route) &&
-      route.type !== 'ramadan' &&
-      route.type !== 'tazkiyah' &&
-      route.type !== 'qaza' &&
-      route.type !== 'settings'
-    ) {
+    if (route.type === 'tab') {
       lastBaseRouteRef.current = route;
+    }
+    if (!isReaderRoute(route)) {
+      readerReturnRouteRef.current = route;
     }
   }, [route]);
 
   // Sync browser Back / Forward navigation (ignore no-op history pops like closing search overlay)
   useEffect(() => {
-    const handlePopState = () => {
+    const handlePopState = (e: PopStateEvent) => {
+      const stateObj =
+        e.state && typeof e.state === 'object'
+          ? (e.state as Record<string, unknown>)
+          : null;
+      inAppNavDepthRef.current =
+        typeof stateObj?.sukoonDepth === 'number' ? stateObj.sukoonDepth : 0;
       const next = parseRoute();
       setRoute((prev) => {
         if (buildPath(prev) === buildPath(next)) return prev;
@@ -200,14 +227,51 @@ export function App() {
     ) => {
       const nextPath = buildPath(nextRoute);
       const currentPath = window.location.pathname + window.location.search;
+      const curState =
+        window.history.state && typeof window.history.state === 'object'
+          ? (window.history.state as Record<string, unknown>)
+          : {};
+      const hasTransientOverlaySlot = Boolean(
+        curState.sukoonSearchOverlay ||
+          curState.sukoonMenuDrawer ||
+          curState.sukoonBottomSheet
+      );
+
       if (currentPath !== nextPath) {
         scrollPositionsRef.current[currentPath] = window.scrollY;
         restoreScrollRef.current = Boolean(options?.restoreScroll);
         if (options?.replace) {
-          window.history.replaceState(null, '', nextPath);
+          const preservedOverlay = curState.sukoonBottomSheet
+            ? { sukoonBottomSheet: true }
+            : {};
+          window.history.replaceState(
+            { sukoonDepth: inAppNavDepthRef.current, ...preservedOverlay },
+            '',
+            nextPath
+          );
+        } else if (hasTransientOverlaySlot) {
+          // Reuse the transient overlay history entry instead of leaving a ghost entry behind
+          inAppNavDepthRef.current += 1;
+          window.history.replaceState(
+            { sukoonDepth: inAppNavDepthRef.current },
+            '',
+            nextPath
+          );
         } else {
-          window.history.pushState(null, '', nextPath);
+          inAppNavDepthRef.current += 1;
+          window.history.pushState(
+            { sukoonDepth: inAppNavDepthRef.current },
+            '',
+            nextPath
+          );
         }
+      } else if (!options?.replace && hasTransientOverlaySlot) {
+        // Navigating from an overlay to the current route: clear the transient overlay marker in place
+        window.history.replaceState(
+          { sukoonDepth: inAppNavDepthRef.current },
+          '',
+          nextPath
+        );
       }
       setRoute(nextRoute);
     },
@@ -247,6 +311,11 @@ export function App() {
     hijriOffsetMode: resolvedHijri.hijriOffsetMode,
     dailyGoalMinutes:
       rawSettings?.dailyGoalMinutes ?? DEFAULT_SETTINGS.dailyGoalMinutes,
+  };
+
+  latestHeartbeatMetaRef.current = {
+    isAdmin: route.type === 'admin',
+    theme: settings.theme,
   };
 
   const clock = useIslamicClock(settings);
@@ -433,12 +502,34 @@ export function App() {
     [navigate]
   );
 
+  const openAsma = useCallback(
+    (options?: {
+      tab?: AsmaTabRoute;
+      focusId?: string;
+      replace?: boolean;
+    }) => {
+      navigate(
+        {
+          type: 'asma',
+          ...(options?.tab ? { tab: options.tab } : {}),
+          ...(options?.focusId ? { focusId: options.focusId } : {}),
+        },
+        options?.replace ? { replace: true } : undefined
+      );
+    },
+    [navigate]
+  );
+
   const closeSubView = useCallback(() => {
+    if (inAppNavDepthRef.current > 0) {
+      window.history.back();
+      return;
+    }
     const base = lastBaseRouteRef.current;
     if (base.type === 'tab') {
-      navigate(base, { restoreScroll: true });
+      navigate(base, { replace: true, restoreScroll: true });
     } else {
-      navigate({ type: 'tab', tab: 'home' }, { restoreScroll: true });
+      navigate({ type: 'tab', tab: 'home' }, { replace: true, restoreScroll: true });
     }
   }, [navigate]);
 
@@ -450,19 +541,27 @@ export function App() {
   );
 
   const closeRoutineDetails = useCallback(() => {
+    if (inAppNavDepthRef.current > 0) {
+      window.history.back();
+      return;
+    }
     const base = lastBaseRouteRef.current;
     if (base.type === 'tab' && (base.tab === 'home' || base.tab === 'routines')) {
-      navigate(base, { restoreScroll: true });
+      navigate(base, { replace: true, restoreScroll: true });
     } else {
-      navigate({ type: 'tab', tab: 'routines' }, { restoreScroll: true });
+      navigate({ type: 'tab', tab: 'routines' }, { replace: true, restoreScroll: true });
     }
   }, [navigate]);
 
   const closeReader = useCallback(() => {
+    if (inAppNavDepthRef.current > 0) {
+      window.history.back();
+      return;
+    }
     if (route.type === 'routineRead') {
       navigate(
         { type: 'routineDetail', routineId: route.routineId },
-        { restoreScroll: true }
+        { replace: true, restoreScroll: true }
       );
       return;
     }
@@ -474,21 +573,30 @@ export function App() {
           duaChapterId: null,
           duaSubTab: 'custom',
         },
-        { restoreScroll: true }
+        { replace: true, restoreScroll: true }
       );
+      return;
+    }
+    const returnTarget = readerReturnRouteRef.current;
+    if (
+      returnTarget.type === 'asma' ||
+      returnTarget.type === 'tazkiyah' ||
+      returnTarget.type === 'dua'
+    ) {
+      navigate(returnTarget, { replace: true, restoreScroll: true });
       return;
     }
     const prev = lastBaseRouteRef.current;
     if (!isReaderRoute(prev)) {
       if (route.type === 'dua' && prev.type === 'tab' && prev.tab === 'home') {
-        navigate(prev, { restoreScroll: true });
+        navigate(prev, { replace: true, restoreScroll: true });
         return;
       }
       if (
         prev.type === 'tab' &&
         (prev.tab === 'home' || prev.tab === 'surahs' || prev.tab === 'duas')
       ) {
-        navigate(prev, { restoreScroll: true });
+        navigate(prev, { replace: true, restoreScroll: true });
         return;
       }
     }
@@ -500,10 +608,10 @@ export function App() {
           tab: 'duas',
           duaChapterId: dua?.chapterId ?? null,
         },
-        { restoreScroll: true }
+        { replace: true, restoreScroll: true }
       );
     } else {
-      navigate({ type: 'tab', tab: 'surahs' }, { restoreScroll: true });
+      navigate({ type: 'tab', tab: 'surahs' }, { replace: true, restoreScroll: true });
     }
   }, [route, DUA_MAP, navigate]);
 
@@ -613,6 +721,60 @@ export function App() {
     [settings.bookmarkedTazkiyahIds, handleUpdateSettings, toast]
   );
 
+  const handleToggleAsmaBookmark = useCallback(
+    async (asmaId: string) => {
+      const prev = settings.bookmarkedAsmaIds ?? [];
+      const exists = prev.includes(asmaId);
+      const next = exists
+        ? prev.filter((id) => id !== asmaId)
+        : [...prev, asmaId];
+      await handleUpdateSettings({ bookmarkedAsmaIds: next });
+      toast.showToast(
+        exists
+          ? 'সংরক্ষিত নাম থেকে সরানো হয়েছে'
+          : 'নামটি সংরক্ষণ করা হয়েছে',
+        {
+          variant: 'success',
+          durationMs: 5000,
+          action: {
+            label: 'ফিরিয়ে আনুন',
+            onClick: () => {
+              void handleUpdateSettings({ bookmarkedAsmaIds: prev });
+            },
+          },
+        }
+      );
+    },
+    [settings.bookmarkedAsmaIds, handleUpdateSettings, toast]
+  );
+
+  const handleToggleAsmaMemorized = useCallback(
+    async (asmaId: string) => {
+      const prev = settings.memorizedAsmaIds ?? [];
+      const exists = prev.includes(asmaId);
+      const next = exists
+        ? prev.filter((id) => id !== asmaId)
+        : [...prev, asmaId];
+      await handleUpdateSettings({ memorizedAsmaIds: next });
+      toast.showToast(
+        exists
+          ? 'মুখস্থ তালিকা থেকে সরানো হয়েছে'
+          : 'মুখস্থ হিসেবে চিহ্নিত হয়েছে',
+        {
+          variant: 'success',
+          durationMs: 5000,
+          action: {
+            label: 'ফিরিয়ে আনুন',
+            onClick: () => {
+              void handleUpdateSettings({ memorizedAsmaIds: prev });
+            },
+          },
+        }
+      );
+    },
+    [settings.memorizedAsmaIds, handleUpdateSettings, toast]
+  );
+
   const handleDismissFeaturedCard = useCallback(
     async (cardId: string) => {
       const current = settings.dismissedFeaturedCardIds ?? [];
@@ -663,6 +825,12 @@ export function App() {
             { replace: Boolean(opts?.reuseOverlayHistory) }
           );
         }}
+        onSelectAsma={(opts) => {
+          navigate(
+            { type: 'asma' },
+            { replace: Boolean(opts?.reuseOverlayHistory) }
+          );
+        }}
         onSelectQaza={(opts) => {
           navigate(
             { type: 'qaza' },
@@ -696,6 +864,8 @@ export function App() {
         onOpenStats={openStats}
         onOpenFastingSchedule={openRamadanSchedule}
         onOpenTazkiyah={openTazkiyah}
+        onOpenAsma={openAsma}
+        onOpenQaza={() => navigate({ type: 'qaza' })}
         onOpenSettings={openSettings}
         onOpenRoutinesTab={() => navigate({ type: 'tab', tab: 'routines' })}
       />
@@ -885,6 +1055,37 @@ export function App() {
     );
   }
 
+  if (route.type === 'asma') {
+    return (
+      <>
+        <AsmaUlHusnaView
+          initialTab={route.tab}
+          focusId={route.focusId}
+          bookmarkedIds={settings.bookmarkedAsmaIds ?? []}
+          memorizedIds={settings.memorizedAsmaIds ?? []}
+          onToggleBookmark={handleToggleAsmaBookmark}
+          onToggleMemorized={handleToggleAsmaMemorized}
+          onChangeTab={(tab) =>
+            navigate({ type: 'asma', tab }, { replace: true })
+          }
+          onSelectItem={(asmaId) =>
+            navigate(
+              {
+                type: 'asma',
+                ...(route.tab ? { tab: route.tab } : {}),
+                ...(asmaId ? { focusId: asmaId } : {}),
+              },
+              { replace: true }
+            )
+          }
+          onOpenSurah={handleOpenSurah}
+          onBack={closeSubView}
+        />
+        {globalOverlays}
+      </>
+    );
+  }
+
   if (route.type === 'settings') {
     return (
       <>
@@ -947,6 +1148,7 @@ export function App() {
           onOpenStats={openStats}
           onOpenFastingSchedule={openRamadanSchedule}
           onOpenTazkiyah={openTazkiyah}
+          onOpenAsma={openAsma}
           onOpenQazaSetup={() => navigate({ type: 'qaza' })}
           onOpenQazaRoutine={() =>
             navigate({ type: 'tab', tab: 'routines', routineSubTab: 'qaza' })
@@ -1036,6 +1238,8 @@ export function App() {
       {!hidesBottomNav(route) && (
         <BottomNav activeTab={activeTab} onChange={handleTabChange} />
       )}
+
+      {dbReady && <PwaInstallPrompt hasBottomNav={!hidesBottomNav(route)} />}
 
       {globalOverlays}
     </div>

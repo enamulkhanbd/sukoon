@@ -24,6 +24,7 @@ import {
   type StatsPeriod,
   type YearMonthBucket,
 } from '../utils/stats';
+import { IconButton, SegmentedControl } from './ui';
 
 interface StatsDashboardProps {
   settings: Settings;
@@ -452,49 +453,21 @@ export function StatsDashboard({ settings, onOpenQaza }: StatsDashboardProps) {
     <div className="space-y-6">
       {/* Period Segmented Selector + Clean Date Navigator */}
       <section className="space-y-4">
-        <div
-          role="tablist"
-          aria-label="সময়কাল নির্বাচন"
-          className="grid grid-cols-3 gap-1 p-1 rounded-2xl"
-          style={{
-            backgroundColor:
-              'color-mix(in srgb, var(--text-primary) 5%, transparent)',
-          }}
-        >
-          {PERIOD_TABS.map((t) => {
-            const active = period === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setPeriod(t.id)}
-                className="py-1.5 px-2 rounded-xl text-xs font-medium transition-colors cursor-pointer active:scale-[0.98]"
-                style={{
-                  backgroundColor: active ? 'var(--accent)' : 'transparent',
-                  color: active ? 'var(--accent-text)' : 'var(--text-secondary)',
-                }}
-              >
-                {t.label}
-              </button>
-            );
-          })}
-        </div>
+        <SegmentedControl
+          ariaLabel="সময়কাল নির্বাচন"
+          value={period}
+          options={PERIOD_TABS.map((t) => ({ value: t.id, label: t.label }))}
+          onChange={setPeriod}
+        />
 
         <div className="flex items-center justify-between gap-2">
-          <button
-            type="button"
+          <IconButton
+            variant="tint"
+            label="পূর্ববর্তী সময়কাল"
             onClick={handlePrevPeriod}
-            aria-label="পূর্ববর্তী সময়কাল"
-            className="w-8 h-8 rounded-full flex items-center justify-center transition-colors active:scale-95 cursor-pointer"
-            style={{
-              color: 'var(--text-secondary)',
-              backgroundColor: 'color-mix(in srgb, var(--text-primary) 5%, transparent)',
-            }}
           >
             <ChevronLeft className="w-4 h-4" />
-          </button>
+          </IconButton>
 
           <div className="text-center min-w-0 flex-1">
             <div className="flex items-center justify-center gap-2">
@@ -505,7 +478,7 @@ export function StatsDashboard({ settings, onOpenQaza }: StatsDashboardProps) {
                 <button
                   type="button"
                   onClick={handleJumpCurrent}
-                  className="text-[11px] font-medium px-2 py-0.5 rounded-full cursor-pointer"
+                  className="min-h-[32px] sm:min-h-0 text-xs sm:text-[11px] font-medium px-2.5 py-1 sm:px-2 sm:py-0.5 rounded-full cursor-pointer"
                   style={{
                     backgroundColor: 'var(--accent-soft)',
                     color: 'var(--accent)',
@@ -515,24 +488,19 @@ export function StatsDashboard({ settings, onOpenQaza }: StatsDashboardProps) {
                 </button>
               )}
             </div>
-            <p className="text-[11px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
+            <p className="text-[13px] sm:text-[11px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
               {activeSublabel}
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={handleNextPeriod}
+          <IconButton
+            variant="tint"
+            label="পরবর্তী সময়কাল"
             disabled={isCurrentPeriod}
-            aria-label="পরবর্তী সময়কাল"
-            className="w-8 h-8 rounded-full flex items-center justify-center transition-colors active:scale-95 cursor-pointer disabled:opacity-25 disabled:cursor-default"
-            style={{
-              color: 'var(--text-secondary)',
-              backgroundColor: 'color-mix(in srgb, var(--text-primary) 5%, transparent)',
-            }}
+            onClick={handleNextPeriod}
           >
             <ChevronRight className="w-4 h-4" />
-          </button>
+          </IconButton>
         </div>
       </section>
 
@@ -547,7 +515,7 @@ export function StatsDashboard({ settings, onOpenQaza }: StatsDashboardProps) {
                 type="button"
                 onClick={() => toggleMetric(item.id)}
                 aria-pressed={active}
-                className="group py-2 px-1 rounded-xl text-center transition-colors cursor-pointer relative"
+                className="group min-h-[56px] sm:min-h-0 py-2.5 sm:py-2 px-1 rounded-xl text-center transition-colors cursor-pointer relative"
                 style={{
                   backgroundColor: active ? 'var(--accent-soft)' : 'transparent',
                 }}
@@ -636,7 +604,7 @@ export function StatsDashboard({ settings, onOpenQaza }: StatsDashboardProps) {
 
       {/* WEEKLY VISUALIZATION */}
       {period === 'weekly' && (
-        <section className="space-y-2">
+        <section className="space-y-3 sm:space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <h2
               className="text-xs font-medium"
@@ -648,7 +616,7 @@ export function StatsDashboard({ settings, onOpenQaza }: StatsDashboardProps) {
               <button
                 type="button"
                 onClick={() => setMetric('all')}
-                className="text-[11px] font-medium cursor-pointer"
+                className="-my-2 sm:my-0 py-2 sm:py-0 text-[13px] sm:text-[11px] font-medium cursor-pointer"
                 style={{ color: 'var(--accent)' }}
               >
                 সব দেখুন
@@ -741,7 +709,7 @@ export function StatsDashboard({ settings, onOpenQaza }: StatsDashboardProps) {
 
       {/* MONTHLY CALENDAR HEATMAP */}
       {period === 'monthly' && (
-        <section className="space-y-4">
+        <section className="space-y-3 sm:space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <h2
               className="text-xs font-medium"
@@ -753,7 +721,7 @@ export function StatsDashboard({ settings, onOpenQaza }: StatsDashboardProps) {
               <button
                 type="button"
                 onClick={() => setMetric('all')}
-                className="text-[11px] font-medium cursor-pointer"
+                className="-my-2 sm:my-0 py-2 sm:py-0 text-[13px] sm:text-[11px] font-medium cursor-pointer"
                 style={{ color: 'var(--accent)' }}
               >
                 সব দেখুন
@@ -825,7 +793,7 @@ export function StatsDashboard({ settings, onOpenQaza }: StatsDashboardProps) {
       {/* YEARLY 12-MONTH BARS + 365-DAY GRID */}
       {period === 'yearly' && (
         <div className="space-y-8">
-          <section className="space-y-3">
+          <section className="space-y-3 sm:space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <h2
                 className="text-xs font-medium"
@@ -837,7 +805,7 @@ export function StatsDashboard({ settings, onOpenQaza }: StatsDashboardProps) {
                 <button
                   type="button"
                   onClick={() => setMetric('all')}
-                  className="text-[11px] font-medium cursor-pointer"
+                  className="-my-2 sm:my-0 py-2 sm:py-0 text-[13px] sm:text-[11px] font-medium cursor-pointer"
                   style={{ color: 'var(--accent)' }}
                 >
                   সব দেখুন
@@ -878,7 +846,7 @@ export function StatsDashboard({ settings, onOpenQaza }: StatsDashboardProps) {
                       />
                     </div>
                     <span
-                      className="text-[9px] sm:text-[10px] font-medium leading-none px-1 py-0.5 rounded"
+                      className="text-[11px] sm:text-[10px] font-medium leading-none px-1 py-0.5 rounded"
                       style={{
                         backgroundColor: isSelected
                           ? 'var(--accent-soft)'
@@ -907,17 +875,17 @@ export function StatsDashboard({ settings, onOpenQaza }: StatsDashboardProps) {
                 }}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium">
+                  <span className="text-sm sm:text-xs font-medium">
                     {selectedMonth.labelFull}
                   </span>
                   <span
-                    className="text-[11px]"
+                    className="text-[13px] sm:text-[11px]"
                     style={{ color: 'var(--text-muted)' }}
                   >
                     {toBanglaDigits(selectedMonth.activeDays)} সক্রিয় দিন
                   </span>
                 </div>
-                <div className="flex items-center flex-wrap gap-x-5 gap-y-1.5 text-xs">
+                <div className="flex items-center flex-wrap gap-x-5 gap-y-1.5 text-sm sm:text-xs">
                   {[
                     { label: 'জিকির', val: selectedMonth.dhikir },
                     { label: 'দুআ', val: selectedMonth.duas },
@@ -956,13 +924,13 @@ export function StatsDashboard({ settings, onOpenQaza }: StatsDashboardProps) {
           >
             <div>
               <h2
-                className="text-xs font-medium"
+                className="text-sm sm:text-xs font-medium"
                 style={{ color: 'var(--text-secondary)' }}
               >
                 বার্ষিক অ্যাক্টিভিটি গ্রিড ({toBanglaDigits(yearly.year)})
               </h2>
               <p
-                className="text-[11px] mt-0.5"
+                className="text-[13px] sm:text-[11px] mt-0.5"
                 style={{ color: 'var(--text-muted)' }}
               >
                 যেকোনো ঘরে ট্যাপ করে ওই দিনের বিস্তারিত দেখুন
@@ -971,7 +939,7 @@ export function StatsDashboard({ settings, onOpenQaza }: StatsDashboardProps) {
 
             <div className="flex items-start gap-2">
               <div
-                className="grid grid-rows-7 gap-[3px] text-[9px] leading-[11px] w-6 shrink-0 pt-[15px]"
+                className="grid grid-rows-7 gap-[3px] text-[11px] sm:text-[9px] leading-[11px] w-7 sm:w-6 shrink-0 pt-[16px] sm:pt-[15px]"
                 style={{ color: 'var(--text-muted)' }}
               >
                 <span>শনি</span>
@@ -988,11 +956,11 @@ export function StatsDashboard({ settings, onOpenQaza }: StatsDashboardProps) {
                 className="overflow-x-auto pb-1.5 flex-1 min-w-0"
               >
                 <div className="inline-flex flex-col gap-1 min-w-max">
-                  <div className="flex items-center gap-[3px] h-[11px]">
+                  <div className="flex items-center gap-[3px] h-[13px] sm:h-[11px]">
                     {yearly.weeks.map((week) => (
                       <div
                         key={`ml-${week.weekIndex}`}
-                        className="w-[11px] text-[9px] leading-none overflow-visible whitespace-nowrap"
+                        className="w-[11px] text-[11px] sm:text-[9px] leading-none overflow-visible whitespace-nowrap"
                         style={{ color: 'var(--text-muted)' }}
                       >
                         {week.monthLabel ?? ''}

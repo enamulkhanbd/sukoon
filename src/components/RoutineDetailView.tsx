@@ -33,6 +33,7 @@ import {
 } from '../utils/formatters';
 import { TopBar } from './NavigationChrome';
 import { useToast } from './ToastProvider';
+import { Accordion, CheckToggle, ProgressBar, Surface } from './ui';
 
 interface RoutineDetailViewProps {
   routineId: string;
@@ -168,23 +169,17 @@ export function RoutineDetailView({
       {/* Open Editorial Canvas Below */}
       <div className="max-w-2xl mx-auto px-5 pt-5 space-y-6">
         {/* Elevated Overall Progress Card (matches Stats, Fasting & Surah Suggestion) */}
-        <section
-          className="rounded-2xl px-4 py-3.5 border space-y-2.5"
-          style={{
-            backgroundColor: 'var(--bg-elevated)',
-            borderColor: 'var(--border-subtle)',
-          }}
-        >
+        <Surface variant="elevated" bordered padding="sm" className="space-y-2.5">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
               <p
-                className="text-xs font-medium"
+                className="text-sm sm:text-xs font-medium"
                 style={{ color: 'var(--text-primary)' }}
               >
                 সামগ্রিক অগ্রগতি ({formatRoutineSummaryBn(summary)})
               </p>
               <p
-                className="text-[11px] mt-0.5 tabular-nums"
+                className="text-[13px] sm:text-[11px] mt-0.5 tabular-nums"
                 style={{ color: 'var(--text-secondary)' }}
               >
                 {toBanglaDigits(completedSet.size)}/{toBanglaDigits(items.length)}টি অংশ সম্পন্ন
@@ -195,27 +190,13 @@ export function RoutineDetailView({
             )}
           </div>
 
-          <div
-            className="h-[3px] rounded-full overflow-hidden"
-            style={{
-              backgroundColor:
-                'color-mix(in srgb, var(--text-primary) 10%, transparent)',
-            }}
-          >
-            <div
-              className="h-full rounded-full transition-all duration-300"
-              style={{
-                width: `${percentage}%`,
-                backgroundColor: 'var(--accent)',
-              }}
-            />
-          </div>
-        </section>
+          <ProgressBar value={percentage} />
+        </Surface>
 
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold">রুটিনের তালিকা</h2>
-            <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+            <h2 className="text-base sm:text-sm font-semibold">রুটিনের তালিকা</h2>
+            <span className="text-[13px] sm:text-[11px]" style={{ color: 'var(--text-muted)' }}>
               {items.every((it) => it.kind === 'checklist')
                 ? 'ট্যাপ করে টিক দিন'
                 : 'বামে টিক দিয়ে পড়া মার্ক করুন'}
@@ -239,108 +220,84 @@ export function RoutineDetailView({
                 const isOpen = Boolean(openChecklistCats[cat.key]);
 
                 return (
-                  <section
+                  <Accordion
                     key={cat.key}
-                    className="border-b last:border-b-0"
-                    style={{ borderColor: 'var(--border-subtle)' }}
+                    divided={cat.key !== MUHASABAH_CATEGORIES[0].key}
+                    title={cat.titleBangla}
+                    subtitle={cat.subtitleBangla}
+                    badge={
+                      <span
+                        className="text-xs sm:text-[11px] font-medium tabular-nums"
+                        style={{
+                          color:
+                            doneInCat === catEntries.length
+                              ? 'var(--accent)'
+                              : 'var(--text-muted)',
+                        }}
+                      >
+                        {toBanglaDigits(doneInCat)}/{toBanglaDigits(catEntries.length)}
+                      </span>
+                    }
+                    open={isOpen}
+                    onToggle={() =>
+                      setOpenChecklistCats((prev) => ({
+                        ...prev,
+                        [cat.key]: !prev[cat.key],
+                      }))
+                    }
                   >
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setOpenChecklistCats((prev) => ({
-                          ...prev,
-                          [cat.key]: !prev[cat.key],
-                        }))
-                      }
-                      aria-expanded={isOpen}
-                      className="w-full py-3.5 flex items-center justify-between gap-3 text-left transition-opacity active:opacity-75 cursor-pointer"
-                    >
-                      <div className="min-w-0 space-y-0.5">
-                        <h3 className="text-sm font-semibold leading-snug">
-                          {cat.titleBangla}
-                        </h3>
-                        <p
-                          className="text-[11px] leading-snug"
-                          style={{ color: 'var(--text-muted)' }}
-                        >
-                          {cat.subtitleBangla}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span
-                          className="text-[11px] font-medium tabular-nums"
-                          style={{
-                            color:
-                              doneInCat === catEntries.length
-                                ? 'var(--accent)'
-                                : 'var(--text-muted)',
-                          }}
-                        >
-                          {toBanglaDigits(doneInCat)}/{toBanglaDigits(catEntries.length)}
-                        </span>
-                        <ChevronDown
-                          className={`w-4 h-4 transition-transform duration-200 ${
-                            isOpen ? 'rotate-180' : ''
-                          }`}
-                          style={{ color: 'var(--text-muted)' }}
-                        />
-                      </div>
-                    </button>
-
-                    {isOpen && (
-                      <div className="pb-2 pl-1">
-                        {catEntries.map(({ item, idx }) => {
-                          if (item.kind !== 'checklist') return null;
-                          const isChecked = completedSet.has(idx);
-                          return (
-                            <button
-                              key={`${item.checklistId}-${idx}`}
-                              type="button"
-                              role="checkbox"
-                              aria-checked={isChecked}
-                              onClick={() =>
-                                void handleToggleItem(idx, !isChecked)
-                              }
-                              className="w-full py-3 border-b last:border-b-0 flex items-start gap-2.5 text-left transition-opacity active:opacity-75 cursor-pointer"
+                    <div className="pl-1">
+                      {catEntries.map(({ item, idx }) => {
+                        if (item.kind !== 'checklist') return null;
+                        const isChecked = completedSet.has(idx);
+                        return (
+                          <button
+                            key={`${item.checklistId}-${idx}`}
+                            type="button"
+                            role="checkbox"
+                            aria-checked={isChecked}
+                            onClick={() =>
+                              void handleToggleItem(idx, !isChecked)
+                            }
+                            className="w-full py-3 border-b last:border-b-0 flex items-start gap-2.5 text-left transition-opacity active:opacity-75 cursor-pointer"
+                            style={{
+                              borderColor:
+                                'color-mix(in srgb, var(--border-subtle) 65%, transparent)',
+                            }}
+                          >
+                            <span
+                              className="w-5 h-5 rounded-md border-[1.5px] flex items-center justify-center shrink-0 mt-0.5 transition-colors"
                               style={{
-                                borderColor:
-                                  'color-mix(in srgb, var(--border-subtle) 65%, transparent)',
+                                backgroundColor: isChecked
+                                  ? 'var(--accent)'
+                                  : 'var(--bg-elevated)',
+                                borderColor: isChecked
+                                  ? 'var(--accent)'
+                                  : 'var(--text-muted)',
+                                color: 'var(--accent-text)',
                               }}
                             >
-                              <span
-                                className="w-5 h-5 rounded-md border-[1.5px] flex items-center justify-center shrink-0 mt-0.5 transition-colors"
-                                style={{
-                                  backgroundColor: isChecked
-                                    ? 'var(--accent)'
-                                    : 'var(--bg-elevated)',
-                                  borderColor: isChecked
-                                    ? 'var(--accent)'
-                                    : 'var(--text-muted)',
-                                  color: 'var(--accent-text)',
-                                }}
-                              >
-                                {isChecked && (
-                                  <Check className="w-3.5 h-3.5 stroke-[2.75]" />
-                                )}
-                              </span>
-                              <span
-                                className={`text-sm leading-snug ${
-                                  isChecked ? 'line-through' : ''
-                                }`}
-                                style={{
-                                  color: isChecked
-                                    ? 'var(--text-muted)'
-                                    : 'var(--text-primary)',
-                                }}
-                              >
-                                {item.titleBangla}
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </section>
+                              {isChecked && (
+                                <Check className="w-3.5 h-3.5 stroke-[2.75]" />
+                              )}
+                            </span>
+                            <span
+                              className={`text-[15px] sm:text-sm leading-snug ${
+                                isChecked ? 'line-through' : ''
+                              }`}
+                              style={{
+                                color: isChecked
+                                  ? 'var(--text-muted)'
+                                  : 'var(--text-primary)',
+                              }}
+                            >
+                              {item.titleBangla}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </Accordion>
                 );
               })}
             </div>
@@ -421,33 +378,13 @@ export function RoutineDetailView({
                 className="py-1"
               >
                 {/* Plain Unboxed Row Header */}
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    role="checkbox"
-                    aria-checked={isChecked}
-                    aria-label={`${label} ${isChecked ? 'বাকি মার্ক করুন' : 'পড়া হয়েছে মার্ক করুন'}`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      void handleToggleItem(idx, !isChecked);
-                    }}
-                    className="w-9 h-10 -ml-2 shrink-0 flex items-center justify-center cursor-pointer"
-                  >
-                    <span
-                      className="w-5 h-5 rounded-md border-[1.5px] flex items-center justify-center transition-colors"
-                      style={{
-                        backgroundColor: isChecked
-                          ? 'var(--accent)'
-                          : 'var(--bg-elevated)',
-                        borderColor: isChecked
-                          ? 'var(--accent)'
-                          : 'var(--text-muted)',
-                        color: 'var(--accent-text)',
-                      }}
-                    >
-                      {isChecked && <Check className="w-3.5 h-3.5 stroke-[2.75]" />}
-                    </span>
-                  </button>
+                <div className="flex items-center gap-2 sm:gap-1.5">
+                  <CheckToggle
+                    checked={isChecked}
+                    ariaLabel={`${label} ${isChecked ? 'বাকি মার্ক করুন' : 'পড়া হয়েছে মার্ক করুন'}`}
+                    onChange={(next) => void handleToggleItem(idx, next)}
+                    className="ml-0"
+                  />
 
                   <button
                     type="button"

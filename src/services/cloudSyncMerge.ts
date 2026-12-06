@@ -70,6 +70,8 @@ export interface CloudRootSettingsPayload {
   showDuaTransliteration: boolean;
   bookmarkedDuaIds: string[];
   bookmarkedTazkiyahIds?: string[];
+  bookmarkedAsmaIds?: string[];
+  memorizedAsmaIds?: string[];
   fastingLocation: NonNullable<Settings['fastingLocation']>;
   fastingMethod: FastingCalculationMethod;
   fastingTimeFormat: '12h' | '24h';
@@ -187,6 +189,8 @@ export function hasMeaningfulLocalPersonalData(params: {
   if (hasActiveHistory) return true;
   if ((params.settings?.bookmarkedDuaIds?.length ?? 0) > 0) return true;
   if ((params.settings?.bookmarkedTazkiyahIds?.length ?? 0) > 0) return true;
+  if ((params.settings?.bookmarkedAsmaIds?.length ?? 0) > 0) return true;
+  if ((params.settings?.memorizedAsmaIds?.length ?? 0) > 0) return true;
   if (typeof params.settings?.userModifiedAt === 'number' && params.settings.userModifiedAt > 0) {
     return true;
   }
@@ -893,6 +897,30 @@ export function mergeSettings(params: {
           1000
         );
 
+  const bookmarkedAsmaIds = preferLocalLists
+    ? dedupeStringList(local.bookmarkedAsmaIds ?? [], 120)
+    : useCloudLists && Array.isArray(cloudSettings.bookmarkedAsmaIds)
+      ? dedupeStringList(cloudSettings.bookmarkedAsmaIds, 120)
+      : dedupeStringList(
+          [
+            ...(cloudSettings.bookmarkedAsmaIds ?? []),
+            ...(local.bookmarkedAsmaIds ?? []),
+          ],
+          120
+        );
+
+  const memorizedAsmaIds = preferLocalLists
+    ? dedupeStringList(local.memorizedAsmaIds ?? [], 120)
+    : useCloudLists && Array.isArray(cloudSettings.memorizedAsmaIds)
+      ? dedupeStringList(cloudSettings.memorizedAsmaIds, 120)
+      : dedupeStringList(
+          [
+            ...(cloudSettings.memorizedAsmaIds ?? []),
+            ...(local.memorizedAsmaIds ?? []),
+          ],
+          120
+        );
+
   const dismissedFeaturedCardIds = preferLocalLists
     ? dedupeStringList(local.dismissedFeaturedCardIds ?? [], 500)
     : useCloudLists
@@ -905,13 +933,18 @@ export function mergeSettings(params: {
           500
         );
 
-  const mergedModifiedAt = Math.max(localModifiedAt, cloudModifiedAt);
+  const mergedModifiedAt =
+    preferLocalLists && cloudModifiedAt >= localModifiedAt
+      ? cloudModifiedAt + 1
+      : Math.max(localModifiedAt, cloudModifiedAt);
 
   return buildSafeLocalSettings(
     {
       ...winnerSource,
       bookmarkedDuaIds,
       bookmarkedTazkiyahIds,
+      bookmarkedAsmaIds,
+      memorizedAsmaIds,
       dismissedFeaturedCardIds,
       ...(mergedModifiedAt > 0 ? { userModifiedAt: mergedModifiedAt } : {}),
     },
@@ -1022,6 +1055,8 @@ export function buildSafeLocalSettings(
         : true,
     bookmarkedDuaIds: dedupeStringList(raw.bookmarkedDuaIds ?? [], 1000),
     bookmarkedTazkiyahIds: dedupeStringList(raw.bookmarkedTazkiyahIds ?? [], 1000),
+    bookmarkedAsmaIds: dedupeStringList(raw.bookmarkedAsmaIds ?? [], 120),
+    memorizedAsmaIds: dedupeStringList(raw.memorizedAsmaIds ?? [], 120),
     fastingLocation: safeLocation,
     fastingMethod,
     fastingTimeFormat,
@@ -1049,8 +1084,20 @@ export function toCloudSettingsPayload(
   const safeLocation = stripUndefinedDeep({
     id: (loc.id || 'custom').slice(0, 80),
     nameBn: (loc.nameBn || 'ঢাকা').slice(0, 120),
-    latitude: Math.max(-90, Math.min(90, Number(loc.latitude) || 23.8103)),
-    longitude: Math.max(-180, Math.min(180, Number(loc.longitude) || 90.4125)),
+    latitude: Math.max(
+      -90,
+      Math.min(
+        90,
+        Number.isFinite(Number(loc.latitude)) ? Number(loc.latitude) : 23.8103
+      )
+    ),
+    longitude: Math.max(
+      -180,
+      Math.min(
+        180,
+        Number.isFinite(Number(loc.longitude)) ? Number(loc.longitude) : 90.4125
+      )
+    ),
     timeZone: loc.timeZone ? loc.timeZone.slice(0, 80) : undefined,
   });
   return stripUndefinedDeep({
@@ -1067,6 +1114,8 @@ export function toCloudSettingsPayload(
     showDuaTransliteration: safe.showDuaTransliteration ?? true,
     bookmarkedDuaIds: (safe.bookmarkedDuaIds ?? []).slice(0, 1000),
     bookmarkedTazkiyahIds: (safe.bookmarkedTazkiyahIds ?? []).slice(0, 1000),
+    bookmarkedAsmaIds: (safe.bookmarkedAsmaIds ?? []).slice(0, 120),
+    memorizedAsmaIds: (safe.memorizedAsmaIds ?? []).slice(0, 120),
     fastingLocation: safeLocation,
     fastingMethod: safe.fastingMethod ?? 'karachi',
     fastingTimeFormat: safe.fastingTimeFormat ?? '12h',

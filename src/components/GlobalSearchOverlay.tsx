@@ -6,6 +6,7 @@ import {
   ArrowRight,
   Bookmark,
   BookOpen,
+  Calculator,
   CalendarCheck2,
   CalendarDays,
   ChevronRight,
@@ -19,9 +20,10 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
+import { searchAsmaNames } from '../data/asmaUlHusna';
 import type { DuaItem } from '../data/duas';
 import { db, sortRoutines, type Routine } from '../db/database';
-import type { TazkiyahTabRoute } from '../router';
+import type { AsmaTabRoute, TazkiyahTabRoute } from '../router';
 import { useCatalog } from '../services/contentCatalog';
 import {
   fetchSingleVerseByKey,
@@ -31,6 +33,7 @@ import {
   type VerseSearchResult,
 } from '../services/quranSearch';
 import { normalizeIndoPakText, toBanglaDigits } from '../utils/formatters';
+import { Chip, IconButton, PillButton } from './ui';
 import {
   buildOnlineQuranQuery,
   getHighlightSegments,
@@ -76,6 +79,7 @@ type SearchTab =
   | 'chapters'
   | 'routines'
   | 'tazkiyah'
+  | 'asma'
   | 'actions';
 
 function loadRecentSearches(): string[] {
@@ -152,6 +156,11 @@ export interface GlobalSearchOverlayProps {
     tab?: TazkiyahTabRoute;
     focusItemId?: string;
   }) => void;
+  onOpenAsma: (options?: {
+    tab?: AsmaTabRoute;
+    focusId?: string;
+  }) => void;
+  onOpenQaza: () => void;
   onOpenSettings: () => void;
   onOpenRoutinesTab: () => void;
 }
@@ -168,6 +177,8 @@ export function GlobalSearchOverlay({
   onOpenStats,
   onOpenFastingSchedule,
   onOpenTazkiyah,
+  onOpenAsma,
+  onOpenQaza,
   onOpenSettings,
   onOpenRoutinesTab,
 }: GlobalSearchOverlayProps) {
@@ -281,8 +292,12 @@ export function GlobalSearchOverlay({
 
     // Push a lightweight history entry so Android/browser Back closes search instead of leaving the page
     try {
+      const prevState =
+        window.history.state && typeof window.history.state === 'object'
+          ? (window.history.state as Record<string, unknown>)
+          : {};
       window.history.pushState(
-        { sukoonSearchOverlay: true },
+        { ...prevState, sukoonSearchOverlay: true },
         '',
         window.location.href
       );
@@ -311,6 +326,20 @@ export function GlobalSearchOverlay({
       cancelAnimationFrame(raf);
       window.removeEventListener('popstate', handlePopState);
       document.body.style.overflow = prevOverflow;
+      if (pushedHistoryRef.current) {
+        pushedHistoryRef.current = false;
+        if (latestValidQueryRef.current) {
+          recordRecent(latestValidQueryRef.current);
+          latestValidQueryRef.current = '';
+        }
+        const curState =
+          window.history.state && typeof window.history.state === 'object'
+            ? (window.history.state as Record<string, unknown>)
+            : null;
+        if (curState?.sukoonSearchOverlay) {
+          window.history.back();
+        }
+      }
     };
   }, [open, onClose, recordRecent]);
 
@@ -518,6 +547,12 @@ export function GlobalSearchOverlay({
         case 'tazkiyah':
           onOpenTazkiyah();
           break;
+        case 'asma':
+          onOpenAsma();
+          break;
+        case 'qaza':
+          onOpenQaza();
+          break;
         case 'stats':
           onOpenStats();
           break;
@@ -545,6 +580,8 @@ export function GlobalSearchOverlay({
       closeForNavigation,
       onOpenFastingSchedule,
       onOpenTazkiyah,
+      onOpenAsma,
+      onOpenQaza,
       onOpenStats,
       onOpenSettings,
       onOpenSavedDuas,
@@ -567,6 +604,11 @@ export function GlobalSearchOverlay({
     const jumpKeys = new Set(ayahJumps.map((j) => `${j.surah.id}:${j.ayah}`));
     return mergedVerses.filter((v) => !jumpKeys.has(v.verseKey));
   }, [ayahJumps, mergedVerses]);
+
+  const asmaMatches = useMemo(
+    () => (trimmed ? searchAsmaNames(trimmed) : []),
+    [trimmed]
+  );
 
   // Build visible slices based on active category tab
   const visible = useMemo(() => {
@@ -595,6 +637,12 @@ export function GlobalSearchOverlay({
           : activeTab === 'tazkiyah'
             ? localResults.tazkiyah
             : [],
+      asma:
+        isAll
+          ? asmaMatches.slice(0, 5)
+          : activeTab === 'asma'
+            ? asmaMatches
+            : [],
       surahs:
         isAll
           ? localResults.surahs.slice(0, 5)
@@ -620,7 +668,7 @@ export function GlobalSearchOverlay({
             ? dedupedVerses
             : [],
     };
-  }, [activeTab, localResults, ayahJumps, dedupedVerses]);
+  }, [activeTab, localResults, asmaMatches, ayahJumps, dedupedVerses]);
 
   // Flat ordered executor list for ArrowUp / ArrowDown / Enter keyboard navigation
   const flatExecutors = useMemo(() => {
@@ -675,6 +723,13 @@ export function GlobalSearchOverlay({
         onOpenTazkiyah({ tab: tz.item.section, focusItemId: tz.item.id });
       });
     }
+    for (const name of visible.asma) {
+      list.push(() => {
+        recordRecent(trimmed);
+        closeForNavigation();
+        onOpenAsma({ focusId: name.id });
+      });
+    }
     for (const act of visible.actions) {
       list.push(() => runAction(act.id));
     }
@@ -690,6 +745,7 @@ export function GlobalSearchOverlay({
     runAction,
     onOpenRoutineDetails,
     onOpenTazkiyah,
+    onOpenAsma,
     onOpenDuaChapter,
     onOpenDua,
   ]);
@@ -750,6 +806,7 @@ export function GlobalSearchOverlay({
     localResults.actions.length +
     localResults.routines.length +
     localResults.tazkiyah.length +
+    asmaMatches.length +
     localResults.surahs.length +
     localResults.chapters.length +
     localResults.duas.length +
@@ -777,6 +834,7 @@ export function GlobalSearchOverlay({
     { id: 'chapters', label: 'অধ্যায়', count: localResults.chapters.length },
     { id: 'routines', label: 'রুটিন', count: localResults.routines.length },
     { id: 'tazkiyah', label: 'আত্মশুদ্ধি', count: localResults.tazkiyah.length },
+    { id: 'asma', label: '৯৯ নাম', count: asmaMatches.length },
     { id: 'actions', label: 'অ্যাপ', count: localResults.actions.length },
   ];
   const tabs = allTabs.filter(
@@ -794,6 +852,10 @@ export function GlobalSearchOverlay({
         return <CalendarDays className={cls} style={{ color: 'var(--gold)' }} />;
       case 'tazkiyah':
         return <Sparkles className={cls} style={{ color: 'var(--accent)' }} />;
+      case 'asma':
+        return <BookOpen className={cls} style={{ color: 'var(--accent)' }} />;
+      case 'qaza':
+        return <Calculator className={cls} style={{ color: 'var(--accent)' }} />;
       case 'stats':
         return <User className={cls} style={{ color: 'var(--accent)' }} />;
       case 'settings':
@@ -841,19 +903,14 @@ export function GlobalSearchOverlay({
       >
         <div className="max-w-2xl mx-auto px-5 pt-3 pb-3 space-y-2.5">
           <div className="flex items-center gap-2.5">
-            <button
-              type="button"
+            <IconButton
+              variant="tint"
+              size="lg"
+              label="ফিরে যান"
               onClick={dismissOverlay}
-              aria-label="ফিরে যান"
-              className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 cursor-pointer transition-colors active:scale-95"
-              style={{
-                backgroundColor:
-                  'color-mix(in srgb, var(--text-primary) 4.5%, transparent)',
-                color: 'var(--text-secondary)',
-              }}
             >
               <ArrowLeft className="w-4 h-4" />
-            </button>
+            </IconButton>
 
             <div className="relative flex-1 min-w-0">
               <Search
@@ -866,7 +923,7 @@ export function GlobalSearchOverlay({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="সূরা, আয়াত, দুআ, পারা, পৃষ্ঠা বা রুটিন খুঁজুন..."
-                className="w-full pl-11 pr-9 py-2.5 rounded-full text-sm outline-none"
+                className="w-full pl-11 pr-11 sm:pr-9 min-h-[46px] sm:min-h-0 py-3 sm:py-2.5 rounded-full text-base sm:text-sm outline-none"
                 style={{
                   backgroundColor: 'var(--bg-elevated)',
                   color: 'var(--text-primary)',
@@ -884,10 +941,10 @@ export function GlobalSearchOverlay({
                     inputRef.current?.focus();
                   }}
                   aria-label="মুছুন"
-                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-full cursor-pointer"
+                  className="absolute right-1.5 sm:right-3 top-1/2 -translate-y-1/2 w-9 h-9 sm:w-auto sm:h-auto sm:p-1 rounded-full flex items-center justify-center cursor-pointer"
                   style={{ color: 'var(--text-muted)' }}
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <X className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                 </button>
               )}
             </div>
@@ -898,7 +955,7 @@ export function GlobalSearchOverlay({
             <div
               role="tablist"
               aria-label="অনুসন্ধান বিভাগ"
-              className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"
+              className="flex items-center gap-2 sm:gap-1.5 overflow-x-auto no-scrollbar pb-0.5"
             >
               {tabs.map((tab) => {
                 const selected = activeTab === tab.id;
@@ -912,7 +969,7 @@ export function GlobalSearchOverlay({
                       setActiveTab(tab.id);
                       setActiveIndex(-1);
                     }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium shrink-0 cursor-pointer transition-colors"
+                    className="inline-flex items-center gap-1.5 min-h-[38px] sm:min-h-0 px-3.5 py-2 sm:px-3 sm:py-1 rounded-full text-[13px] sm:text-xs font-medium shrink-0 cursor-pointer transition-colors"
                     style={{
                       backgroundColor: selected
                         ? 'var(--accent)'
@@ -927,7 +984,7 @@ export function GlobalSearchOverlay({
                       <Loader2 className="w-3 h-3 animate-spin" />
                     ) : (
                       <span
-                        className="text-[10px] tabular-nums opacity-80"
+                        className="text-xs sm:text-[10px] tabular-nums opacity-80"
                       >
                         {toBanglaDigits(tab.count)}
                       </span>
@@ -959,17 +1016,17 @@ export function GlobalSearchOverlay({
                     <button
                       type="button"
                       onClick={clearRecents}
-                      className="text-[11px] font-medium cursor-pointer transition-opacity active:opacity-70"
+                      className="-my-2 sm:my-0 py-2 sm:py-0 px-2 sm:px-0 text-[13px] sm:text-[11px] font-medium cursor-pointer transition-opacity active:opacity-70"
                       style={{ color: 'var(--text-muted)' }}
                     >
                       সব মুছুন
                     </button>
                   </div>
-                  <div className="flex flex-wrap gap-2 max-h-[4.375rem] overflow-hidden">
+                  <div className="flex flex-wrap gap-2 max-h-[5.5rem] sm:max-h-[4.375rem] overflow-hidden">
                     {recentSearches.map((term) => (
                       <div
                         key={term}
-                        className="inline-flex items-center rounded-full text-xs whitespace-nowrap overflow-hidden"
+                        className="inline-flex items-center rounded-full text-[13px] sm:text-xs whitespace-nowrap overflow-hidden"
                         style={{
                           backgroundColor: 'var(--bg-surface)',
                           color: 'var(--text-primary)',
@@ -981,10 +1038,10 @@ export function GlobalSearchOverlay({
                             setQuery(term);
                             inputRef.current?.focus();
                           }}
-                          className="inline-flex items-center gap-1.5 pl-3 pr-2 py-1.5 cursor-pointer transition-opacity active:opacity-70"
+                          className="inline-flex items-center gap-1.5 min-h-[38px] sm:min-h-0 pl-3.5 pr-2 py-2 sm:pl-3 sm:py-1.5 cursor-pointer transition-opacity active:opacity-70"
                         >
                           <Clock
-                            className="w-3 h-3 shrink-0"
+                            className="w-3.5 h-3.5 sm:w-3 sm:h-3 shrink-0"
                             style={{ color: 'var(--text-muted)' }}
                           />
                           <span className="max-w-[12rem] truncate">{term}</span>
@@ -993,10 +1050,10 @@ export function GlobalSearchOverlay({
                           type="button"
                           onClick={() => removeRecent(term)}
                           aria-label={`${term} মুছুন`}
-                          className="pr-2.5 pl-1 py-1.5 cursor-pointer transition-opacity active:opacity-70"
+                          className="min-h-[38px] sm:min-h-0 pr-3 pl-1.5 py-2 sm:pr-2.5 sm:pl-1 sm:py-1.5 cursor-pointer transition-opacity active:opacity-70"
                           style={{ color: 'var(--text-muted)' }}
                         >
-                          <X className="w-3 h-3" />
+                          <X className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
                         </button>
                       </div>
                     ))}
@@ -1007,28 +1064,24 @@ export function GlobalSearchOverlay({
               {/* Popular Suggestions */}
               <section className="space-y-2.5">
                 <h2
-                  className="text-xs font-medium"
+                  className="text-sm sm:text-xs font-medium"
                   style={{ color: 'var(--text-secondary)' }}
                 >
                   জনপ্রিয় অনুসন্ধান
                 </h2>
                 <div className="flex flex-wrap gap-2">
                   {QUICK_SUGGESTIONS.map((chip) => (
-                    <button
+                    <Chip
                       key={chip}
-                      type="button"
+                      surface="surface"
+                      className="text-primary"
                       onClick={() => {
                         setQuery(chip);
                         inputRef.current?.focus();
                       }}
-                      className="px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer transition-opacity active:opacity-75"
-                      style={{
-                        backgroundColor: 'var(--bg-surface)',
-                        color: 'var(--text-primary)',
-                      }}
                     >
                       {chip}
-                    </button>
+                    </Chip>
                   ))}
                 </div>
               </section>
@@ -1235,7 +1288,7 @@ export function GlobalSearchOverlay({
                         <button
                           type="button"
                           onClick={() => setActiveTab('surahs')}
-                          className="inline-flex items-center gap-0.5 text-xs font-medium cursor-pointer"
+                          className="inline-flex items-center gap-0.5 -my-2 sm:my-0 py-2 sm:py-0 text-sm sm:text-xs font-medium cursor-pointer"
                           style={{ color: 'var(--accent)' }}
                         >
                           <span>
@@ -1264,7 +1317,7 @@ export function GlobalSearchOverlay({
                           type="button"
                           onMouseEnter={row.onMouseEnter}
                           onClick={row.onClick}
-                          className="w-full px-2.5 -mx-2.5 py-2.5 rounded-xl flex items-center justify-between gap-3 text-left cursor-pointer transition-colors active:opacity-70"
+                          className="w-full px-2.5 -mx-2.5 py-3.5 sm:py-2.5 rounded-xl flex items-center justify-between gap-3 text-left cursor-pointer transition-colors active:opacity-70"
                           style={{
                             backgroundColor: row.isActive
                               ? 'var(--bg-surface)'
@@ -1357,7 +1410,7 @@ export function GlobalSearchOverlay({
                         <button
                           type="button"
                           onClick={() => setActiveTab('verses')}
-                          className="inline-flex items-center gap-0.5 text-xs font-medium cursor-pointer"
+                          className="inline-flex items-center gap-0.5 -my-2 sm:my-0 py-2 sm:py-0 text-sm sm:text-xs font-medium cursor-pointer"
                           style={{ color: 'var(--accent)' }}
                         >
                           <span>
@@ -1462,15 +1515,11 @@ export function GlobalSearchOverlay({
 
                   {activeTab === 'verses' && onlineHasMore && (
                     <div className="pt-2 flex justify-center">
-                      <button
-                        type="button"
+                      <PillButton
+                        variant="subtle"
                         onClick={handleLoadMoreOnlineVerses}
                         disabled={onlineLoadingMore}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-medium cursor-pointer transition-opacity active:opacity-80 disabled:opacity-60"
-                        style={{
-                          backgroundColor: 'var(--bg-surface)',
-                          color: 'var(--accent)',
-                        }}
+                        className="text-accent"
                       >
                         {onlineLoadingMore ? (
                           <>
@@ -1483,7 +1532,7 @@ export function GlobalSearchOverlay({
                             {toBanglaDigits(verseDisplayTotal)})
                           </span>
                         )}
-                      </button>
+                      </PillButton>
                     </div>
                   )}
                 </section>
@@ -1504,7 +1553,7 @@ export function GlobalSearchOverlay({
                         <button
                           type="button"
                           onClick={() => setActiveTab('duas')}
-                          className="inline-flex items-center gap-0.5 text-xs font-medium cursor-pointer"
+                          className="inline-flex items-center gap-0.5 -my-2 sm:my-0 py-2 sm:py-0 text-sm sm:text-xs font-medium cursor-pointer"
                           style={{ color: 'var(--accent)' }}
                         >
                           <span>
@@ -1535,7 +1584,7 @@ export function GlobalSearchOverlay({
                           type="button"
                           onMouseEnter={row.onMouseEnter}
                           onClick={row.onClick}
-                          className="w-full px-2.5 -mx-2.5 py-2.5 rounded-xl flex items-start justify-between gap-3 text-left cursor-pointer transition-colors active:opacity-70"
+                          className="w-full px-2.5 -mx-2.5 py-3.5 sm:py-2.5 rounded-xl flex items-start justify-between gap-3 text-left cursor-pointer transition-colors active:opacity-70"
                           style={{
                             backgroundColor: row.isActive
                               ? 'var(--bg-surface)'
@@ -1583,7 +1632,7 @@ export function GlobalSearchOverlay({
                                 >
                                   {fieldLabel && matchField !== 'arabic' && (
                                     <span
-                                      className="inline-block text-[10px] font-medium px-1.5 py-0.2 rounded mr-1.5 align-middle"
+                                      className="inline-block text-xs sm:text-[10px] font-medium px-2 py-0.5 sm:px-1.5 sm:py-0.2 rounded mr-1.5 align-middle"
                                       style={{
                                         backgroundColor: 'var(--accent-soft)',
                                         color: 'var(--accent)',
@@ -1630,7 +1679,7 @@ export function GlobalSearchOverlay({
                         <button
                           type="button"
                           onClick={() => setActiveTab('chapters')}
-                          className="inline-flex items-center gap-0.5 text-xs font-medium cursor-pointer"
+                          className="inline-flex items-center gap-0.5 -my-2 sm:my-0 py-2 sm:py-0 text-sm sm:text-xs font-medium cursor-pointer"
                           style={{ color: 'var(--accent)' }}
                         >
                           <span>
@@ -1659,7 +1708,7 @@ export function GlobalSearchOverlay({
                           type="button"
                           onMouseEnter={row.onMouseEnter}
                           onClick={row.onClick}
-                          className="w-full px-2.5 -mx-2.5 py-2.5 rounded-xl flex items-center justify-between gap-3 text-left cursor-pointer transition-colors active:opacity-70"
+                          className="w-full px-2.5 -mx-2.5 py-3.5 sm:py-2.5 rounded-xl flex items-center justify-between gap-3 text-left cursor-pointer transition-colors active:opacity-70"
                           style={{
                             backgroundColor: row.isActive
                               ? 'var(--bg-surface)'
@@ -1717,7 +1766,7 @@ export function GlobalSearchOverlay({
                         <button
                           type="button"
                           onClick={() => setActiveTab('routines')}
-                          className="inline-flex items-center gap-0.5 text-xs font-medium cursor-pointer"
+                          className="inline-flex items-center gap-0.5 -my-2 sm:my-0 py-2 sm:py-0 text-sm sm:text-xs font-medium cursor-pointer"
                           style={{ color: 'var(--accent)' }}
                         >
                           <span>
@@ -1746,7 +1795,7 @@ export function GlobalSearchOverlay({
                           type="button"
                           onMouseEnter={row.onMouseEnter}
                           onClick={row.onClick}
-                          className="w-full px-2.5 -mx-2.5 py-2.5 rounded-xl flex items-center justify-between gap-3 text-left cursor-pointer transition-colors active:opacity-70"
+                          className="w-full px-2.5 -mx-2.5 py-3.5 sm:py-2.5 rounded-xl flex items-center justify-between gap-3 text-left cursor-pointer transition-colors active:opacity-70"
                           style={{
                             backgroundColor: row.isActive
                               ? 'var(--bg-surface)'
@@ -1805,7 +1854,7 @@ export function GlobalSearchOverlay({
                         <button
                           type="button"
                           onClick={() => setActiveTab('tazkiyah')}
-                          className="inline-flex items-center gap-0.5 text-xs font-medium cursor-pointer"
+                          className="inline-flex items-center gap-0.5 -my-2 sm:my-0 py-2 sm:py-0 text-sm sm:text-xs font-medium cursor-pointer"
                           style={{ color: 'var(--accent)' }}
                         >
                           <span>
@@ -1838,7 +1887,7 @@ export function GlobalSearchOverlay({
                           type="button"
                           onMouseEnter={row.onMouseEnter}
                           onClick={row.onClick}
-                          className="w-full px-2.5 -mx-2.5 py-2.5 rounded-xl flex items-start justify-between gap-3 text-left cursor-pointer transition-colors active:opacity-70"
+                          className="w-full px-2.5 -mx-2.5 py-3.5 sm:py-2.5 rounded-xl flex items-start justify-between gap-3 text-left cursor-pointer transition-colors active:opacity-70"
                           style={{
                             backgroundColor: row.isActive
                               ? 'var(--bg-surface)'
@@ -1893,6 +1942,102 @@ export function GlobalSearchOverlay({
                 </section>
               )}
 
+              {/* 6.75. Asma-ul-Husna (99 Names of Allah) */}
+              {visible.asma.length > 0 && (
+                <section className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2
+                      className="text-xs font-medium"
+                      style={{ color: 'var(--text-secondary)' }}
+                    >
+                      আল্লাহর ৯৯ নাম ({toBanglaDigits(asmaMatches.length)})
+                    </h2>
+                    {activeTab === 'all' &&
+                      asmaMatches.length > visible.asma.length && (
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('asma')}
+                          className="inline-flex items-center gap-0.5 -my-2 sm:my-0 py-2 sm:py-0 text-sm sm:text-xs font-medium cursor-pointer"
+                          style={{ color: 'var(--accent)' }}
+                        >
+                          <span>
+                            আরও{' '}
+                            {toBanglaDigits(
+                              asmaMatches.length - visible.asma.length
+                            )}
+                            টি
+                          </span>
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                  </div>
+                  <div className="space-y-0.5">
+                    {visible.asma.map((name) => {
+                      const row = registerRowProps(() => {
+                        recordRecent(trimmed);
+                        closeForNavigation();
+                        onOpenAsma({ focusId: name.id });
+                      });
+                      return (
+                        <button
+                          key={name.id}
+                          ref={row.ref}
+                          type="button"
+                          onMouseEnter={row.onMouseEnter}
+                          onClick={row.onClick}
+                          className="w-full px-2.5 -mx-2.5 py-3 sm:py-2.5 rounded-xl flex items-center justify-between gap-3 text-left cursor-pointer transition-colors active:opacity-70"
+                          style={{
+                            backgroundColor: row.isActive
+                              ? 'var(--bg-surface)'
+                              : 'transparent',
+                          }}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                            <span
+                              className="w-7 text-xs font-medium tabular-nums shrink-0"
+                              style={{ color: 'var(--text-muted)' }}
+                            >
+                              {toBanglaDigits(name.order)}
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <div className="text-sm font-medium leading-snug truncate">
+                                <HighlightedText
+                                  text={name.transliterationBn}
+                                  query={trimmed}
+                                />
+                              </div>
+                              <div
+                                className="text-xs truncate"
+                                style={{ color: 'var(--text-secondary)' }}
+                              >
+                                <HighlightedText
+                                  text={name.meaningBn}
+                                  query={trimmed}
+                                />
+                              </div>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span
+                              dir="rtl"
+                              lang="ar"
+                              className="font-indopak text-xl leading-none"
+                              style={{ color: 'var(--accent)' }}
+                            >
+                              {normalizeIndoPakText(name.arabic)}
+                            </span>
+                            <ArrowRight
+                              className="w-3.5 h-3.5 shrink-0"
+                              style={{ color: 'var(--text-muted)' }}
+                            />
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
+
               {/* 7. App Quick Actions */}
               {visible.actions.length > 0 && (
                 <section className="space-y-1.5">
@@ -1914,7 +2059,7 @@ export function GlobalSearchOverlay({
                           type="button"
                           onMouseEnter={row.onMouseEnter}
                           onClick={row.onClick}
-                          className="w-full px-2.5 -mx-2.5 py-2.5 rounded-xl flex items-center justify-between gap-3 text-left cursor-pointer transition-colors active:opacity-70"
+                          className="w-full px-2.5 -mx-2.5 py-3.5 sm:py-2.5 rounded-xl flex items-center justify-between gap-3 text-left cursor-pointer transition-colors active:opacity-70"
                           style={{
                             backgroundColor: row.isActive
                               ? 'var(--bg-surface)'

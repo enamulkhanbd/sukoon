@@ -46,6 +46,7 @@ import {
 } from './NavigationChrome';
 import { RamadanPrayerSettings } from './RamadanPrayerSettings';
 import { useToast } from './ToastProvider';
+import { Badge, Button, SegmentedControl, Switch } from './ui';
 
 interface SettingsViewProps {
   settings: Settings;
@@ -139,10 +140,10 @@ export function SettingsView({
       <main className="max-w-2xl mx-auto px-5 py-6 space-y-7 safe-bottom">
         {/* 1. Appearance, Theme & Glass Effect */}
         <section className="space-y-5">
-          <h3 className="text-sm font-semibold">থিম ও দৃশ্যমানতা</h3>
+          <h3 className="text-base sm:text-sm font-semibold">থিম ও দৃশ্যমানতা</h3>
 
           <div className="space-y-2">
-            <span className="text-xs font-medium block">মোড</span>
+            <span className="text-sm sm:text-xs font-medium block">মোড</span>
             <ModePicker
               value={settings.colorMode ?? 'light'}
               onSelect={async (colorMode, label) => {
@@ -154,9 +155,9 @@ export function SettingsView({
 
           <div className="space-y-2">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-xs font-medium">থিম</span>
+              <span className="text-sm sm:text-xs font-medium">থিম</span>
               <span
-                className="text-[11px]"
+                className="text-[13px] sm:text-[11px]"
                 style={{ color: 'var(--text-muted)' }}
               >
                 {(() => {
@@ -182,9 +183,9 @@ export function SettingsView({
 
           <div className="space-y-2.5">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-xs font-medium">গ্লাস ইফেক্ট</span>
+              <span className="text-sm sm:text-xs font-medium">গ্লাস ইফেক্ট</span>
               <span
-                className="text-[11px]"
+                className="text-[13px] sm:text-[11px]"
                 style={{ color: 'var(--text-muted)' }}
               >
                 {
@@ -215,7 +216,7 @@ export function SettingsView({
               'color-mix(in srgb, var(--border-subtle) 70%, transparent)',
           }}
         >
-          <h3 className="text-sm font-semibold">পড়ার পরিবেশ</h3>
+          <h3 className="text-base sm:text-sm font-semibold">পড়ার পরিবেশ</h3>
 
           <FontSizeControl
             value={settings.fontSize}
@@ -224,21 +225,20 @@ export function SettingsView({
 
           <div className="flex items-center justify-between gap-4">
             <div className="min-w-0">
-              <div className="text-xs font-medium">
+              <div className="text-sm sm:text-xs font-medium">
                 তিলাওয়াতের সময় স্ক্রিন চালু রাখুন
               </div>
               <div
-                className="text-[11px] mt-0.5"
+                className="text-[13px] sm:text-[11px] mt-0.5"
                 style={{ color: 'var(--text-muted)' }}
               >
                 Screen Wake Lock ব্যবহার করে স্ক্রিন বন্ধ হওয়া রোধ করে
               </div>
             </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={settings.keepScreenAwake}
-              onClick={async () => {
+            <Switch
+              checked={settings.keepScreenAwake}
+              ariaLabel="তিলাওয়াতের সময় স্ক্রিন চালু রাখুন"
+              onChange={async () => {
                 const next = !settings.keepScreenAwake;
                 await onUpdateSettings({ keepScreenAwake: next });
                 toast.info(
@@ -247,71 +247,38 @@ export function SettingsView({
                     : 'স্ক্রিন চালু রাখা বন্ধ করা হয়েছে'
                 );
               }}
-              className="w-11 h-6 rounded-full p-0.5 transition-colors cursor-pointer shrink-0"
-              style={{
-                backgroundColor: settings.keepScreenAwake
-                  ? 'var(--accent)'
-                  : 'var(--border-subtle)',
-              }}
-            >
-              <span
-                className={`block w-5 h-5 rounded-full transition-transform ${
-                  settings.keepScreenAwake ? 'translate-x-5' : 'translate-x-0'
-                }`}
-                style={{
-                  backgroundColor: settings.keepScreenAwake
-                    ? 'var(--accent-text)'
-                    : 'var(--bg-elevated)',
-                }}
-              />
-            </button>
+            />
           </div>
 
           {/* Auto-Scroll Speed */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium">অটো-স্ক্রল গতি</span>
+              <span className="text-sm sm:text-xs font-medium">অটো-স্ক্রল গতি</span>
               <span
-                className="text-[11px]"
+                className="text-[13px] sm:text-[11px]"
                 style={{ color: 'var(--text-muted)' }}
               >
                 স্পর্শ করলে স্বয়ংক্রিয়ভাবে বিরতি নেয়
               </span>
             </div>
-            <div
-              className="grid grid-cols-5 gap-1 p-1 rounded-2xl"
-              style={{
-                backgroundColor:
-                  'color-mix(in srgb, var(--text-primary) 5%, transparent)',
-              }}
-            >
-              {AUTO_SCROLL_SPEEDS.map((sp) => {
-                const active = settings.autoScrollSpeed === sp.value;
-                return (
-                  <button
-                    key={sp.value}
-                    type="button"
-                    onClick={async () => {
-                      await onUpdateSettings({ autoScrollSpeed: sp.value });
-                      toast.info(
-                        sp.value === 0
-                          ? 'অটো-স্ক্রল বন্ধ করা হয়েছে'
-                          : `অটো-স্ক্রল গতি: ${sp.label}`
-                      );
-                    }}
-                    className="py-1.5 rounded-xl text-xs font-medium transition-colors cursor-pointer"
-                    style={{
-                      backgroundColor: active ? 'var(--accent)' : 'transparent',
-                      color: active
-                        ? 'var(--accent-text)'
-                        : 'var(--text-secondary)',
-                    }}
-                  >
-                    {sp.label}
-                  </button>
+            <SegmentedControl
+              size="sm"
+              ariaLabel="অটো-স্ক্রল গতি"
+              value={settings.autoScrollSpeed}
+              options={AUTO_SCROLL_SPEEDS.map((sp) => ({
+                value: sp.value,
+                label: sp.label,
+              }))}
+              onChange={async (speed) => {
+                const sp = AUTO_SCROLL_SPEEDS.find((s) => s.value === speed);
+                await onUpdateSettings({ autoScrollSpeed: speed });
+                toast.info(
+                  speed === 0
+                    ? 'অটো-স্ক্রল বন্ধ করা হয়েছে'
+                    : `অটো-স্ক্রল গতি: ${sp?.label ?? ''}`
                 );
-              })}
-            </div>
+              }}
+            />
           </div>
         </section>
 
@@ -324,9 +291,9 @@ export function SettingsView({
           }}
         >
           <div>
-            <h3 className="text-sm font-semibold">অবস্থান, হিজরি ও রোজার সময়সূচি</h3>
+            <h3 className="text-base sm:text-sm font-semibold">অবস্থান, হিজরি ও রোজার সময়সূচি</h3>
             <p
-              className="text-xs mt-1"
+              className="text-sm sm:text-xs mt-1"
               style={{ color: 'var(--text-secondary)' }}
             >
               আপনার শহর, হিসাবের পদ্ধতি, সময়ের ফরম্যাট ও হিজরি তারিখ সমন্বয় করুন
@@ -349,9 +316,9 @@ export function SettingsView({
         >
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h3 className="text-sm font-semibold">অফলাইন কুরআন সংরক্ষণ</h3>
+              <h3 className="text-base sm:text-sm font-semibold">অফলাইন কুরআন সংরক্ষণ</h3>
               <p
-                className="text-xs mt-1 tabular-nums"
+                className="text-sm sm:text-xs mt-1 tabular-nums"
                 style={{ color: 'var(--text-secondary)' }}
               >
                 {toBanglaDigits(cachedCount)} / ১১৪ সূরা সংরক্ষিত (
@@ -359,16 +326,10 @@ export function SettingsView({
               </p>
             </div>
             {cachedCount >= 114 && (
-              <span
-                className="inline-flex items-center gap-1 text-[11px] font-medium px-2.5 py-1 rounded-full shrink-0"
-                style={{
-                  backgroundColor: 'var(--accent-soft)',
-                  color: 'var(--accent)',
-                }}
-              >
+              <Badge variant="accent" className="py-1">
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 সম্পূর্ণ অফলাইন
-              </span>
+              </Badge>
             )}
           </div>
 
@@ -408,35 +369,19 @@ export function SettingsView({
           {(downloading || cachedCount < 114 || outdatedCount > 0) && (
             <div className="flex flex-wrap gap-2">
               {downloading ? (
-                <button
-                  type="button"
-                  onClick={handleCancelDownload}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-medium border cursor-pointer transition-opacity active:opacity-80"
-                  style={{
-                    backgroundColor: 'var(--bg-elevated)',
-                    borderColor: 'var(--border-subtle)',
-                  }}
-                >
+                <Button variant="outline" shape="pill" onClick={handleCancelDownload}>
                   <X className="w-4 h-4" />
                   স্থগিত করুন
-                </button>
+                </Button>
               ) : (
-                <button
-                  type="button"
-                  onClick={handleDownloadAll}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-medium cursor-pointer transition-opacity active:opacity-85"
-                  style={{
-                    backgroundColor: 'var(--accent)',
-                    color: 'var(--accent-text)',
-                  }}
-                >
+                <Button variant="primary" shape="pill" onClick={handleDownloadAll}>
                   <CloudDownload className="w-4 h-4" />
                   {cachedCount >= 114
                     ? 'কুরআন টেক্সট আপডেট করুন'
                     : cachedCount > 0
                       ? 'বাকি সূরা ডাউনলোড করুন'
                       : 'সম্পূর্ণ কুরআন ডাউনলোড করুন'}
-                </button>
+                </Button>
               )}
             </div>
           )}
@@ -453,21 +398,23 @@ export function SettingsView({
           >
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <h3 className="text-sm font-semibold">
+                <h3 className="text-base sm:text-sm font-semibold">
                   কন্টেন্ট আপডেট (দুআ ও রুটিন)
                 </h3>
                 {cmsSync.lastCheckedAt && (
                   <p
-                    className="text-xs mt-1 leading-relaxed"
+                    className="text-[13px] sm:text-xs mt-1 leading-relaxed"
                     style={{ color: 'var(--text-muted)' }}
                   >
                     সর্বশেষ যাচাই: {formatRelativeTimeBn(cmsSync.lastCheckedAt)}
                   </p>
                 )}
               </div>
-              <button
-                type="button"
+              <Button
+                variant="outline"
+                shape="pill"
                 disabled={cmsSync.syncing}
+                className="shrink-0"
                 onClick={() => {
                   void syncCmsFromFirestore({
                     force: true,
@@ -475,22 +422,15 @@ export function SettingsView({
                     showNoChangeToast: true,
                   });
                 }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium border shrink-0 cursor-pointer disabled:opacity-60 transition-opacity active:opacity-80"
-                style={{
-                  backgroundColor: 'var(--bg-elevated)',
-                  borderColor: 'var(--border-subtle)',
-                  color: 'var(--text-primary)',
-                }}
               >
                 <RefreshCw
-                  className={`w-3.5 h-3.5 ${cmsSync.syncing ? 'animate-spin' : ''}`}
-                  style={{ color: 'var(--accent)' }}
+                  className={`w-4 h-4 sm:w-3.5 sm:h-3.5 text-accent ${cmsSync.syncing ? 'animate-spin' : ''}`}
                 />
                 {cmsSync.syncing ? 'যাচাই হচ্ছে...' : 'আপডেট চেক'}
-              </button>
+              </Button>
             </div>
             <p
-              className="text-xs leading-relaxed"
+              className="text-[13px] sm:text-xs leading-relaxed"
               style={{ color: 'var(--text-muted)' }}
             >
               নতুন দুআ, সূরা তথ্য, সাজেস্টেড রুটিন ও হিজরি ক্যালেন্ডার আপডেট স্বয়ংক্রিয়ভাবে সিংক হয়; চাইলে এখনই যাচাই করতে পারেন।
@@ -507,9 +447,9 @@ export function SettingsView({
           }}
         >
           <div>
-            <h3 className="text-sm font-semibold">ডেটা পোর্টেবিলিটি ও ব্যাকআপ</h3>
+            <h3 className="text-base sm:text-sm font-semibold">ডেটা পোর্টেবিলিটি ও ব্যাকআপ</h3>
             <p
-              className="text-xs mt-1 leading-relaxed"
+              className="text-[13px] sm:text-xs mt-1 leading-relaxed"
               style={{ color: 'var(--text-muted)' }}
             >
               আপনার রুটিন, পরিসংখ্যান ও সব ডেটা ডিভাইসেই সুরক্ষিত। চাইলে JSON ফাইল হিসেবে ব্যাকআপ বা রিস্টোর করুন।
@@ -517,31 +457,27 @@ export function SettingsView({
           </div>
 
           <div className="grid grid-cols-2 gap-2.5">
-            <button
-              type="button"
+            <Button
+              variant="outline"
+              size="lg"
+              shape="compact"
               onClick={handleExportJson}
-              className="inline-flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-medium transition-colors active:scale-[0.99] cursor-pointer"
-              style={{
-                backgroundColor: 'var(--bg-elevated)',
-                borderColor: 'var(--border-subtle)',
-              }}
+              className="gap-2 px-3"
             >
-              <Download className="w-4 h-4" style={{ color: 'var(--accent)' }} />
+              <Download className="w-4 h-4 text-accent" />
               ব্যাকআপ এক্সপোর্ট
-            </button>
+            </Button>
 
-            <button
-              type="button"
+            <Button
+              variant="outline"
+              size="lg"
+              shape="compact"
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs font-medium transition-colors active:scale-[0.99] cursor-pointer"
-              style={{
-                backgroundColor: 'var(--bg-elevated)',
-                borderColor: 'var(--border-subtle)',
-              }}
+              className="gap-2 px-3"
             >
-              <Upload className="w-4 h-4" style={{ color: 'var(--accent)' }} />
+              <Upload className="w-4 h-4 text-accent" />
               ব্যাকআপ ইমপোর্ট
-            </button>
+            </Button>
             <input
               ref={fileInputRef}
               type="file"
@@ -571,11 +507,11 @@ export function SettingsView({
               <Smartphone className="w-4 h-4" />
             </span>
             <div>
-              <h3 className="text-sm font-medium leading-snug">
+              <h3 className="text-[15px] sm:text-sm font-medium leading-snug">
                 অ্যাপ হিসেবে ইনস্টল করুন
               </h3>
               <p
-                className="text-xs mt-0.5 leading-relaxed"
+                className="text-[13px] sm:text-xs mt-0.5 leading-relaxed"
                 style={{ color: 'var(--text-muted)' }}
               >
                 {isInstalled
@@ -587,20 +523,17 @@ export function SettingsView({
             </div>
           </div>
           {canInstall && (
-            <button
-              type="button"
+            <Button
+              variant="primary"
+              shape="pill"
+              className="shrink-0"
               onClick={async () => {
                 const ok = await promptInstall();
                 if (ok) toast.success('সুকূন অ্যাপ ইনস্টল হয়েছে।');
               }}
-              className="shrink-0 px-4 py-2 rounded-full text-xs font-medium cursor-pointer transition-opacity active:opacity-85"
-              style={{
-                backgroundColor: 'var(--accent)',
-                color: 'var(--accent-text)',
-              }}
             >
               ইনস্টল
-            </button>
+            </Button>
           )}
         </section>
       </main>

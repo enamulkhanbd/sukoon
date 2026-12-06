@@ -64,11 +64,25 @@ Sukoon uses a 3-tier token architecture across 3 themes (`paper`, `olive`, `sky`
 Reuse existing primitives from `src/components/ui/`, `src/components/NavigationChrome.tsx`, and `src/components/ToastProvider.tsx`:
 
 ### Editorial Primitives (`src/components/ui/index.ts`)
+- **`<Button variant="primary|soft|subtle|outline|ghost|danger|danger-soft" size="sm|md|lg" shape="pill|rounded|compact" fullWidth />`:** Universal action button with guaranteed mobile touch targets (`min-h-[40–46px]` on `< 640px`, compact at `sm:`).
+- **`<PillButton variant="primary|soft|subtle|danger" size="sm|md" />`:** Convenience wrapper over `Button` (`shape="pill"`).
+- **`<IconButton label variant="surface|tint|accent|soft|elevated|ghost" size="sm|md|lg" active />`:** Circular icon button with required accessible `label` and `36–40px` mobile touch target.
+- **`<SegmentedControl options value onChange size="sm|md" surface="tint|surface" />`:** Equal-width 2–5 option segmented button bar (`min-h-[40–44px]` on mobile).
+- **`<Badge variant="accent|gold|danger|surface" size="sm|md" />`:** Quiet editorial status/metadata pill (`>= 12px` on mobile).
+- **`<Chip selected size="sm|md" surface="elevated|surface|tint" bordered />`:** Interactive filter/tag/preset pill (`min-h-[38–40px]` on mobile, built-in `aria-pressed`).
+- **`<Input />` & `<Textarea arabic />`:** Mobile-safe form controls (`text-base` / `16px` on `< 640px` to prevent iOS Safari auto-zoom, compact on `sm:`), with optional `label`, `hint`, and `error`.
+- **`<ConfirmDialog open title description confirmLabel variant="danger|primary" busy onConfirm onCancel />`:** Standardized confirmation/destructive modal with Escape/backdrop dismissal and `lg` buttons.
+- **`<EmptyState icon title description action compact />`:** Calm editorial empty/error state with centered icon badge and optional CTA.
+- **`<Accordion title subtitle badge icon open onToggle divided variant="editorial|boxed" />`:** Accessible collapsible disclosure (`min-h-[46–48px]` mobile header).
+- **`<Callout variant="accent|gold|danger|surface" icon title bordered />`:** Inline editorial notice, hint, summary, or error callout.
+- **`<CheckToggle checked onChange ariaLabel size="sm|md" />`:** Circular checklist toggle with `40×40px` mobile hit area.
+- **`<Surface variant="elevated|surface" bordered padding="none|sm|md" onClick ariaLabel />`:** Approved focal surface (`rounded-2xl`) — use sparingly for focal summary blocks, never for generic list rows.
+- **`<Stepper value min max onChange decrementLabel incrementLabel />`:** Mobile-accessible numeric `-` / Bangla count / `+` stepper.
+- **`<Divider variant="section|row|solid|vertical" />`:** Token-safe hairline divider (prefer over `divide-y` with inline `borderColor`).
 - **`<Section title badge rightAction divided />`:** Plain editorial section with optional top hairline divider (`sukoon-divider-top`).
 - **`<ListRow leading title subtitle trailing divided danger onClick />`:** Hairline-separated plain row (zero outer card box).
 - **`<ProgressBar value={0..100} />`:** Unified `3px` slim progress bar (`--progress-height`, `--progress-track`, `bg-accent`).
-- **`<PillButton variant="primary|soft|subtle|danger" size="sm|md" />`:** Standardized pill actions.
-- **`<Switch checked onChange ariaLabel />`:** Accessible token-aware toggle switch.
+- **`<Switch checked onChange ariaLabel />`:** Accessible token-aware toggle switch (`44px` mobile tap zone).
 - **`<BottomSheet open onClose title subtitle icon footer />`:** Standardized wrapper over `useBottomSheet` with drag handle, scrollable body, and sticky footer.
 
 ### Navigation & Feedback Chrome

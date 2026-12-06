@@ -18,6 +18,7 @@ import {
 } from '../utils/fasting';
 import { formatDateKey, MONTH_SHORT_BN } from '../utils/stats';
 import { TopBar, UnderlineTabs } from './NavigationChrome';
+import { Badge, Divider, Surface } from './ui';
 
 interface FastingScheduleViewProps {
   settings: Settings;
@@ -180,16 +181,10 @@ export function FastingScheduleView({
         title={`${schedule.hijriMonthNameBn} ${toBanglaDigits(schedule.hijriYear)} হি.`}
         titleBadge={
           schedule.isRamadan ? (
-            <span
-              className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full shrink-0"
-              style={{
-                backgroundColor: 'var(--gold-soft)',
-                color: 'var(--gold)',
-              }}
-            >
+            <Badge variant="gold">
               <Moon className="w-3 h-3" />
               মাহে রমজান
-            </span>
+            </Badge>
           ) : undefined
         }
         subtitle={`${location.nameBn} • ${toBanglaDigits(schedule.days.length)} দিনের সময়সূচি`}
@@ -198,13 +193,7 @@ export function FastingScheduleView({
       <main className="max-w-2xl mx-auto px-5 pt-5 space-y-5">
         {/* Elevated Today's At-a-Glance Card (matches Surah suggestion & FastingCard) */}
         {todayEntry && (
-          <section
-            className="rounded-2xl px-4 py-3.5 border space-y-3"
-            style={{
-              backgroundColor: 'var(--bg-elevated)',
-              borderColor: 'var(--border-subtle)',
-            }}
-          >
+          <Surface variant="elevated" bordered padding="sm" className="space-y-3">
             <div className="flex items-baseline justify-between gap-2">
               <div className="flex items-baseline gap-2 min-w-0">
                 <span
@@ -214,7 +203,7 @@ export function FastingScheduleView({
                   {toBanglaDigits(todayEntry.hijri.day)} {schedule.hijriMonthNameBn}
                 </span>
                 <span
-                  className="text-xs"
+                  className="text-sm sm:text-xs"
                   style={{ color: 'var(--text-secondary)' }}
                 >
                   আজ • {toBanglaDigits(todayEntry.gregorianDate.getDate())}{' '}
@@ -224,40 +213,26 @@ export function FastingScheduleView({
               </div>
             </div>
 
-            <div
-              className="h-px w-full"
-              style={{
-                backgroundColor:
-                  'color-mix(in srgb, var(--border-subtle) 70%, transparent)',
-              }}
-              aria-hidden="true"
-            />
+            <Divider variant="section" />
 
             <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-4">
               <div>
                 <div
-                  className="text-[11px]"
+                  className="text-xs sm:text-[11px]"
                   style={{ color: 'var(--text-muted)' }}
                 >
                   আজকের সাহরি শেষ
                 </div>
-                <div className="text-base font-semibold tabular-nums mt-0.5">
+                <div className="text-lg sm:text-base font-semibold tabular-nums mt-0.5">
                   {todayEntry.sehriFormatted}
                 </div>
               </div>
 
-              <span
-                className="h-7 w-px"
-                style={{
-                  backgroundColor:
-                    'color-mix(in srgb, var(--text-primary) 12%, transparent)',
-                }}
-                aria-hidden="true"
-              />
+              <Divider variant="vertical" />
 
               <div>
                 <div
-                  className="text-[11px]"
+                  className="text-xs sm:text-[11px]"
                   style={{ color: 'var(--text-muted)' }}
                 >
                   আজকের ইফতার
@@ -306,11 +281,11 @@ export function FastingScheduleView({
                 </div>
               </div>
             )}
-          </section>
+          </Surface>
         )}
 
         {/* Shared Underline Filter Tabs */}
-        <section className="space-y-2.5">
+        <section className="space-y-3 sm:space-y-2.5">
           {schedule.isRamadan ? (
             <UnderlineTabs<RamadanAshraFilter>
               value={ashraFilter}

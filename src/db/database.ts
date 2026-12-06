@@ -283,6 +283,8 @@ export interface Settings {
   showDuaTransliteration?: boolean;
   bookmarkedDuaIds?: string[];
   bookmarkedTazkiyahIds?: string[];
+  bookmarkedAsmaIds?: string[];
+  memorizedAsmaIds?: string[];
   fastingLocation?: FastingLocation;
   fastingMethod?: FastingCalculationMethod;
   fastingTimeFormat?: '12h' | '24h';
@@ -320,6 +322,8 @@ export const DEFAULT_SETTINGS: Settings = {
   showDuaTransliteration: true,
   bookmarkedDuaIds: [],
   bookmarkedTazkiyahIds: [],
+  bookmarkedAsmaIds: [],
+  memorizedAsmaIds: [],
   fastingLocation: DEFAULT_FASTING_LOCATION,
   fastingMethod: 'karachi',
   fastingTimeFormat: '12h',
@@ -2269,8 +2273,19 @@ export async function importUserData(raw: unknown): Promise<{
         }
       }
 
+      const cachedCount = await db.cachedSurahs.count();
       if (settings && typeof settings === 'object') {
-        const cachedCount = await db.cachedSurahs.count();
+        const sanitizeIdList = (val: unknown, maxLen: number): string[] =>
+          Array.isArray(val)
+            ? Array.from(
+                new Set(
+                  val.filter(
+                    (id): id is string =>
+                      typeof id === 'string' && id.trim().length > 0
+                  )
+                )
+              ).slice(0, maxLen)
+            : [];
         const { theme: safeTheme, colorMode: safeColorMode } =
           normalizeThemeSettings(settings.theme, settings.colorMode);
         const safeGlassMode: GlassMode =
@@ -2282,6 +2297,20 @@ export async function importUserData(raw: unknown): Promise<{
           Number.isFinite(settings.glassOpacity)
             ? clampGlassOpacity(settings.glassOpacity)
             : GLASS_PRESET_OPACITY[safeGlassMode];
+        const safeFontSize =
+          typeof settings.fontSize === 'number' && Number.isFinite(settings.fontSize)
+            ? Math.max(14, Math.min(80, Math.round(settings.fontSize)))
+            : DEFAULT_SETTINGS.fontSize;
+        const safeAutoScrollSpeed =
+          typeof settings.autoScrollSpeed === 'number' &&
+          Number.isFinite(settings.autoScrollSpeed)
+            ? Math.max(0, Math.min(10, Math.round(settings.autoScrollSpeed)))
+            : DEFAULT_SETTINGS.autoScrollSpeed;
+        const safeDailyGoal =
+          typeof settings.dailyGoalMinutes === 'number' &&
+          Number.isFinite(settings.dailyGoalMinutes)
+            ? Math.max(0, Math.min(720, Math.round(settings.dailyGoalMinutes)))
+            : DEFAULT_SETTINGS.dailyGoalMinutes;
         const safeLocation = settings.fastingLocation ?? DEFAULT_FASTING_LOCATION;
         const resolvedHijri = resolveHijriOffsetSettings(
           safeLocation,
@@ -2295,8 +2324,23 @@ export async function importUserData(raw: unknown): Promise<{
           colorMode: safeColorMode,
           glassMode: safeGlassMode,
           glassOpacity: safeGlassOpacity,
+          fontSize: safeFontSize,
+          autoScrollSpeed: safeAutoScrollSpeed,
+          dailyGoalMinutes: safeDailyGoal,
+          bookmarkedDuaIds: sanitizeIdList(settings.bookmarkedDuaIds, 1000),
+          bookmarkedTazkiyahIds: sanitizeIdList(settings.bookmarkedTazkiyahIds, 1000),
+          bookmarkedAsmaIds: sanitizeIdList(settings.bookmarkedAsmaIds, 120),
+          memorizedAsmaIds: sanitizeIdList(settings.memorizedAsmaIds, 120),
+          dismissedFeaturedCardIds: sanitizeIdList(settings.dismissedFeaturedCardIds, 500),
           hijriOffsetMode: resolvedHijri.hijriOffsetMode,
           hijriOffsetDays: resolvedHijri.hijriOffsetDays,
+          key: 'app',
+          offlineDownloaded: cachedCount >= 114,
+          userModifiedAt: Date.now(),
+        });
+      } else {
+        await db.settings.put({
+          ...DEFAULT_SETTINGS,
           key: 'app',
           offlineDownloaded: cachedCount >= 114,
           userModifiedAt: Date.now(),

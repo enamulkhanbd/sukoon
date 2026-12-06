@@ -1,3 +1,4 @@
+import { ASMA_MAP } from '../data/asmaUlHusna';
 import { resolveDuaById } from '../services/customDuaSnapshot';
 import type { ReadingHistory, Routine } from '../db/database';
 import { toBanglaDigits } from './formatters';
@@ -783,9 +784,12 @@ export function computeTopBreakdowns(
   const topDuas: TopDuaEntry[] = Array.from(duaStats.entries())
     .map(([duaId, val]) => {
       const dua = resolveDuaById(duaId);
+      const asma = dua ? undefined : ASMA_MAP[duaId];
       return {
         duaId,
-        titleBangla: dua?.titleBangla ?? 'দুআ ও জিকির',
+        titleBangla:
+          dua?.titleBangla ??
+          (asma ? `${asma.yaTransliterationBn} (${asma.transliterationBn})` : 'দুআ ও জিকির'),
         dhikirCount: val.dhikirCount,
         completedCount: val.completedCount,
         score: val.dhikirCount + val.completedCount * 10,

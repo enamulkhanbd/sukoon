@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  BookOpen,
   Calculator,
   CheckCircle2,
   ChevronRight,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react';
 import {
   ensureCloudAuthReady,
+  getCloudSyncState,
   signInWithGoogleForSync,
   signOutCloudSync,
   triggerManualCloudSync,
@@ -23,6 +25,7 @@ import type { AppTab } from './BottomNav';
 import { TwoLineMenuButton } from './NavigationChrome';
 import { SukoonLogo } from './SukoonLogo';
 import { useToast } from './ToastProvider';
+import { Badge, Button } from './ui';
 
 interface AppMenuDrawerProps {
   open: boolean;
@@ -30,6 +33,7 @@ interface AppMenuDrawerProps {
   onClose: () => void;
   onSelectProfile: (options?: { replaceHistory?: boolean }) => void;
   onSelectTazkiyah: (options?: { reuseOverlayHistory?: boolean }) => void;
+  onSelectAsma: (options?: { reuseOverlayHistory?: boolean }) => void;
   onSelectQaza: (options?: { reuseOverlayHistory?: boolean }) => void;
   onSelectSettings: (options?: { reuseOverlayHistory?: boolean }) => void;
 }
@@ -69,6 +73,7 @@ export function AppMenuDrawer({
   onClose,
   onSelectProfile,
   onSelectTazkiyah,
+  onSelectAsma,
   onSelectQaza,
   onSelectSettings,
 }: AppMenuDrawerProps) {
@@ -177,6 +182,13 @@ export function AppMenuDrawer({
     onSelectTazkiyah({ reuseOverlayHistory: hadHistory });
   };
 
+  const handleNavigateAsma = () => {
+    const hadHistory = pushedHistoryRef.current;
+    pushedHistoryRef.current = false;
+    onClose();
+    onSelectAsma({ reuseOverlayHistory: hadHistory });
+  };
+
   const handleNavigateQaza = () => {
     const hadHistory = pushedHistoryRef.current;
     pushedHistoryRef.current = false;
@@ -204,8 +216,11 @@ export function AppMenuDrawer({
     const ok = await triggerManualCloudSync();
     if (ok) {
       toast.success('ক্লাউড সিংক সম্পন্ন হয়েছে');
-    } else if (cloud.error) {
-      toast.warning(cloud.error);
+    } else {
+      const latestError = getCloudSyncState().error;
+      if (latestError) {
+        toast.warning(latestError);
+      }
     }
   };
 
@@ -270,7 +285,7 @@ export function AppMenuDrawer({
               type="button"
               onClick={handleNavigateProfile}
               aria-current={isProfileActive ? 'page' : undefined}
-              className="w-full rounded-2xl px-3.5 py-3 flex items-center justify-between gap-3 text-left transition-colors active:scale-[0.99] cursor-pointer group"
+              className="w-full rounded-2xl px-3.5 py-3.5 sm:py-3 flex items-center justify-between gap-3 text-left transition-colors active:scale-[0.99] cursor-pointer group"
               style={{
                 backgroundColor: isProfileActive
                   ? 'var(--accent-soft)'
@@ -292,11 +307,11 @@ export function AppMenuDrawer({
                   <User className="w-4 h-4" />
                 </span>
                 <div className="min-w-0">
-                  <div className="text-sm font-semibold leading-tight">
+                  <div className="text-[15px] sm:text-sm font-semibold leading-tight">
                     প্রোফাইল
                   </div>
                   <div
-                    className="text-[11px] truncate mt-0.5"
+                    className="text-[13px] sm:text-[11px] truncate mt-0.5"
                     style={{ color: 'var(--text-secondary)' }}
                   >
                     পরিসংখ্যান, ধারাবাহিকতা ও রোজা-ওয়াক্ত
@@ -312,7 +327,7 @@ export function AppMenuDrawer({
             <button
               type="button"
               onClick={handleNavigateTazkiyah}
-              className="w-full rounded-2xl px-3.5 py-3 flex items-center justify-between gap-3 text-left transition-colors active:scale-[0.99] cursor-pointer group"
+              className="w-full rounded-2xl px-3.5 py-3.5 sm:py-3 flex items-center justify-between gap-3 text-left transition-colors active:scale-[0.99] cursor-pointer group"
               style={{ backgroundColor: 'transparent' }}
             >
               <div className="flex items-center gap-3 min-w-0">
@@ -326,11 +341,11 @@ export function AppMenuDrawer({
                   <Sparkles className="w-4 h-4" />
                 </span>
                 <div className="min-w-0">
-                  <div className="text-sm font-semibold leading-tight">
+                  <div className="text-[15px] sm:text-sm font-semibold leading-tight">
                     আত্মশুদ্ধি গাইড
                   </div>
                   <div
-                    className="text-[11px] truncate mt-0.5"
+                    className="text-[13px] sm:text-[11px] truncate mt-0.5"
                     style={{ color: 'var(--text-secondary)' }}
                   >
                     উত্তম গুণাবলী ও কবীরা গুনাহের তালিকা
@@ -345,8 +360,42 @@ export function AppMenuDrawer({
 
             <button
               type="button"
+              onClick={handleNavigateAsma}
+              className="w-full rounded-2xl px-3.5 py-3.5 sm:py-3 flex items-center justify-between gap-3 text-left transition-colors active:scale-[0.99] cursor-pointer group"
+              style={{ backgroundColor: 'transparent' }}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <span
+                  className="w-9 h-9 rounded-full flex items-center justify-center shrink-0"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    color: 'var(--accent)',
+                  }}
+                >
+                  <BookOpen className="w-4 h-4" />
+                </span>
+                <div className="min-w-0">
+                  <div className="text-[15px] sm:text-sm font-semibold leading-tight">
+                    আল্লাহর ৯৯ নাম
+                  </div>
+                  <div
+                    className="text-[13px] sm:text-[11px] truncate mt-0.5"
+                    style={{ color: 'var(--text-secondary)' }}
+                  >
+                    আসমাউল হুসনা, অর্থ, ব্যাখ্যা ও জিকির
+                  </div>
+                </div>
+              </div>
+              <ChevronRight
+                className="w-4 h-4 shrink-0 transition-transform group-hover:translate-x-0.5"
+                style={{ color: 'var(--text-muted)' }}
+              />
+            </button>
+
+            <button
+              type="button"
               onClick={handleNavigateQaza}
-              className="w-full rounded-2xl px-3.5 py-3 flex items-center justify-between gap-3 text-left transition-colors active:scale-[0.99] cursor-pointer group"
+              className="w-full rounded-2xl px-3.5 py-3.5 sm:py-3 flex items-center justify-between gap-3 text-left transition-colors active:scale-[0.99] cursor-pointer group"
               style={{ backgroundColor: 'transparent' }}
             >
               <div className="flex items-center gap-3 min-w-0">
@@ -360,11 +409,11 @@ export function AppMenuDrawer({
                   <Calculator className="w-4 h-4" />
                 </span>
                 <div className="min-w-0">
-                  <div className="text-sm font-semibold leading-tight">
+                  <div className="text-[15px] sm:text-sm font-semibold leading-tight">
                     কাজা নামাজ
                   </div>
                   <div
-                    className="text-[11px] truncate mt-0.5"
+                    className="text-[13px] sm:text-[11px] truncate mt-0.5"
                     style={{ color: 'var(--text-secondary)' }}
                   >
                     কাজায়ে উমরী হিসাব ও দৈনিক আদায় ট্র্যাকার
@@ -380,7 +429,7 @@ export function AppMenuDrawer({
             <button
               type="button"
               onClick={handleNavigateSettings}
-              className="w-full rounded-2xl px-3.5 py-3 flex items-center justify-between gap-3 text-left transition-colors active:scale-[0.99] cursor-pointer group"
+              className="w-full rounded-2xl px-3.5 py-3.5 sm:py-3 flex items-center justify-between gap-3 text-left transition-colors active:scale-[0.99] cursor-pointer group"
               style={{ backgroundColor: 'transparent' }}
             >
               <div className="flex items-center gap-3 min-w-0">
@@ -394,11 +443,11 @@ export function AppMenuDrawer({
                   <SettingsIcon className="w-4 h-4" />
                 </span>
                 <div className="min-w-0">
-                  <div className="text-sm font-semibold leading-tight">
+                  <div className="text-[15px] sm:text-sm font-semibold leading-tight">
                     সেটিংস
                   </div>
                   <div
-                    className="text-[11px] truncate mt-0.5"
+                    className="text-[13px] sm:text-[11px] truncate mt-0.5"
                     style={{ color: 'var(--text-secondary)' }}
                   >
                     থিম, অক্ষরের আকার, অফলাইন ও ব্যাকআপ
@@ -453,16 +502,16 @@ export function AppMenuDrawer({
                   )}
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-semibold truncate">
+                      <span className="text-sm sm:text-xs font-semibold truncate">
                         {cloud.user.displayName || 'সুকূন ব্যবহারকারী'}
                       </span>
                       <CheckCircle2
-                        className="w-3.5 h-3.5 shrink-0"
+                        className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0"
                         style={{ color: 'var(--accent)' }}
                       />
                     </div>
                     <p
-                      className="text-[11px] truncate"
+                      className="text-[13px] sm:text-[11px] truncate"
                       style={{ color: 'var(--text-muted)' }}
                     >
                       {cloud.user.email}
@@ -471,7 +520,7 @@ export function AppMenuDrawer({
                 </div>
 
                 <div
-                  className="text-[11px] flex items-center justify-between gap-2"
+                  className="text-[13px] sm:text-[11px] flex items-center justify-between gap-2"
                   style={{ color: 'var(--text-secondary)' }}
                 >
                   <span className="truncate">
@@ -485,7 +534,7 @@ export function AppMenuDrawer({
 
                 {cloud.error && (
                   <p
-                    className="text-[11px] leading-snug"
+                    className="text-[13px] sm:text-[11px] leading-snug"
                     style={{ color: 'var(--danger)' }}
                   >
                     {cloud.error}
@@ -493,37 +542,30 @@ export function AppMenuDrawer({
                 )}
 
                 <div className="flex items-center gap-2 pt-0.5">
-                  <button
-                    type="button"
+                  <Button
+                    variant="primary"
+                    shape="compact"
                     disabled={cloud.syncing}
                     onClick={() => void handleManualSync()}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-medium cursor-pointer disabled:opacity-60 transition-opacity active:opacity-85"
-                    style={{
-                      backgroundColor: 'var(--accent)',
-                      color: 'var(--accent-text)',
-                    }}
+                    className="flex-1 px-3"
                   >
                     <RefreshCw
-                      className={`w-3.5 h-3.5 ${cloud.syncing ? 'animate-spin' : ''}`}
+                      className={`w-4 h-4 sm:w-3.5 sm:h-3.5 ${cloud.syncing ? 'animate-spin' : ''}`}
                     />
                     <span>এখনই সিংক করুন</span>
-                  </button>
+                  </Button>
 
-                  <button
-                    type="button"
+                  <Button
+                    variant="subtle"
+                    shape="compact"
                     onClick={() => void handleSignOut()}
                     aria-label="লগআউট করুন"
                     title="লগআউট (লোকাল ডেটা সংরক্ষিত থাকবে)"
-                    className="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-medium border cursor-pointer transition-opacity active:opacity-80 shrink-0"
-                    style={{
-                      backgroundColor: 'var(--bg-surface)',
-                      borderColor: 'var(--border-subtle)',
-                      color: 'var(--text-secondary)',
-                    }}
+                    className="border border-subtle px-3 shrink-0"
                   >
-                    <LogOut className="w-3.5 h-3.5" />
+                    <LogOut className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                     <span>লগআউট</span>
-                  </button>
+                  </Button>
                 </div>
               </>
             ) : (
@@ -540,21 +582,15 @@ export function AppMenuDrawer({
                   </span>
                   <div className="min-w-0 space-y-1">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <h3 className="text-[13px] font-semibold leading-tight">
+                      <h3 className="text-sm sm:text-[13px] font-semibold leading-tight">
                         আপনার আমল সুরক্ষিত রাখুন
                       </h3>
-                      <span
-                        className="text-[10px] font-medium px-2 py-0.5 rounded-full"
-                        style={{
-                          backgroundColor: 'var(--accent-soft)',
-                          color: 'var(--accent)',
-                        }}
-                      >
+                      <Badge variant="accent" size="sm">
                         ঐচ্ছিক
-                      </span>
+                      </Badge>
                     </div>
                     <p
-                      className="text-[11.5px] leading-relaxed"
+                      className="text-[13px] sm:text-[11.5px] leading-relaxed"
                       style={{ color: 'var(--text-secondary)' }}
                     >
                       আপনার ডেটা এই ডিভাইসেই থাকবে। প্রয়োজন হলে Gmail যুক্ত করে সিংক বাটন চাপুন, তাহলেই ক্লাউড ব্যাকআপ হবে।
@@ -564,7 +600,7 @@ export function AppMenuDrawer({
 
                 {cloud.error && (
                   <p
-                    className="text-[11px] leading-snug"
+                    className="text-[13px] sm:text-[11px] leading-snug"
                     style={{ color: 'var(--danger)' }}
                   >
                     {cloud.error}
@@ -572,15 +608,17 @@ export function AppMenuDrawer({
                 )}
 
                 {cloud.configured ? (
-                  <button
-                    type="button"
+                  <Button
+                    variant="outline"
+                    size="lg"
+                    shape="compact"
+                    fullWidth
                     disabled={cloud.signingIn}
                     onClick={() => void handleGoogleSignIn()}
-                    className="w-full py-2.5 px-3.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-2 transition-all active:scale-[0.99] cursor-pointer disabled:opacity-60 shadow-xs"
+                    className="gap-2 font-semibold shadow-xs"
                     style={{
                       backgroundColor: 'var(--bg-page)',
                       borderColor: 'color-mix(in srgb, var(--accent) 22%, var(--border-subtle))',
-                      color: 'var(--text-primary)',
                     }}
                   >
                     {cloud.signingIn ? (
@@ -596,7 +634,7 @@ export function AppMenuDrawer({
                         ? 'সংযুক্ত হচ্ছে...'
                         : 'Gmail অ্যাকাউন্ট যুক্ত করুন'}
                     </span>
-                  </button>
+                  </Button>
                 ) : (
                   <p
                     className="text-[11px] text-center py-1"

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Check, Target, X } from 'lucide-react';
 import { toBanglaDigits } from '../utils/formatters';
 import { useBottomSheet } from './NavigationChrome';
+import { Button, IconButton, Input } from './ui';
 
 export const DAILY_GOAL_PRESETS = [10, 15, 20, 30, 45, 60] as const;
 
@@ -140,29 +141,20 @@ export function DailyGoalSheet({
               <Target className="w-4 h-4" style={{ color: 'var(--accent)' }} />
               <h2 className="font-semibold text-base">দৈনিক কুরআন তিলাওয়াত লক্ষ্য</h2>
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="বন্ধ করুন"
-              className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer transition-colors active:scale-95"
-              style={{
-                backgroundColor: 'var(--bg-surface)',
-                color: 'var(--text-secondary)',
-              }}
-            >
-              <X className="w-4 h-4" />
-            </button>
+            <IconButton label="বন্ধ করুন" onClick={onClose}>
+              <X className="w-[18px] h-[18px] sm:w-4 sm:h-4" />
+            </IconButton>
           </div>
         </div>
 
         <div className="p-5 space-y-5">
-          <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+          <p className="text-sm sm:text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
             প্রতিদিন (মাগরিব থেকে পরের মাগরিব) কত মিনিট কুরআন তিলাওয়াত করতে চান তা নির্ধারণ করুন। কুরআন রিডারে সক্রিয় পাঠের সময় স্বয়ংক্রিয়ভাবে হিসাব হবে।
           </p>
 
           {/* Preset Minute Options */}
           <div className="space-y-2">
-            <span className="text-xs font-medium block">দ্রুত নির্বাচন</span>
+            <span className="text-sm sm:text-xs font-medium block">দ্রুত নির্বাচন</span>
             <div className="grid grid-cols-3 gap-2">
               {DAILY_GOAL_PRESETS.map((mins) => {
                 const active =
@@ -176,7 +168,7 @@ export function DailyGoalSheet({
                       setCustomInput('');
                       setError(null);
                     }}
-                    className="py-2.5 px-3 rounded-2xl text-xs font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer active:scale-95"
+                    className="min-h-[44px] sm:min-h-0 py-3 sm:py-2.5 px-3 rounded-2xl text-sm sm:text-xs font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer active:scale-95"
                     style={{
                       backgroundColor: active
                         ? 'var(--accent)'
@@ -196,34 +188,30 @@ export function DailyGoalSheet({
           <div className="space-y-1.5">
             <label
               htmlFor="custom-goal-minutes"
-              className="text-xs font-medium block"
+              className="text-sm sm:text-xs font-medium block"
             >
               অথবা নিজের পছন্দমতো মিনিট লিখুন
             </label>
             <div className="flex items-center gap-2">
-              <input
+              <Input
                 id="custom-goal-minutes"
                 type="text"
                 inputMode="numeric"
+                size="sm"
                 value={customInput}
                 onChange={(e) => {
                   setCustomInput(e.target.value);
                   setError(null);
                 }}
                 placeholder="যেমন: ২৫ বা ৯০"
-                className="flex-1 px-3.5 py-2.5 rounded-2xl text-xs outline-none"
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  boxShadow: error ? 'inset 0 0 0 1px var(--danger)' : undefined,
-                  color: 'var(--text-primary)',
-                }}
+                className={`flex-1 ${error ? 'border-danger' : 'border-transparent'}`}
               />
-              <span className="text-xs shrink-0" style={{ color: 'var(--text-muted)' }}>
+              <span className="text-sm sm:text-xs shrink-0" style={{ color: 'var(--text-muted)' }}>
                 মিনিট / দিন
               </span>
             </div>
             {error && (
-              <p className="text-[11px]" style={{ color: 'var(--danger)' }}>
+              <p className="text-[13px] sm:text-[11px]" style={{ color: 'var(--danger)' }}>
                 {error}
               </p>
             )}
@@ -232,29 +220,13 @@ export function DailyGoalSheet({
           {/* Actions */}
           <div className="flex items-center gap-2.5 pt-1">
             {currentGoalMinutes > 0 && (
-              <button
-                type="button"
-                onClick={handleDisable}
-                className="px-4 py-2.5 rounded-2xl text-xs font-medium cursor-pointer transition-opacity active:opacity-80"
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  color: 'var(--text-secondary)',
-                }}
-              >
+              <Button variant="subtle" size="lg" onClick={handleDisable}>
                 লক্ষ্য বন্ধ করুন
-              </button>
+              </Button>
             )}
-            <button
-              type="button"
-              onClick={handleConfirm}
-              className="flex-1 py-2.5 px-4 rounded-2xl text-xs font-medium cursor-pointer transition-opacity active:opacity-85"
-              style={{
-                backgroundColor: 'var(--accent)',
-                color: 'var(--accent-text)',
-              }}
-            >
+            <Button variant="primary" size="lg" onClick={handleConfirm} className="flex-1">
               লক্ষ্য সংরক্ষণ করুন
-            </button>
+            </Button>
           </div>
         </div>
       </div>

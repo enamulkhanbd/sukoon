@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   ArrowRight,
@@ -34,7 +34,7 @@ import { TopBar } from './NavigationChrome';
 import { QazaAddMissedSheet } from './QazaAddMissedSheet';
 import { QazaSetupSheet } from './QazaSetupSheet';
 import { useToast } from './ToastProvider';
-import { ListRow, PillButton, ProgressBar, Section } from './ui';
+import { Button, ConfirmDialog, IconButton, ListRow, PillButton, ProgressBar, Section } from './ui';
 
 interface QazaViewProps {
   settings: Settings;
@@ -60,6 +60,18 @@ export function QazaView({ settings, onBack, onOpenQazaRoutine }: QazaViewProps)
   const [addMissedOpen, setAddMissedOpen] = useState(false);
   const [fiqhInfoOpen, setFiqhInfoOpen] = useState(false);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+
+  useEffect(() => {
+    if (!fiqhInfoOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setFiqhInfoOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [fiqhInfoOpen]);
 
   const profile = useLiveQuery(() => db.qazaProfile.get('default'), []);
   const allHistory = useLiveQuery(() => db.readingHistory.toArray(), []);
@@ -175,7 +187,7 @@ export function QazaView({ settings, onBack, onOpenQazaRoutine }: QazaViewProps)
           /* Configured Plain Editorial Dashboard */
           <>
             {/* 1. Open Progress & ETA Summary */}
-            <section className="space-y-3">
+            <section className="space-y-3 sm:space-y-2.5">
               <div className="flex items-start justify-between gap-3">
                 <div className="space-y-0.5">
                   <span className="text-[11px] font-medium text-muted">
@@ -245,7 +257,7 @@ export function QazaView({ settings, onBack, onOpenQazaRoutine }: QazaViewProps)
               divided
               title="ওয়াক্ত অনুযায়ী বাকি হিসাব"
               rightAction={
-                <span className="text-[11px] text-muted">
+                <span className="text-[13px] sm:text-[11px] text-muted">
                   মোট {toBanglaDigits(summary.totalRemainingRakat)} রাকাত
                 </span>
               }
@@ -258,23 +270,23 @@ export function QazaView({ settings, onBack, onOpenQazaRoutine }: QazaViewProps)
                   return (
                     <div
                       key={w.key}
-                      className={`py-2.5 flex items-center justify-between gap-3 ${
+                      className={`py-3.5 sm:py-2.5 flex items-center justify-between gap-3 ${
                         idx > 0 ? 'sukoon-divider-soft-top' : ''
                       }`}
                     >
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="text-sm font-medium">{w.labelBn}</span>
-                        <span className="text-[11px] text-muted">
+                        <span className="text-[15px] sm:text-sm font-medium">{w.labelBn}</span>
+                        <span className="text-[13px] sm:text-[11px] text-muted">
                           {toBanglaDigits(w.rakat)} রাকাত
                         </span>
                         {doneToday > 0 && (
-                          <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold tabular-nums text-accent">
-                            <Check className="w-2.5 h-2.5 stroke-[3]" />
+                          <span className="inline-flex items-center gap-0.5 text-xs sm:text-[10px] font-semibold tabular-nums text-accent">
+                            <Check className="w-3 h-3 sm:w-2.5 sm:h-2.5 stroke-[3]" />
                             আজ +{toBanglaDigits(doneToday)}
                           </span>
                         )}
                       </div>
-                      <span className="text-sm font-semibold tabular-nums">
+                      <span className="text-[15px] sm:text-sm font-semibold tabular-nums">
                         {toBanglaDigits(rem)}
                       </span>
                     </div>
@@ -289,12 +301,12 @@ export function QazaView({ settings, onBack, onOpenQazaRoutine }: QazaViewProps)
               title={
                 <div className="flex items-center gap-2">
                   <History className="w-4 h-4 text-secondary" />
-                  <h2 className="text-sm font-semibold">সাম্প্রতিক আদায়ের লগ</h2>
+                  <h2 className="text-base sm:text-sm font-semibold">সাম্প্রতিক আদায়ের লগ</h2>
                 </div>
               }
             >
               {recentQazaLogs.length === 0 ? (
-                <p className="py-2 text-xs text-muted">
+                <p className="py-2 text-sm sm:text-xs text-muted">
                   কাজা আদায় শুরু করলে এখানে প্রতিদিনের লগ দেখা যাবে।
                 </p>
               ) : (
@@ -419,7 +431,8 @@ export function QazaView({ settings, onBack, onOpenQazaRoutine }: QazaViewProps)
       {/* Fiqh Quick Reference Modal */}
       {fiqhInfoOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-black/45"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4"
+          style={{ backgroundColor: 'var(--backdrop-scrim)' }}
           onClick={(e) => {
             if (e.target === e.currentTarget) setFiqhInfoOpen(false);
           }}
@@ -431,16 +444,12 @@ export function QazaView({ settings, onBack, onOpenQazaRoutine }: QazaViewProps)
             className="w-full max-w-md rounded-3xl p-5 space-y-3.5 shadow-2xl border border-subtle bg-elevated"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold">কাজা নামাজের জরুরি মাসআলা</h3>
-              <button
-                type="button"
-                onClick={() => setFiqhInfoOpen(false)}
-                className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer bg-surface"
-              >
+              <h3 className="text-base sm:text-sm font-bold">কাজা নামাজের জরুরি মাসআলা</h3>
+              <IconButton label="বন্ধ করুন" onClick={() => setFiqhInfoOpen(false)}>
                 <X className="w-4 h-4" />
-              </button>
+              </IconButton>
             </div>
-            <ul className="space-y-2.5 text-xs leading-relaxed list-disc pl-4 text-secondary">
+            <ul className="space-y-2.5 text-sm sm:text-xs leading-relaxed list-disc pl-4 text-secondary">
               <li>
                 <strong className="text-primary">কোন নামাজের কাজা হয়:</strong>{' '}
                 শুধু ৫ ওয়াক্ত ফরজ (ফজর ২, জোহর ৪, আসর ৪, মাগরিব ৩, এশা ৪) এবং হানাফি মাজহাব অনুযায়ী ওয়াজিব বিতর (৩ রাকাত) নামাজের কাজা আদায় করতে হয়। সুন্নত ও নফলের কাজা নেই।
@@ -458,55 +467,28 @@ export function QazaView({ settings, onBack, onOpenQazaRoutine }: QazaViewProps)
                 অতীতের অবহেলার জন্য আন্তরিক তাওবা করে প্রতিদিন অল্প অল্প করে আদায় চালিয়ে যান—ইনশাআল্লাহ আল্লাহ সহজ করে দেবেন।
               </li>
             </ul>
-            <button
-              type="button"
+            <Button
+              variant="primary"
+              size="lg"
+              shape="compact"
+              fullWidth
               onClick={() => setFiqhInfoOpen(false)}
-              className="w-full py-2.5 rounded-xl text-xs font-semibold cursor-pointer bg-accent text-accent-text"
             >
               বুঝেছি
-            </button>
+            </Button>
           </div>
         </div>
       )}
 
       {/* Delete Confirmation Modal */}
-      {confirmResetOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setConfirmResetOpen(false);
-          }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            className="w-full max-w-sm rounded-3xl p-5 space-y-4 shadow-2xl border border-subtle bg-elevated"
-          >
-            <div className="space-y-1.5">
-              <h3 className="text-sm font-bold">কাজা হিসাব মুছে ফেলবেন?</h3>
-              <p className="text-xs leading-relaxed text-secondary">
-                এতে আপনার বর্তমান বাকি কাজা নামাজের হিসাব ও সেটআপ মুছে যাবে এবং চাইলে আবার নতুন করে সেটআপ করতে পারবেন।
-              </p>
-            </div>
-            <div className="flex items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => setConfirmResetOpen(false)}
-                className="flex-1 py-2.5 rounded-xl text-xs font-semibold cursor-pointer bg-surface text-secondary"
-              >
-                বাতিল
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleReset()}
-                className="flex-1 py-2.5 rounded-xl text-xs font-semibold cursor-pointer bg-danger text-white"
-              >
-                হ্যাঁ, মুছে ফেলুন
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmDialog
+        open={confirmResetOpen}
+        title="কাজা হিসাব মুছে ফেলবেন?"
+        description="এতে আপনার বর্তমান বাকি কাজা নামাজের হিসাব ও সেটআপ মুছে যাবে এবং চাইলে আবার নতুন করে সেটআপ করতে পারবেন।"
+        confirmLabel="হ্যাঁ, মুছে ফেলুন"
+        onConfirm={handleReset}
+        onCancel={() => setConfirmResetOpen(false)}
+      />
     </div>
   );
 }

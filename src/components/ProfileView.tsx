@@ -18,6 +18,7 @@ import {
 } from './NavigationChrome';
 import { StatsDashboard } from './StatsDashboard';
 import { useToast } from './ToastProvider';
+import { Badge, PillButton, Surface } from './ui';
 
 export type ProfileSection = 'stats' | 'ramadan';
 
@@ -103,13 +104,7 @@ export function ProfileView({
       {/* Main Editorial Canvas */}
       <main className="max-w-2xl mx-auto px-5 pt-5 space-y-5">
         {/* Elevated Daily Quran Recitation Goal Card */}
-        <section
-          className="rounded-2xl p-4 border space-y-2.5"
-          style={{
-            backgroundColor: 'var(--bg-elevated)',
-            borderColor: 'var(--border-subtle)',
-          }}
-        >
+        <Surface variant="elevated" bordered className="space-y-2.5">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
               <Target
@@ -117,23 +112,17 @@ export function ProfileView({
                 style={{ color: 'var(--accent)' }}
               />
               <div className="min-w-0">
-                <div className="flex items-center gap-1.5 flex-wrap text-xs font-medium">
+                <div className="flex items-center gap-1.5 flex-wrap text-sm sm:text-xs font-medium">
                   <span>দৈনিক কুরআন তিলাওয়াত লক্ষ্য</span>
                   {goalCompleted && (
-                    <span
-                      className="inline-flex items-center gap-0.5 text-[11px] font-medium px-1.5 py-0.5 rounded-full"
-                      style={{
-                        backgroundColor: 'var(--accent-soft)',
-                        color: 'var(--accent)',
-                      }}
-                    >
-                      <Check className="w-2.5 h-2.5 stroke-[3]" />
+                    <Badge variant="accent" className="gap-0.5">
+                      <Check className="w-3 h-3 sm:w-2.5 sm:h-2.5 stroke-[3]" />
                       সম্পন্ন
-                    </span>
+                    </Badge>
                   )}
                 </div>
                 <p
-                  className="text-[11px] mt-0.5 tabular-nums"
+                  className="text-[13px] sm:text-[11px] mt-0.5 tabular-nums"
                   style={{ color: 'var(--text-secondary)' }}
                 >
                   {dailyGoalMinutes > 0
@@ -144,17 +133,14 @@ export function ProfileView({
                 </p>
               </div>
             </div>
-            <button
-              type="button"
+            <PillButton
+              variant="soft"
+              size="sm"
+              className="shrink-0"
               onClick={() => setGoalSheetOpen(true)}
-              className="shrink-0 text-xs font-medium px-3 py-1.5 rounded-full cursor-pointer transition-opacity active:opacity-75"
-              style={{
-                backgroundColor: 'var(--accent-soft)',
-                color: 'var(--accent)',
-              }}
             >
               {dailyGoalMinutes > 0 ? 'পরিবর্তন' : 'লক্ষ্য সেট'}
-            </button>
+            </PillButton>
           </div>
           {dailyGoalMinutes > 0 && (
             <div
@@ -173,7 +159,7 @@ export function ProfileView({
               />
             </div>
           )}
-        </section>
+        </Surface>
 
         <StatsDashboard settings={settings} onOpenQaza={onOpenQaza} />
       </main>

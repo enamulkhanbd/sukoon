@@ -8,6 +8,7 @@ import {
 } from '../services/customDuas';
 import { toBanglaDigits } from '../utils/formatters';
 import { useBottomSheet } from './NavigationChrome';
+import { Button, Callout, Chip, IconButton, Input, Textarea } from './ui';
 import { useToast } from './ToastProvider';
 
 const BANGLA_DIGIT_MAP: Record<string, string> = {
@@ -213,18 +214,9 @@ export function CustomDuaFormSheet({
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="বন্ধ করুন"
-              className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer transition-colors active:scale-95 shrink-0"
-              style={{
-                backgroundColor: 'var(--bg-surface)',
-                color: 'var(--text-secondary)',
-              }}
-            >
+            <IconButton label="বন্ধ করুন" onClick={onClose}>
               <X className="w-4 h-4" />
-            </button>
+            </IconButton>
           </div>
         </div>
 
@@ -234,195 +226,93 @@ export function CustomDuaFormSheet({
           className="flex-1 flex flex-col min-h-0 overflow-hidden"
         >
           <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-5 space-y-4">
-            <div className="space-y-1.5">
-              <label
-                htmlFor="custom-dua-title"
-                className="block text-xs font-semibold"
-              >
-                শিরোনাম <span style={{ color: 'var(--danger)' }}>*</span>
-              </label>
-              <input
-                id="custom-dua-title"
-                type="text"
-                value={titleBangla}
-                onChange={(e) => setTitleBangla(e.target.value)}
-                placeholder="যেমন: পিতামাতার জন্য দুআ, ব্যক্তিগত মোনাজাত..."
-                maxLength={300}
-                className="w-full px-3.5 py-2.5 rounded-2xl text-sm outline-none border transition-colors"
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  borderColor: 'var(--border-subtle)',
-                  color: 'var(--text-primary)',
-                }}
-              />
-            </div>
+            <Input
+              id="custom-dua-title"
+              label="শিরোনাম"
+              requiredMark
+              type="text"
+              value={titleBangla}
+              onChange={(e) => setTitleBangla(e.target.value)}
+              placeholder="যেমন: পিতামাতার জন্য দুআ, ব্যক্তিগত মোনাজাত..."
+              maxLength={300}
+            />
 
-            <p
-              className="text-[11px] px-3 py-2 rounded-xl"
-              style={{
-                backgroundColor: 'var(--accent-soft)',
-                color: 'var(--text-secondary)',
-              }}
-            >
+            <Callout variant="accent">
               আরবি পাঠ, বাংলা উচ্চারণ অথবা বাংলা অর্থ/মোনাজাতের মধ্যে <strong>অন্তত যেকোনো একটি</strong> পূরণ করুন।
-            </p>
+            </Callout>
 
-            <div className="space-y-1.5">
-              <label
-                htmlFor="custom-dua-arabic"
-                className="block text-xs font-medium"
-                style={{ color: 'var(--text-secondary)' }}
-              >
-                আরবি পাঠ (ঐচ্ছিক)
-              </label>
-              <textarea
-                id="custom-dua-arabic"
-                dir="rtl"
-                lang="ar"
-                rows={3}
-                value={arabic}
-                onChange={(e) => setArabic(e.target.value)}
-                placeholder="رَبِّ ارْحَمْهُمَا كَمَا رَبَّيَانِي صَغِيرًا"
-                className="w-full px-3.5 py-2.5 rounded-2xl text-lg font-indopak leading-loose text-right outline-none border transition-colors resize-y"
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  borderColor: 'var(--border-subtle)',
-                  color: 'var(--text-primary)',
-                }}
-              />
-            </div>
+            <Textarea
+              id="custom-dua-arabic"
+              label="আরবি পাঠ (ঐচ্ছিক)"
+              arabic
+              rows={3}
+              value={arabic}
+              onChange={(e) => setArabic(e.target.value)}
+              placeholder="رَبِّ ارْحَمْهُمَا كَمَا رَبَّيَانِي صَغِيرًا"
+            />
 
-            <div className="space-y-1.5">
-              <label
-                htmlFor="custom-dua-translit"
-                className="block text-xs font-medium"
-                style={{ color: 'var(--text-secondary)' }}
-              >
-                বাংলা উচ্চারণ (ঐচ্ছিক)
-              </label>
-              <textarea
-                id="custom-dua-translit"
-                rows={2}
-                value={transliteration}
-                onChange={(e) => setTransliteration(e.target.value)}
-                placeholder="রাব্বির হামহুমা কামা রাব্বায়ানি সাগীরা..."
-                className="w-full px-3.5 py-2.5 rounded-2xl text-sm leading-relaxed outline-none border transition-colors resize-y"
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  borderColor: 'var(--border-subtle)',
-                  color: 'var(--text-primary)',
-                }}
-              />
-            </div>
+            <Textarea
+              id="custom-dua-translit"
+              label="বাংলা উচ্চারণ (ঐচ্ছিক)"
+              rows={2}
+              value={transliteration}
+              onChange={(e) => setTransliteration(e.target.value)}
+              placeholder="রাব্বির হামহুমা কামা রাব্বায়ানি সাগীরা..."
+            />
 
-            <div className="space-y-1.5">
-              <label
-                htmlFor="custom-dua-meaning"
-                className="block text-xs font-medium"
-                style={{ color: 'var(--text-secondary)' }}
-              >
-                বাংলা অর্থ / ব্যক্তিগত মোনাজাত (ঐচ্ছিক)
-              </label>
-              <textarea
-                id="custom-dua-meaning"
-                rows={3}
-                value={translationBangla}
-                onChange={(e) => setTranslationBangla(e.target.value)}
-                placeholder="হে আমার রব! তাদের উভয়ের প্রতি রহম করুন..."
-                className="w-full px-3.5 py-2.5 rounded-2xl text-sm leading-relaxed outline-none border transition-colors resize-y"
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  borderColor: 'var(--border-subtle)',
-                  color: 'var(--text-primary)',
-                }}
-              />
-            </div>
+            <Textarea
+              id="custom-dua-meaning"
+              label="বাংলা অর্থ / ব্যক্তিগত মোনাজাত (ঐচ্ছিক)"
+              rows={3}
+              value={translationBangla}
+              onChange={(e) => setTranslationBangla(e.target.value)}
+              placeholder="হে আমার রব! তাদের উভয়ের প্রতি রহম করুন..."
+            />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="custom-dua-repeat"
-                  className="block text-xs font-medium"
-                  style={{ color: 'var(--text-secondary)' }}
-                >
-                  তাসবিহ সংখ্যা (ডিফল্ট ১ বার)
-                </label>
-                <div className="space-y-2">
-                  <input
-                    id="custom-dua-repeat"
-                    type="text"
-                    inputMode="numeric"
-                    value={repeatText}
-                    onChange={(e) => setRepeatText(e.target.value)}
-                    placeholder="১"
-                    className="w-full px-3.5 py-2 rounded-2xl text-sm tabular-nums outline-none border transition-colors"
-                    style={{
-                      backgroundColor: 'var(--bg-surface)',
-                      borderColor: 'var(--border-subtle)',
-                      color: 'var(--text-primary)',
-                    }}
-                  />
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    {REPEAT_PRESETS.map((n) => {
-                      const active = activeRepeatNum === n;
-                      return (
-                        <button
-                          key={n}
-                          type="button"
-                          onClick={() => setRepeatText(String(n))}
-                          className="px-2.5 py-1 rounded-full text-[11px] font-medium tabular-nums cursor-pointer transition-colors"
-                          style={{
-                            backgroundColor: active
-                              ? 'var(--accent)'
-                              : 'var(--bg-surface)',
-                            color: active
-                              ? 'var(--accent-text)'
-                              : 'var(--text-secondary)',
-                          }}
-                        >
-                          {toBanglaDigits(n)} বার
-                        </button>
-                      );
-                    })}
-                  </div>
+              <div className="space-y-2">
+                <Input
+                  id="custom-dua-repeat"
+                  label="তাসবিহ সংখ্যা (ডিফল্ট ১ বার)"
+                  type="text"
+                  inputMode="numeric"
+                  size="sm"
+                  value={repeatText}
+                  onChange={(e) => setRepeatText(e.target.value)}
+                  placeholder="১"
+                  className="tabular-nums"
+                />
+                <div className="flex items-center gap-2 sm:gap-1.5 flex-wrap">
+                  {REPEAT_PRESETS.map((n) => (
+                    <Chip
+                      key={n}
+                      size="sm"
+                      selected={activeRepeatNum === n}
+                      onClick={() => setRepeatText(String(n))}
+                      className="tabular-nums"
+                    >
+                      {toBanglaDigits(n)} বার
+                    </Chip>
+                  ))}
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="custom-dua-ref"
-                  className="block text-xs font-medium"
-                  style={{ color: 'var(--text-secondary)' }}
-                >
-                  নোট বা রেফারেন্স (ঐচ্ছিক)
-                </label>
-                <input
-                  id="custom-dua-ref"
-                  type="text"
-                  value={reference}
-                  onChange={(e) => setReference(e.target.value)}
-                  maxLength={500}
-                  placeholder="যেমন: ফজরের পর, সূরা বনী ইসরাঈল ২৪..."
-                  className="w-full px-3.5 py-2 rounded-2xl text-sm outline-none border transition-colors"
-                  style={{
-                    backgroundColor: 'var(--bg-surface)',
-                    borderColor: 'var(--border-subtle)',
-                    color: 'var(--text-primary)',
-                  }}
-                />
-              </div>
+              <Input
+                id="custom-dua-ref"
+                label="নোট বা রেফারেন্স (ঐচ্ছিক)"
+                type="text"
+                size="sm"
+                value={reference}
+                onChange={(e) => setReference(e.target.value)}
+                maxLength={500}
+                placeholder="যেমন: ফজরের পর, সূরা বনী ইসরাঈল ২৪..."
+              />
             </div>
 
             {error && (
-              <div
-                className="px-3.5 py-2.5 rounded-2xl text-xs font-medium"
-                style={{
-                  backgroundColor: 'var(--danger-soft)',
-                  color: 'var(--danger)',
-                }}
-              >
+              <Callout variant="danger" className="font-medium">
                 {error}
-              </div>
+              </Callout>
             )}
           </div>
 
@@ -435,33 +325,28 @@ export function CustomDuaFormSheet({
                 'color-mix(in srgb, var(--bg-page) 55%, transparent)',
             }}
           >
-            <button
-              type="button"
-              onClick={onClose}
+            <Button
+              variant="subtle"
+              size="lg"
               disabled={saving}
-              className="flex-1 py-2.5 rounded-2xl text-xs font-medium cursor-pointer transition-opacity active:opacity-80"
-              style={{
-                backgroundColor: 'var(--bg-surface)',
-                color: 'var(--text-secondary)',
-              }}
+              onClick={onClose}
+              className="flex-1"
             >
               বাতিল
-            </button>
-            <button
+            </Button>
+            <Button
               type="submit"
+              variant="primary"
+              size="lg"
               disabled={saving}
-              className="flex-1 py-2.5 rounded-2xl text-xs font-semibold cursor-pointer transition-opacity active:opacity-85 disabled:opacity-60"
-              style={{
-                backgroundColor: 'var(--accent)',
-                color: 'var(--accent-text)',
-              }}
+              className="flex-1"
             >
               {saving
                 ? 'সংরক্ষণ হচ্ছে...'
                 : editingDua
                   ? 'আপডেট সংরক্ষণ করুন'
                   : 'সংরক্ষণ করুন'}
-            </button>
+            </Button>
           </div>
         </form>
       </div>

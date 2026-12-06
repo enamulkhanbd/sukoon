@@ -40,6 +40,7 @@ import {
 } from '../utils/locationResolver';
 import { useBottomSheet } from './NavigationChrome';
 import { useToast } from './ToastProvider';
+import { Button, Chip, IconButton, SegmentedControl } from './ui';
 
 interface LocationPickerSheetProps {
   open: boolean;
@@ -136,8 +137,8 @@ function LocationPickerSheet({
           </div>
         </div>
 
-        <div className="overflow-y-auto px-3 py-2 divide-y divide-[var(--border-subtle)]">
-          {PRESET_FASTING_LOCATIONS.map((loc) => {
+        <div className="overflow-y-auto px-3 py-2">
+          {PRESET_FASTING_LOCATIONS.map((loc, idx) => {
             const active = loc.id === selectedId;
             return (
               <button
@@ -147,14 +148,16 @@ function LocationPickerSheet({
                   onSelect(loc);
                   onClose();
                 }}
-                className="w-full px-3 py-3 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer rounded-xl"
+                className={`w-full min-h-[48px] sm:min-h-0 px-3 py-3.5 sm:py-3 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer rounded-xl ${
+                  idx > 0 ? 'sukoon-divider-soft-top' : ''
+                }`}
                 style={{
                   backgroundColor: active ? 'var(--accent-soft)' : 'transparent',
                 }}
               >
                 <div className="min-w-0">
                   <div
-                    className="text-sm font-medium"
+                    className="text-[15px] sm:text-sm font-medium"
                     style={{
                       color: active ? 'var(--accent)' : 'var(--text-primary)',
                     }}
@@ -162,7 +165,7 @@ function LocationPickerSheet({
                     {loc.nameBn}
                   </div>
                   <div
-                    className="text-[11px] tabular-nums mt-0.5"
+                    className="text-[13px] sm:text-[11px] tabular-nums mt-0.5"
                     style={{ color: 'var(--text-muted)' }}
                   >
                     {toBanglaDigits(Number(loc.latitude.toFixed(2)))}°,{' '}
@@ -348,13 +351,13 @@ export function RamadanPrayerSettings({
               )}
             </span>
             <div className="min-w-0">
-              <div className="text-sm font-medium leading-snug">
+              <div className="text-[15px] sm:text-sm font-medium leading-snug">
                 {fastingContext.hijri.isRamadan
                   ? 'মাহে রমজানের পূর্ণ সময়সূচি'
                   : 'সাহরি, ইফতার ও মাসিক সময়সূচি'}
               </div>
               <p
-                className="text-xs mt-0.5 leading-relaxed truncate tabular-nums"
+                className="text-[13px] sm:text-xs mt-0.5 leading-relaxed truncate tabular-nums"
                 style={{ color: 'var(--text-secondary)' }}
               >
                 {formatHijriDateBn(fastingContext.hijri)} • সাহরি{' '}
@@ -378,7 +381,7 @@ export function RamadanPrayerSettings({
           borderColor: 'var(--border-subtle)',
         }}
       >
-        <div className="flex items-center justify-between text-[11px]">
+        <div className="flex items-center justify-between text-xs sm:text-[11px]">
           <span
             className="inline-flex items-center gap-1.5 font-medium"
             style={{ color: 'var(--accent)' }}
@@ -404,13 +407,13 @@ export function RamadanPrayerSettings({
             return (
               <div
                 key={w.id}
-                className="rounded-xl py-1.5 px-1"
+                className="rounded-xl py-2 sm:py-1.5 px-1"
                 style={{
                   backgroundColor: active ? 'var(--accent-soft)' : 'transparent',
                 }}
               >
                 <div
-                  className="text-[11px] font-medium"
+                  className="text-xs sm:text-[11px] font-medium"
                   style={{
                     color: active ? 'var(--accent)' : 'var(--text-muted)',
                   }}
@@ -418,7 +421,7 @@ export function RamadanPrayerSettings({
                   {w.label}
                 </div>
                 <div
-                  className="text-[11px] font-medium tabular-nums mt-0.5 leading-tight"
+                  className="text-xs sm:text-[11px] font-medium tabular-nums mt-0.5 leading-tight"
                   style={{
                     color: active ? 'var(--accent)' : 'var(--text-primary)',
                   }}
@@ -437,10 +440,10 @@ export function RamadanPrayerSettings({
 
       {/* Location Preset + GPS */}
       <div className="space-y-2">
-        <div className="flex items-center justify-between gap-2 text-xs">
+        <div className="flex items-center justify-between gap-2 text-sm sm:text-xs">
           <span className="font-medium">অবস্থান (শহর)</span>
           <span
-            className="tabular-nums text-[11px]"
+            className="tabular-nums text-[13px] sm:text-[11px]"
             style={{ color: 'var(--text-muted)' }}
           >
             {fastingLocation.nameBn} (
@@ -455,7 +458,7 @@ export function RamadanPrayerSettings({
             aria-haspopup="dialog"
             aria-expanded={locationSheetOpen}
             onClick={() => setLocationSheetOpen(true)}
-            className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl border text-xs font-medium flex items-center justify-between gap-2 cursor-pointer transition-colors active:scale-[0.99]"
+            className="flex-1 min-w-0 min-h-[44px] sm:min-h-0 px-3.5 py-3 sm:py-2.5 rounded-xl border text-sm sm:text-xs font-medium flex items-center justify-between gap-2 cursor-pointer transition-colors active:scale-[0.99]"
             style={{
               backgroundColor: 'var(--bg-elevated)',
               borderColor: 'var(--border-subtle)',
@@ -480,134 +483,96 @@ export function RamadanPrayerSettings({
             />
           </button>
 
-          <button
-            type="button"
+          <Button
+            variant="outline"
+            shape="compact"
             onClick={handleUseBrowserLocation}
             disabled={locatingGps}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border text-xs font-medium shrink-0 cursor-pointer transition-colors active:scale-[0.99] disabled:opacity-60"
-            style={{
-              backgroundColor: 'var(--bg-elevated)',
-              borderColor: 'var(--border-subtle)',
-              color: 'var(--accent)',
-            }}
+            className="shrink-0 text-accent"
           >
             {locatingGps ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              <Loader2 className="w-4 h-4 sm:w-3.5 sm:h-3.5 animate-spin" />
             ) : (
-              <LocateFixed className="w-3.5 h-3.5" />
+              <LocateFixed className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
             )}
             জিপিএস
-          </button>
+          </Button>
         </div>
       </div>
 
       {/* Calculation Method */}
       <div className="space-y-2">
-        <div className="flex items-center justify-between gap-2 text-xs">
+        <div className="flex items-center justify-between gap-2 text-sm sm:text-xs">
           <span className="font-medium">হিসাবের পদ্ধতি</span>
-          <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+          <span className="text-[13px] sm:text-[11px]" style={{ color: 'var(--text-muted)' }}>
             {FASTING_CALCULATION_METHODS.find((m) => m.id === fastingMethod)?.hintBn}
           </span>
         </div>
-        <div className="flex flex-wrap gap-1.5">
-          {FASTING_CALCULATION_METHODS.map((method) => {
-            const active = fastingMethod === method.id;
-            return (
-              <button
-                key={method.id}
-                type="button"
-                aria-pressed={active}
-                onClick={async () => {
-                  await onUpdateSettings({
-                    fastingMethod: method.id as FastingCalculationMethod,
-                  });
-                  toast.info(`সময়সূচি পদ্ধতি: ${method.labelBn}`);
-                }}
-                className="px-3 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer"
-                style={{
-                  backgroundColor: active
-                    ? 'var(--accent)'
-                    : 'color-mix(in srgb, var(--text-primary) 5%, transparent)',
-                  color: active ? 'var(--accent-text)' : 'var(--text-secondary)',
-                }}
-              >
-                {method.labelBn}
-              </button>
-            );
-          })}
+        <div className="flex flex-wrap gap-2 sm:gap-1.5">
+          {FASTING_CALCULATION_METHODS.map((method) => (
+            <Chip
+              key={method.id}
+              surface="tint"
+              selected={fastingMethod === method.id}
+              onClick={async () => {
+                await onUpdateSettings({
+                  fastingMethod: method.id as FastingCalculationMethod,
+                });
+                toast.info(`সময়সূচি পদ্ধতি: ${method.labelBn}`);
+              }}
+            >
+              {method.labelBn}
+            </Chip>
+          ))}
         </div>
       </div>
 
       {/* Time Format */}
       <div className="space-y-2">
-        <span className="text-xs font-medium block">সময়ের ফরম্যাট</span>
-        <div
-          className="grid grid-cols-2 gap-1 p-1 rounded-2xl"
-          style={{
-            backgroundColor:
-              'color-mix(in srgb, var(--text-primary) 5%, transparent)',
+        <span className="text-sm sm:text-xs font-medium block">সময়ের ফরম্যাট</span>
+        <SegmentedControl
+          ariaLabel="সময়ের ফরম্যাট"
+          value={fastingTimeFormat}
+          options={[
+            { value: '12h' as const, label: '১২ ঘণ্টা' },
+            { value: '24h' as const, label: '২৪ ঘণ্টা' },
+          ]}
+          onChange={async (val) => {
+            await onUpdateSettings({ fastingTimeFormat: val });
           }}
-        >
-          {(
-            [
-              { value: '12h', label: '১২ ঘণ্টা' },
-              { value: '24h', label: '২৪ ঘণ্টা' },
-            ] as const
-          ).map((opt) => {
-            const active = fastingTimeFormat === opt.value;
-            return (
-              <button
-                key={opt.value}
-                type="button"
-                aria-pressed={active}
-                onClick={async () => {
-                  await onUpdateSettings({ fastingTimeFormat: opt.value });
-                }}
-                className="py-1.5 rounded-xl text-xs font-medium transition-colors cursor-pointer"
-                style={{
-                  backgroundColor: active ? 'var(--accent)' : 'transparent',
-                  color: active ? 'var(--accent-text)' : 'var(--text-secondary)',
-                }}
-              >
-                {opt.label}
-              </button>
-            );
-          })}
-        </div>
+        />
       </div>
 
       {/* Hijri Date Offset */}
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-medium shrink-0">হিজরি তারিখ সমন্বয়</span>
+          <span className="text-sm sm:text-xs font-medium shrink-0">হিজরি তারিখ সমন্বয়</span>
           {hijriOffsetMode === 'auto' ? (
             <div className="flex items-center gap-1.5 min-w-0">
               <span
-                className="text-[11px] truncate"
+                className="text-[13px] sm:text-[11px] truncate"
                 style={{ color: 'var(--text-muted)' }}
               >
                 {fastingContext.hijri.source === 'confirmed'
                   ? `অটো (${fastingLocation.nameBn}: চাঁদ দেখা)`
                   : `অটো (${fastingLocation.nameBn}: ${formatHijriOffsetLabelBn(hijriOffsetDays)})`}
               </span>
-              <button
-                type="button"
+              <IconButton
+                variant="ghost"
+                size="sm"
+                label="হিজরি ক্যালেন্ডার হালনাগাদ করুন"
                 onClick={handleRefreshHijriCalendar}
                 disabled={syncingHijri}
-                aria-label="হিজরি ক্যালেন্ডার হালনাগাদ করুন"
-                title="হিজরি ক্যালেন্ডার হালনাগাদ করুন"
-                className="p-1 rounded-full shrink-0 transition-opacity active:opacity-70 disabled:opacity-50 cursor-pointer"
-                style={{ color: 'var(--text-muted)' }}
               >
                 <RefreshCw
-                  className={`w-3 h-3 ${syncingHijri ? 'animate-spin' : ''}`}
+                  className={`w-4 h-4 sm:w-3 sm:h-3 ${syncingHijri ? 'animate-spin' : ''}`}
                 />
-              </button>
+              </IconButton>
             </div>
           ) : (
             <div className="flex items-center gap-2 shrink-0">
               <span
-                className="text-[11px]"
+                className="text-[13px] sm:text-[11px]"
                 style={{ color: 'var(--text-muted)' }}
               >
                 ম্যানুয়াল
@@ -620,7 +585,7 @@ export function RamadanPrayerSettings({
                     hijriOffsetDays: getDefaultHijriOffsetDays(fastingLocation),
                   });
                 }}
-                className="text-[11px] font-medium underline underline-offset-2 cursor-pointer transition-opacity active:opacity-70"
+                className="-my-2 sm:my-0 py-2 sm:py-0 px-1.5 sm:px-0 text-[13px] sm:text-[11px] font-medium underline underline-offset-2 cursor-pointer transition-opacity active:opacity-70"
                 style={{ color: 'var(--accent)' }}
               >
                 অটোতে ফিরুন
@@ -628,42 +593,25 @@ export function RamadanPrayerSettings({
             </div>
           )}
         </div>
-        <div
-          className="grid grid-cols-5 gap-1 p-1 rounded-2xl"
-          style={{
-            backgroundColor:
-              'color-mix(in srgb, var(--text-primary) 5%, transparent)',
+        <SegmentedControl
+          size="sm"
+          ariaLabel="হিজরি তারিখ সমন্বয়"
+          value={hijriOffsetDays}
+          options={([-2, -1, 0, 1, 2] as const).map((offset) => ({
+            value: offset,
+            label: <span className="tabular-nums">{formatHijriOffsetLabelBn(offset)}</span>,
+          }))}
+          onChange={async (offset) => {
+            await onUpdateSettings({
+              hijriOffsetDays: offset,
+              hijriOffsetMode: 'manual',
+            });
           }}
-        >
-          {([-2, -1, 0, 1, 2] as const).map((offset) => {
-            const active = hijriOffsetDays === offset;
-            const label = formatHijriOffsetLabelBn(offset);
-            return (
-              <button
-                key={offset}
-                type="button"
-                aria-pressed={active}
-                onClick={async () => {
-                  await onUpdateSettings({
-                    hijriOffsetDays: offset,
-                    hijriOffsetMode: 'manual',
-                  });
-                }}
-                className="py-1.5 rounded-xl text-xs font-medium tabular-nums transition-colors cursor-pointer"
-                style={{
-                  backgroundColor: active ? 'var(--accent)' : 'transparent',
-                  color: active ? 'var(--accent-text)' : 'var(--text-secondary)',
-                }}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
+        />
       </div>
 
       <p
-        className="text-[11px] leading-relaxed pt-1"
+        className="text-[13px] sm:text-[11px] leading-relaxed pt-1"
         style={{ color: 'var(--text-muted)' }}
       >
         অবস্থান ও হিসাবের পদ্ধতি অনুযায়ী সম্পূর্ণ অফলাইনে ৫ ওয়াক্ত, মাগরিব রুটিন রিসেট ও রোজার সময় নির্ণয় হয়।

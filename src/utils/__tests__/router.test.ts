@@ -93,4 +93,19 @@ describe('router profile & legacy URL handling', () => {
       buildPath({ type: 'tab', tab: 'routines', routineSubTab: 'qaza' })
     ).toBe('/routines/qaza');
   });
+
+  it('parses and builds /asma with optional tab & focusId and hides BottomNav', () => {
+    expect(parseRoute('/asma', '')).toEqual({ type: 'asma' });
+    expect(parseRoute('/names', '')).toEqual({ type: 'asma' });
+    expect(parseRoute('/asma', '?tab=memorized&item=asma-17')).toEqual({
+      type: 'asma',
+      tab: 'memorized',
+      focusId: 'asma-17',
+    });
+    expect(buildPath({ type: 'asma' })).toBe('/asma');
+    expect(
+      buildPath({ type: 'asma', tab: 'saved', focusId: 'asma-1' })
+    ).toBe('/asma?tab=saved&item=asma-1');
+    expect(hidesBottomNav({ type: 'asma' })).toBe(true);
+  });
 });

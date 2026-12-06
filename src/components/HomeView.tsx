@@ -11,10 +11,11 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
+import { getDailyAsmaName } from '../data/asmaUlHusna';
 import type { DuaItem } from '../data/duas';
 import { SURAH_MAP } from '../data/surahs';
 import { getDailyTazkiyahPair } from '../data/tazkiyahGuide';
-import type { TazkiyahTabRoute } from '../router';
+import type { AsmaTabRoute, TazkiyahTabRoute } from '../router';
 import {
   db,
   getCompletedItemIndexes,
@@ -58,6 +59,7 @@ import { HomeQazaCard } from './HomeQazaCard';
 import { LastReadSurahCard } from './LastReadSurahCard';
 import { TwoLineMenuButton } from './NavigationChrome';
 import { SukoonLogo } from './SukoonLogo';
+import { Badge, IconButton, PillButton, Section, Surface } from './ui';
 
 interface HomeViewProps {
   settings: Settings;
@@ -75,6 +77,10 @@ interface HomeViewProps {
   onOpenTazkiyah: (options?: {
     tab?: TazkiyahTabRoute;
     focusItemId?: string;
+  }) => void;
+  onOpenAsma: (options?: {
+    tab?: AsmaTabRoute;
+    focusId?: string;
   }) => void;
   onOpenQazaSetup: () => void;
   onOpenQazaRoutine: () => void;
@@ -96,6 +102,7 @@ export function HomeView({
   onOpenStats,
   onOpenFastingSchedule,
   onOpenTazkiyah,
+  onOpenAsma,
   onOpenQazaSetup,
   onOpenQazaRoutine,
 }: HomeViewProps) {
@@ -215,6 +222,11 @@ export function HomeView({
     [clock.islamicDayKey, tazkiyahVirtues, tazkiyahSins]
   );
 
+  const dailyAsma = useMemo(
+    () => getDailyAsmaName(clock.islamicDayKey),
+    [clock.islamicDayKey]
+  );
+
   const todayFormatted = new Intl.DateTimeFormat('bn-BD', {
     day: 'numeric',
     month: 'long',
@@ -245,7 +257,7 @@ export function HomeView({
             onOpenRoutineDetails(routine);
           }
         }}
-        className="py-2.5 flex items-center justify-between gap-3 transition-opacity active:opacity-70 cursor-pointer group"
+        className="py-3.5 sm:py-2.5 flex items-center justify-between gap-3 transition-opacity active:opacity-70 cursor-pointer group"
       >
         <div className="flex items-center gap-3 min-w-0 flex-1">
           {/* Compact 28px circular progress ring */}
@@ -294,11 +306,11 @@ export function HomeView({
           </div>
 
           <div className="min-w-0 flex-1">
-            <h3 className="font-semibold text-sm leading-snug truncate">
+            <h3 className="font-semibold text-[15px] sm:text-sm leading-snug truncate">
               {routine.title}
             </h3>
             <p
-              className="text-xs mt-0.5 truncate tabular-nums"
+              className="text-[13px] sm:text-xs mt-0.5 truncate tabular-nums"
               style={{ color: 'var(--text-muted)' }}
             >
               {toBanglaDigits(completedItemsCount)}/{toBanglaDigits(items.length)}টি অংশ সম্পন্ন
@@ -327,21 +339,16 @@ export function HomeView({
           {/* Minimal Top Brand Bar */}
           <div className="flex items-center justify-between gap-3">
             <SukoonLogo />
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={onOpenSearch}
-                aria-label="সূরা, আয়াত, দুআ, পারা বা রুটিন খুঁজুন"
+            <div className="flex items-center gap-2.5 sm:gap-2 shrink-0">
+              <IconButton
+                variant="tint"
+                size="lg"
+                label="সূরা, আয়াত, দুআ, পারা বা রুটিন খুঁজুন"
                 title="খুঁজুন (⌘K)"
-                className="w-9 h-9 rounded-full flex items-center justify-center transition-colors active:scale-95 cursor-pointer shrink-0"
-                style={{
-                  backgroundColor:
-                    'color-mix(in srgb, var(--text-primary) 4.5%, transparent)',
-                  color: 'var(--text-secondary)',
-                }}
+                onClick={onOpenSearch}
               >
-                <Search className="w-[17px] h-[17px]" strokeWidth={1.9} />
-              </button>
+                <Search className="w-[18px] h-[18px] sm:w-[17px] sm:h-[17px]" strokeWidth={1.9} />
+              </IconButton>
               <TwoLineMenuButton open={menuOpen} onClick={onOpenMenu} />
             </div>
           </div>
@@ -386,7 +393,7 @@ export function HomeView({
             <div className="flex items-start justify-between gap-2">
               <div className="space-y-1 min-w-0">
                 <div
-                  className="inline-flex items-center gap-1.5 text-[11px] font-semibold"
+                  className="inline-flex items-center gap-1.5 text-xs sm:text-[11px] font-semibold"
                   style={{ color: 'var(--accent)' }}
                 >
                   <Sparkles className="w-3.5 h-3.5" />
@@ -396,15 +403,15 @@ export function HomeView({
                   {featuredCard.titleBangla}
                 </h2>
               </div>
-              <button
-                type="button"
-                aria-label="কার্ডটি বন্ধ করুন"
+              <IconButton
+                variant="ghost"
+                size="sm"
+                label="কার্ডটি বন্ধ করুন"
                 onClick={() => void onDismissFeaturedCard(featuredCard.id)}
-                className="p-1.5 rounded-full transition-opacity active:opacity-60 cursor-pointer shrink-0 -mr-1 -mt-1"
-                style={{ color: 'var(--text-muted)' }}
+                className="-mr-1.5 -mt-1.5 sm:-mr-1 sm:-mt-1"
               >
                 <X className="w-4 h-4" />
-              </button>
+              </IconButton>
             </div>
 
             {featuredCard.arabicSnippet && (
@@ -421,7 +428,7 @@ export function HomeView({
             )}
 
             <p
-              className="text-xs sm:text-[13px] leading-relaxed whitespace-pre-line"
+              className="text-sm sm:text-[13px] leading-relaxed whitespace-pre-line"
               style={{ color: 'var(--text-secondary)' }}
             >
               {featuredCard.bodyBangla}
@@ -429,8 +436,8 @@ export function HomeView({
 
             {featuredCard.action && featuredCard.action.type !== 'none' && (
               <div className="pt-0.5">
-                <button
-                  type="button"
+                <PillButton
+                  variant="primary"
                   onClick={() => {
                     const act = featuredCard.action;
                     if (!act) return;
@@ -443,11 +450,6 @@ export function HomeView({
                       onOpenRoutineTemplate(act.templateId);
                     }
                   }}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-medium cursor-pointer transition-opacity active:opacity-85"
-                  style={{
-                    backgroundColor: 'var(--accent)',
-                    color: 'var(--accent-text)',
-                  }}
                 >
                   <span>
                     {featuredCard.action.ctaLabel ||
@@ -456,26 +458,21 @@ export function HomeView({
                         : 'পাঠ করুন')}
                   </span>
                   <ArrowRight className="w-3.5 h-3.5" />
-                </button>
+                </PillButton>
               </div>
             )}
           </section>
         )}
 
         {/* Continue Reading — Single Focal Surface */}
-        <section className="space-y-3">
-          <h2 className="text-sm font-semibold">সর্বশেষ তিলাওয়াত</h2>
-
+        <Section title="সর্বশেষ তিলাওয়াত">
           {lastRead && lastReadMeta ? (
             <LastReadSurahCard lastRead={lastRead} onOpenSurah={onOpenSurah} />
           ) : lastRead !== undefined ? (
-            <div
-              className="rounded-2xl p-5 space-y-3"
-              style={{ backgroundColor: 'var(--bg-surface)' }}
-            >
-              <div className="space-y-1">
+            <Surface variant="surface" padding="md" className="space-y-3">
+              <div className="space-y-1.5 sm:space-y-1">
                 <div
-                  className="inline-flex items-center gap-1.5 text-xs font-medium"
+                  className="inline-flex items-center gap-1.5 text-[13px] sm:text-xs font-medium"
                   style={{ color: 'var(--accent)' }}
                 >
                   <Sparkles className="w-3.5 h-3.5" />
@@ -484,27 +481,19 @@ export function HomeView({
                 <h3 className="text-base font-semibold">
                   প্রথম তিলাওয়াত শুরু করুন
                 </h3>
-                <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                <p className="text-sm sm:text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
                   আপনি যে আয়াতে থামবেন, সুকূন তা স্বয়ংক্রিয়ভাবে মনে রাখবে।
                 </p>
               </div>
               <div className="flex items-center gap-2.5 pt-0.5">
-                <button
-                  type="button"
-                  onClick={() => onOpenSurah(1, 1)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-medium cursor-pointer transition-opacity active:opacity-85"
-                  style={{
-                    backgroundColor: 'var(--accent)',
-                    color: 'var(--accent-text)',
-                  }}
-                >
+                <PillButton variant="primary" onClick={() => onOpenSurah(1, 1)}>
                   সূরা ফাতিহা
                   <ArrowRight className="w-3.5 h-3.5" />
-                </button>
+                </PillButton>
               </div>
-            </div>
+            </Surface>
           ) : null}
-        </section>
+        </Section>
 
         {/* Today's Ibadah + Daily Goal (Unified, Tight & Proportional) */}
         <section
@@ -518,23 +507,17 @@ export function HomeView({
               onOpenStats();
             }
           }}
-          className="space-y-3.5 transition-opacity active:opacity-75 cursor-pointer group"
+          className="space-y-3 sm:space-y-2.5 transition-opacity active:opacity-75 cursor-pointer group"
         >
           <div className="flex items-center gap-2">
-            <h2 className="text-sm font-semibold">আজকের আমল</h2>
+            <h2 className="text-base sm:text-sm font-semibold">আজকের আমল</h2>
             {streaks.currentStreak > 0 && (
-              <span
-                className="inline-flex items-center justify-center gap-1 text-[11px] leading-none font-medium px-2.5 py-1 rounded-full tabular-nums"
-                style={{
-                  backgroundColor: 'var(--gold-soft)',
-                  color: 'var(--gold)',
-                }}
-              >
+              <Badge variant="gold" className="leading-none py-1">
                 <Flame className="w-3 h-3 shrink-0" />
                 <span className="translate-y-[1px]">
                   টানা {toBanglaDigits(streaks.currentStreak)} দিন
                 </span>
-              </span>
+              </Badge>
             )}
           </div>
 
@@ -578,7 +561,7 @@ export function HomeView({
               <div key={stat.label} className="text-center py-1 min-w-0">
                 <div className="inline-flex items-baseline justify-center tabular-nums leading-none whitespace-nowrap">
                   <span
-                    className="text-base font-semibold tracking-tight"
+                    className="text-[17px] sm:text-base font-semibold tracking-tight"
                     style={{
                       color: stat.active
                         ? 'var(--accent)'
@@ -590,7 +573,7 @@ export function HomeView({
                   </span>
                   {stat.target > 0 && (
                     <span
-                      className="text-xs font-normal ml-[1px]"
+                      className="text-[13px] sm:text-xs font-normal ml-[1px]"
                       style={{ color: 'var(--text-muted)' }}
                     >
                       /{toBanglaDigits(stat.target)}
@@ -598,7 +581,7 @@ export function HomeView({
                   )}
                 </div>
                 <div
-                  className="text-[11px] mt-1.5 font-medium tracking-tight"
+                  className="text-xs sm:text-[11px] mt-1.5 font-medium tracking-tight"
                   style={{ color: 'var(--text-secondary)' }}
                 >
                   {stat.label}
@@ -609,7 +592,7 @@ export function HomeView({
 
           {dailyGoalMinutes > 0 && (
             <div className="space-y-1.5 pt-1">
-              <div className="flex items-center justify-between gap-2 text-xs">
+              <div className="flex items-center justify-between gap-2 text-[13px] sm:text-xs">
                 <span className="flex items-center gap-1.5 min-w-0">
                   <span style={{ color: 'var(--text-secondary)' }}>
                     দৈনিক তিলাওয়াত লক্ষ্য:{' '}
@@ -621,16 +604,10 @@ export function HomeView({
                     </strong>
                   </span>
                   {goalCompleted && (
-                    <span
-                      className="inline-flex items-center gap-0.5 text-[11px] font-medium px-1.5 py-0.5 rounded-full shrink-0"
-                      style={{
-                        backgroundColor: 'var(--accent-soft)',
-                        color: 'var(--accent)',
-                      }}
-                    >
+                    <Badge variant="accent" className="gap-0.5">
                       <Check className="w-2.5 h-2.5 stroke-[3]" />
                       সম্পন্ন
-                    </span>
+                    </Badge>
                   )}
                 </span>
               </div>
@@ -654,22 +631,20 @@ export function HomeView({
         </section>
 
         {/* Today's Routines */}
-        <section className="space-y-2">
-          <h2 className="text-sm font-semibold">আজকের রুটিন</h2>
-
+        <Section title="আজকের রুটিন">
           {todaysRoutines.length > 0 ? (
             <div>{todaysRoutines.map((r) => renderRoutineRow(r))}</div>
           ) : (
-            <div className="py-4 text-center space-y-1">
-              <p className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
+            <div className="py-4 text-center space-y-1.5 sm:space-y-1">
+              <p className="text-sm sm:text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
                 আজকের জন্য নির্ধারিত কোনো রুটিন নেই
               </p>
-              <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+              <p className="text-[13px] sm:text-[11px]" style={{ color: 'var(--text-muted)' }}>
                 আপনার সুবিধামতো দৈনিক বা সাপ্তাহিক রুটিন তৈরি করে নিতে পারেন।
               </p>
             </div>
           )}
-        </section>
+        </Section>
 
         {/* Qaza Namaz Read-Only Stats / Setup Card */}
         <HomeQazaCard
@@ -678,17 +653,63 @@ export function HomeView({
           onOpenQazaRoutine={onOpenQazaRoutine}
         />
 
-        {/* Daily Tazkiyah Reflection Card (1 Noble Quality + 1 Major Sin Warning) */}
-        <section className="space-y-2.5">
-          <h2 className="text-sm font-semibold">আজকের আত্মশুদ্ধি</h2>
+        {/* Daily Name of Allah (Asma-ul-Husna) */}
+        <Section
+          title="আজকের নাম"
+          rightAction={
+            <button
+              type="button"
+              onClick={() => onOpenAsma()}
+              className="inline-flex items-center gap-0.5 -my-2 sm:my-0 py-2 sm:py-0 text-[13px] sm:text-xs font-medium cursor-pointer transition-opacity active:opacity-70 text-accent"
+            >
+              <span>সব ৯৯ নাম</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          }
+        >
+          <Surface variant="elevated" bordered padding="none" className="overflow-hidden">
+            <button
+              type="button"
+              onClick={() => onOpenAsma({ focusId: dailyAsma.id })}
+              className="w-full p-4 sm:p-3.5 text-left flex items-center justify-between gap-4 transition-opacity active:opacity-75 cursor-pointer group"
+            >
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-[16px] sm:text-[15px] font-semibold leading-snug">
+                    {dailyAsma.transliterationBn}
+                  </span>
+                  <Badge variant="surface" size="sm" className="tabular-nums">
+                    {toBanglaDigits(dailyAsma.order)}/৯৯
+                  </Badge>
+                </div>
+                <p
+                  className="text-sm sm:text-[13px] leading-snug"
+                  style={{ color: 'var(--text-secondary)' }}
+                >
+                  {dailyAsma.meaningBn}
+                </p>
+              </div>
+              <div className="flex items-center gap-2.5 shrink-0">
+                <span
+                  dir="rtl"
+                  lang="ar"
+                  className="font-indopak text-[26px] sm:text-2xl leading-none"
+                  style={{ color: 'var(--accent)' }}
+                >
+                  {normalizeIndoPakText(dailyAsma.arabic)}
+                </span>
+                <ChevronRight
+                  className="w-4 h-4 shrink-0 transition-transform group-hover:translate-x-0.5"
+                  style={{ color: 'var(--text-muted)' }}
+                />
+              </div>
+            </button>
+          </Surface>
+        </Section>
 
-          <div
-            className="rounded-2xl border overflow-hidden"
-            style={{
-              backgroundColor: 'var(--bg-elevated)',
-              borderColor: 'var(--border-subtle)',
-            }}
-          >
+        {/* Daily Tazkiyah Reflection Card (1 Noble Quality + 1 Major Sin Warning) */}
+        <Section title="আজকের আত্মশুদ্ধি">
+          <Surface variant="elevated" bordered padding="none" className="overflow-hidden">
             {/* 1. Daily Noble Quality */}
             <button
               type="button"
@@ -698,21 +719,21 @@ export function HomeView({
                   focusItemId: dailyTazkiyah.virtue.id,
                 })
               }
-              className="w-full p-3.5 text-left flex items-start justify-between gap-3 transition-colors active:opacity-75 cursor-pointer group"
+              className="w-full p-4 sm:p-3.5 text-left flex items-start justify-between gap-3 transition-colors active:opacity-75 cursor-pointer group"
             >
-              <div className="space-y-1 min-w-0 flex-1">
+              <div className="space-y-1.5 sm:space-y-1 min-w-0 flex-1">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold"
+                    className="inline-flex items-center gap-1 text-xs sm:text-[11px] font-semibold"
                     style={{ color: 'var(--accent)' }}
                   >
-                    <Sparkles className="w-3 h-3" />
+                    <Sparkles className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
                     <span>উত্তম গুণ</span>
                   </span>
                   {dailyTazkiyah.virtue.arabic && (
                     <span
                       dir="rtl"
-                      className="font-indopak text-sm leading-none"
+                      className="font-indopak text-base sm:text-sm leading-none"
                       style={{ color: 'var(--text-secondary)' }}
                     >
                       {normalizeIndoPakText(dailyTazkiyah.virtue.arabic)}
@@ -720,7 +741,7 @@ export function HomeView({
                   )}
                 </div>
                 <p
-                  className="text-xs sm:text-[13px] leading-relaxed"
+                  className="text-sm sm:text-[13px] leading-relaxed"
                   style={{ color: 'var(--text-primary)' }}
                 >
                   {dailyTazkiyah.virtue.textBangla}
@@ -746,18 +767,18 @@ export function HomeView({
                   focusItemId: dailyTazkiyah.sin.id,
                 })
               }
-              className="w-full p-3.5 text-left flex items-start justify-between gap-3 transition-colors active:opacity-75 cursor-pointer group"
+              className="w-full p-4 sm:p-3.5 text-left flex items-start justify-between gap-3 transition-colors active:opacity-75 cursor-pointer group"
             >
-              <div className="space-y-1 min-w-0 flex-1">
+              <div className="space-y-1.5 sm:space-y-1 min-w-0 flex-1">
                 <span
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold"
+                  className="inline-flex items-center gap-1 text-xs sm:text-[11px] font-semibold"
                   style={{ color: 'var(--danger)' }}
                 >
-                  <AlertTriangle className="w-3 h-3" />
+                  <AlertTriangle className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
                   <span>বর্জনীয় (কবীরা গুনাহ)</span>
                 </span>
                 <p
-                  className="text-xs sm:text-[13px] leading-relaxed"
+                  className="text-sm sm:text-[13px] leading-relaxed"
                   style={{ color: 'var(--text-primary)' }}
                 >
                   {dailyTazkiyah.sin.textBangla}
@@ -768,8 +789,8 @@ export function HomeView({
                 style={{ color: 'var(--text-muted)' }}
               />
             </button>
-          </div>
-        </section>
+          </Surface>
+        </Section>
 
         {/* Quiet Offline Footnote */}
         {typeof cachedCount === 'number' && cachedCount < 114 && (
@@ -777,7 +798,7 @@ export function HomeView({
             <button
               type="button"
               onClick={onOpenSettings}
-              className="text-[11px] cursor-pointer transition-opacity active:opacity-70"
+              className="min-h-[40px] sm:min-h-0 py-2 px-3 sm:p-0 text-[13px] sm:text-[11px] cursor-pointer transition-opacity active:opacity-70"
               style={{ color: 'var(--text-muted)' }}
             >
               অফলাইনে সংরক্ষিত সূরা: {toBanglaDigits(cachedCount)} / ১১৪ •{' '}

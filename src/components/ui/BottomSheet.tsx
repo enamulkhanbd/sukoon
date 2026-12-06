@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react';
+import { useCallback, useEffect, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { useBottomSheet } from '../NavigationChrome';
+import { IconButton } from './IconButton';
 
 interface BottomSheetProps {
   open: boolean;
@@ -17,7 +18,7 @@ interface BottomSheetProps {
 
 /**
  * Standardized Sukoon bottom sheet wrapping `useBottomSheet` with unified
- * drag handle header, scrollable body, and optional sticky footer.
+ * drag handle header, scrollable body, Escape/mobile-Back dismissal, and optional sticky footer.
  */
 export function BottomSheet({
   open,
@@ -31,18 +32,93 @@ export function BottomSheet({
   footer,
   children,
 }: BottomSheetProps) {
-  const sheet = useBottomSheet(open, onClose);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const pushedHistoryRef = useRef(false);
+
+  const dismissSheet = useCallback(() => {
+    const curState =
+      typeof window !== 'undefined' &&
+      window.history.state &&
+      typeof window.history.state === 'object'
+        ? (window.history.state as Record<string, unknown>)
+        : null;
+    if (pushedHistoryRef.current && curState?.sukoonBottomSheet) {
+      window.history.back();
+      return;
+    }
+    pushedHistoryRef.current = false;
+    onCloseRef.current();
+  }, []);
+
+  const sheet = useBottomSheet(open, dismissSheet);
+
+  useEffect(() => {
+    if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    try {
+      const prevState =
+        window.history.state && typeof window.history.state === 'object'
+          ? (window.history.state as Record<string, unknown>)
+          : {};
+      window.history.pushState(
+        { ...prevState, sukoonBottomSheet: true },
+        '',
+        window.location.href
+      );
+      pushedHistoryRef.current = true;
+    } catch {
+      pushedHistoryRef.current = false;
+    }
+
+    const handlePopState = () => {
+      if (pushedHistoryRef.current) {
+        pushedHistoryRef.current = false;
+        onCloseRef.current();
+      }
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        dismissSheet();
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('popstate', handlePopState);
+      window.removeEventListener('keydown', handleKeyDown);
+      if (pushedHistoryRef.current) {
+        pushedHistoryRef.current = false;
+        const curState =
+          window.history.state && typeof window.history.state === 'object'
+            ? (window.history.state as Record<string, unknown>)
+            : null;
+        if (curState?.sukoonBottomSheet) {
+          window.history.back();
+        }
+      }
+    };
+  }, [open, dismissSheet]);
+
   if (!sheet.mounted) return null;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center"
+      className={`fixed inset-0 z-50 flex items-end sm:items-center justify-center ${
+        sheet.visible ? '' : 'pointer-events-none'
+      }`}
       style={{
-        backgroundColor: sheet.visible ? 'rgba(0,0,0,0.45)' : 'rgba(0,0,0,0)',
-        transition: 'background-color 280ms ease',
+        backgroundColor: 'var(--backdrop-scrim)',
+        ...sheet.backdropStyle,
       }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) dismissSheet();
       }}
     >
       <div
@@ -60,42 +136,37 @@ export function BottomSheet({
       >
         {/* Drag Handle Header */}
         <div
-          className="px-5 pt-3 pb-3.5 border-b border-subtle flex items-center justify-between gap-3 touch-none"
+          className="px-5 pt-3.5 pb-4 sm:pt-3 sm:pb-3.5 border-b border-subtle flex items-center justify-between gap-3 touch-none"
           {...sheet.dragHandleProps}
         >
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-3 sm:gap-2.5 min-w-0">
             {icon && (
               <span
-                className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${iconBgClass}`}
+                className={`w-9 h-9 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shrink-0 ${iconBgClass}`}
               >
                 {icon}
               </span>
             )}
             <div className="min-w-0">
-              <h2 className="text-sm font-semibold truncate">{title}</h2>
+              <h2 className="text-base sm:text-sm font-semibold truncate">{title}</h2>
               {subtitle && (
-                <p className="text-[11px] text-muted truncate">{subtitle}</p>
+                <p className="text-[13px] sm:text-[11px] text-muted truncate">{subtitle}</p>
               )}
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="বন্ধ করুন"
-            className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer bg-surface text-secondary shrink-0"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <IconButton label="বন্ধ করুন" onClick={dismissSheet}>
+            <X className="w-[18px] h-[18px] sm:w-4 sm:h-4" />
+          </IconButton>
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+        <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-4 space-y-4">
           {children}
         </div>
 
         {/* Optional Sticky Footer */}
         {footer && (
-          <div className="px-5 py-3.5 border-t border-subtle flex items-center gap-2.5 safe-bottom">
+          <div className="px-5 py-4 sm:py-3.5 border-t border-subtle flex items-center gap-3 sm:gap-2.5 safe-bottom">
             {footer}
           </div>
         )}

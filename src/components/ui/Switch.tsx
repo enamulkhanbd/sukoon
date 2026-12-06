@@ -15,16 +15,19 @@ export function Switch({ checked, onChange, ariaLabel }: SwitchProps) {
       aria-checked={checked}
       aria-label={ariaLabel}
       onClick={onChange}
-      className={`w-11 h-6 rounded-full p-0.5 transition-colors shrink-0 cursor-pointer ${
-        checked ? 'bg-accent' : 'bg-subtle'
-      }`}
+      className="min-h-[44px] sm:min-h-0 inline-flex items-center justify-center shrink-0 cursor-pointer"
     >
       <span
-        className="block w-5 h-5 rounded-full bg-white shadow transition-transform"
-        style={{
-          transform: checked ? 'translateX(20px)' : 'translateX(0)',
-        }}
-      />
+        className={`w-12 h-7 sm:w-11 sm:h-6 rounded-full p-0.5 transition-colors flex items-center ${
+          checked ? 'bg-accent' : 'bg-subtle'
+        }`}
+      >
+        <span
+          className={`block w-6 h-6 sm:w-5 sm:h-5 rounded-full bg-white shadow transition-transform ${
+            checked ? 'translate-x-5' : 'translate-x-0'
+          }`}
+        />
+      </span>
     </button>
   );
 }

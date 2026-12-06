@@ -28,6 +28,7 @@ import { searchCustomDuas, useCustomDuas } from '../services/customDuas';
 import { normalizeIndoPakText, toBanglaDigits } from '../utils/formatters';
 import { searchDuas } from '../utils/searchEngine';
 import { CustomDuaFormSheet } from './CustomDuaFormSheet';
+import { EmptyState, PillButton } from './ui';
 import {
   SoftSearchInput,
   TabHeader,
@@ -228,16 +229,16 @@ export function DuasView({
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-2.5 min-w-0">
             <span
-              className="w-6 text-xs font-medium tabular-nums shrink-0 pt-0.5"
+              className="w-6 text-sm sm:text-xs font-medium tabular-nums shrink-0 pt-0.5"
               style={{ color: 'var(--accent)' }}
             >
               {toBanglaDigits(rowNumber)}.
             </span>
             <div className="min-w-0 space-y-1">
-              <h3 className="font-semibold text-sm leading-snug">
+              <h3 className="font-semibold text-[15px] sm:text-sm leading-snug">
                 {dua.titleBangla}
               </h3>
-              <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
+              <div className="flex items-center gap-1.5 flex-wrap text-[13px] sm:text-[11px]">
                 {dua.repeatCount && dua.repeatCount > 1 && (
                   <span
                     className="px-2 py-0.5 rounded-full font-medium"
@@ -269,7 +270,7 @@ export function DuasView({
                 onToggleBookmark(dua.id);
               }}
               aria-label="সংরক্ষণ করুন"
-              className="p-1.5 rounded-full cursor-pointer transition-opacity active:opacity-70"
+              className="w-10 h-10 sm:w-auto sm:h-auto sm:p-1.5 rounded-full flex items-center justify-center cursor-pointer transition-opacity active:opacity-70"
               style={{
                 color: isBookmarked ? 'var(--accent)' : 'var(--text-muted)',
               }}
@@ -324,18 +325,18 @@ export function DuasView({
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-2.5 min-w-0">
             <span
-              className="w-6 text-xs font-medium tabular-nums shrink-0 pt-0.5"
+              className="w-6 text-sm sm:text-xs font-medium tabular-nums shrink-0 pt-0.5"
               style={{ color: 'var(--accent)' }}
             >
               {toBanglaDigits(dua.order)}.
             </span>
             <div className="min-w-0 space-y-1">
-              <h3 className="font-semibold text-sm leading-snug">
+              <h3 className="font-semibold text-[15px] sm:text-sm leading-snug">
                 {dua.titleBangla}
               </h3>
               {(Boolean(dua.repeatCount && dua.repeatCount > 1) ||
                 Boolean(dua.reference)) && (
-                <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
+                <div className="flex items-center gap-1.5 flex-wrap text-[13px] sm:text-[11px]">
                   {dua.repeatCount && dua.repeatCount > 1 && (
                     <span
                       className="px-2 py-0.5 rounded-full font-medium"
@@ -466,11 +467,11 @@ export function DuasView({
                           />
                           <div className="min-w-0 space-y-0.5">
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="font-semibold text-sm leading-snug">
+                              <span className="font-semibold text-[15px] sm:text-sm leading-snug">
                                 {link.labelBangla}
                               </span>
                               <span
-                                className="px-2 py-0.5 rounded-full text-[10px] font-medium"
+                                className="px-2 py-0.5 rounded-full text-xs sm:text-[10px] font-medium"
                                 style={{
                                   backgroundColor: 'var(--accent-soft)',
                                   color: 'var(--accent)',
@@ -480,7 +481,7 @@ export function DuasView({
                               </span>
                             </div>
                             <p
-                              className="text-[11px] leading-snug"
+                              className="text-[13px] sm:text-[11px] leading-snug"
                               style={{ color: 'var(--text-muted)' }}
                             >
                               {link.noteBangla}
@@ -838,63 +839,38 @@ export function DuasView({
             {customDuaItems.length > 0 && (
               <div className="flex items-center justify-between gap-3 pt-1">
                 <p
-                  className="text-xs"
+                  className="text-sm sm:text-xs"
                   style={{ color: 'var(--text-secondary)' }}
                 >
                   ব্যক্তিগত দুআ ও মোনাজাত ({toBanglaDigits(customDuaItems.length)}টি)
                 </p>
-                <button
-                  type="button"
+                <PillButton
+                  variant="primary"
+                  size="sm"
+                  className="shrink-0"
                   onClick={() => setCreateSheetOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium cursor-pointer transition-opacity active:opacity-85 shrink-0"
-                  style={{
-                    backgroundColor: 'var(--accent)',
-                    color: 'var(--accent-text)',
-                  }}
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>নতুন দুআ</span>
-                </button>
+                </PillButton>
               </div>
             )}
 
             {customDuaItems.length === 0 ? (
-              <div className="py-12 px-4 text-center space-y-4">
-                <span
-                  className="w-12 h-12 rounded-full mx-auto flex items-center justify-center"
-                  style={{
-                    backgroundColor: 'var(--accent-soft)',
-                    color: 'var(--accent)',
-                  }}
-                >
-                  <HeartHandshake className="w-5 h-5" />
-                </span>
-                <div className="space-y-1.5 max-w-xs mx-auto">
-                  <h2 className="text-sm font-semibold">
-                    এখনো কোনো ব্যক্তিগত দুআ যুক্ত করা হয়নি
-                  </h2>
-                  <p
-                    className="text-xs leading-relaxed"
-                    style={{ color: 'var(--text-muted)' }}
-                  >
-                    আপনার নিজস্ব দুআ বা বাংলা মোনাজাত এখানে আলাদাভাবে সংরক্ষণ করুন। এগুলো কখনোই সিস্টেম দুআর সাথে মিশবে না।
-                  </p>
-                </div>
-                <div>
-                  <button
-                    type="button"
+              <EmptyState
+                icon={<HeartHandshake className="w-5 h-5" />}
+                title="এখনো কোনো ব্যক্তিগত দুআ যুক্ত করা হয়নি"
+                description="আপনার নিজস্ব দুআ বা বাংলা মোনাজাত এখানে আলাদাভাবে সংরক্ষণ করুন। এগুলো কখনোই সিস্টেম দুআর সাথে মিশবে না।"
+                action={
+                  <PillButton
+                    variant="primary"
                     onClick={() => setCreateSheetOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-semibold cursor-pointer transition-opacity active:opacity-85"
-                    style={{
-                      backgroundColor: 'var(--accent)',
-                      color: 'var(--accent-text)',
-                    }}
                   >
                     <Plus className="w-4 h-4" />
                     <span>নতুন দুআ যুক্ত করুন</span>
-                  </button>
-                </div>
-              </div>
+                  </PillButton>
+                }
+              />
             ) : matchingCustomDuas.length === 0 ? (
               <div
                 className="py-12 text-center text-xs space-y-1.5"

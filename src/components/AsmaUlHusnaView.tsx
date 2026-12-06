@@ -70,10 +70,8 @@ export function AsmaUlHusnaView({
   const toast = useToast();
   const [activeTab, setActiveTab] = useState<AsmaTabRoute>(initialTab ?? 'all');
   const [query, setQuery] = useState('');
-  const [selectedName, setSelectedName] = useState<AsmaName | null>(() =>
-    focusId ? ASMA_MAP[focusId] ?? null : null
-  );
-  const lastRenderedNameRef = useRef<AsmaName | null>(selectedName);
+  const [selectedName, setSelectedName] = useState<AsmaName | null>(null);
+  const lastRenderedNameRef = useRef<AsmaName | null>(null);
   if (selectedName) {
     lastRenderedNameRef.current = selectedName;
   }
@@ -84,14 +82,16 @@ export function AsmaUlHusnaView({
   const [dhikirName, setDhikirName] = useState<AsmaName | null>(null);
   const [dhikirCount, setDhikirCount] = useState(0);
   const dhikirCountRef = useRef(0);
+  const onSelectItemRef = useRef(onSelectItem);
+  onSelectItemRef.current = onSelectItem;
 
   useEffect(() => {
     if (focusId && ASMA_MAP[focusId]) {
+      // Canonicalize URL to `/asma` first so BottomSheet's history entry sits cleanly over `/asma`
+      onSelectItemRef.current?.(null);
       setDhikirName(null);
       setCopied(false);
       setSelectedName(ASMA_MAP[focusId]);
-    } else if (!focusId) {
-      setSelectedName(null);
     }
   }, [focusId]);
 
@@ -166,17 +166,14 @@ export function AsmaUlHusnaView({
     setDhikirName(null);
     setCopied(false);
     setSelectedName(item);
-    onSelectItem?.(item.id);
   };
 
   const closeNameDetail = () => {
     setSelectedName(null);
-    onSelectItem?.(null);
   };
 
   const handleOpenDhikir = (item: AsmaName) => {
     setSelectedName(null);
-    onSelectItem?.(null);
     dhikirCountRef.current = 0;
     setDhikirCount(0);
     setDhikirName(item);

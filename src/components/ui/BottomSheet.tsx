@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { useBottomSheet } from '../NavigationChrome';
 import { IconButton } from './IconButton';
@@ -18,7 +18,7 @@ interface BottomSheetProps {
 
 /**
  * Standardized Sukoon bottom sheet wrapping `useBottomSheet` with unified
- * drag handle header, scrollable body, and optional sticky footer.
+ * drag handle header, scrollable body, Escape/mobile-Back dismissal, and optional sticky footer.
  */
 export function BottomSheet({
   open,
@@ -32,25 +32,79 @@ export function BottomSheet({
   footer,
   children,
 }: BottomSheetProps) {
-  const sheet = useBottomSheet(open, onClose);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const pushedHistoryRef = useRef(false);
+
+  const dismissSheet = useCallback(() => {
+    const curState =
+      typeof window !== 'undefined' &&
+      window.history.state &&
+      typeof window.history.state === 'object'
+        ? (window.history.state as Record<string, unknown>)
+        : null;
+    if (pushedHistoryRef.current && curState?.sukoonBottomSheet) {
+      window.history.back();
+      return;
+    }
+    pushedHistoryRef.current = false;
+    onCloseRef.current();
+  }, []);
+
+  const sheet = useBottomSheet(open, dismissSheet);
 
   useEffect(() => {
     if (!open) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
+    try {
+      const prevState =
+        window.history.state && typeof window.history.state === 'object'
+          ? (window.history.state as Record<string, unknown>)
+          : {};
+      window.history.pushState(
+        { ...prevState, sukoonBottomSheet: true },
+        '',
+        window.location.href
+      );
+      pushedHistoryRef.current = true;
+    } catch {
+      pushedHistoryRef.current = false;
+    }
+
+    const handlePopState = () => {
+      if (pushedHistoryRef.current) {
+        pushedHistoryRef.current = false;
+        onCloseRef.current();
+      }
+    };
+
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
-        onClose();
+        dismissSheet();
       }
     };
+
+    window.addEventListener('popstate', handlePopState);
     window.addEventListener('keydown', handleKeyDown);
     return () => {
       document.body.style.overflow = prevOverflow;
+      window.removeEventListener('popstate', handlePopState);
       window.removeEventListener('keydown', handleKeyDown);
+      if (pushedHistoryRef.current) {
+        pushedHistoryRef.current = false;
+        const curState =
+          window.history.state && typeof window.history.state === 'object'
+            ? (window.history.state as Record<string, unknown>)
+            : null;
+        if (curState?.sukoonBottomSheet) {
+          window.history.back();
+        }
+      }
     };
-  }, [open, onClose]);
+  }, [open, dismissSheet]);
 
   if (!sheet.mounted) return null;
 
@@ -64,7 +118,7 @@ export function BottomSheet({
         ...sheet.backdropStyle,
       }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) dismissSheet();
       }}
     >
       <div
@@ -100,7 +154,7 @@ export function BottomSheet({
               )}
             </div>
           </div>
-          <IconButton label="বন্ধ করুন" onClick={onClose}>
+          <IconButton label="বন্ধ করুন" onClick={dismissSheet}>
             <X className="w-[18px] h-[18px] sm:w-4 sm:h-4" />
           </IconButton>
         </div>

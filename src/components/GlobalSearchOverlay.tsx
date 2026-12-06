@@ -292,8 +292,12 @@ export function GlobalSearchOverlay({
 
     // Push a lightweight history entry so Android/browser Back closes search instead of leaving the page
     try {
+      const prevState =
+        window.history.state && typeof window.history.state === 'object'
+          ? (window.history.state as Record<string, unknown>)
+          : {};
       window.history.pushState(
-        { sukoonSearchOverlay: true },
+        { ...prevState, sukoonSearchOverlay: true },
         '',
         window.location.href
       );
@@ -322,6 +326,20 @@ export function GlobalSearchOverlay({
       cancelAnimationFrame(raf);
       window.removeEventListener('popstate', handlePopState);
       document.body.style.overflow = prevOverflow;
+      if (pushedHistoryRef.current) {
+        pushedHistoryRef.current = false;
+        if (latestValidQueryRef.current) {
+          recordRecent(latestValidQueryRef.current);
+          latestValidQueryRef.current = '';
+        }
+        const curState =
+          window.history.state && typeof window.history.state === 'object'
+            ? (window.history.state as Record<string, unknown>)
+            : null;
+        if (curState?.sukoonSearchOverlay) {
+          window.history.back();
+        }
+      }
     };
   }, [open, onClose, recordRecent]);
 

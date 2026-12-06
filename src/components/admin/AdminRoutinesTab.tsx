@@ -431,7 +431,7 @@ export function AdminRoutinesTab({
             No matching routines.
           </div>
         ) : (
-          <div className="divide-y" style={{ borderColor: 'var(--st-border)' }}>
+          <div className="[&>*+*]:border-t [&>*+*]:border-[var(--st-border)]">
             {filteredItems.map((tpl, idx) => (
               <button
                 key={tpl.id}
@@ -656,7 +656,7 @@ export function AdminRoutinesTab({
                 </div>
               ) : (
                 <div
-                  className="rounded-lg border overflow-hidden divide-y"
+                  className="rounded-lg border overflow-hidden [&>*+*]:border-t [&>*+*]:border-[var(--st-border)]"
                   style={{ borderColor: 'var(--st-border)' }}
                 >
                   {draft.items.map((it, idx) => {

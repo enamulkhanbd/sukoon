@@ -343,7 +343,7 @@ export function AdminHijriTab() {
                     className="h-9 rounded-[6px] text-xs font-medium font-mono tabular-nums cursor-pointer transition-colors"
                     style={{
                       backgroundColor: selected ? 'var(--st-accent)' : 'transparent',
-                      color: selected ? '#ffffff' : 'var(--st-text-secondary)',
+                      color: selected ? 'var(--accent-text)' : 'var(--st-text-secondary)',
                     }}
                   >
                     {label} {Math.abs(opt) === 1 ? 'day' : 'days'}
@@ -421,7 +421,7 @@ export function AdminHijriTab() {
 
                 {regionConfig.months.length > 0 && (
                   <div
-                    className="rounded-lg border divide-y overflow-hidden"
+                    className="rounded-lg border overflow-hidden [&>*+*]:border-t [&>*+*]:border-[var(--st-border)]"
                     style={{ borderColor: 'var(--st-border)' }}
                   >
                     {regionConfig.months.map((m) => {

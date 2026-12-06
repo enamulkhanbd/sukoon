@@ -727,14 +727,17 @@ async function performCloudSync(
       // Ensure root doc exists for brand-new account
       let nextCloudUpdatedAtMs = cloud.rootUpdatedAtMs;
       if (!cloud.rootDoc) {
-        await setDoc(doc(firestore, 'userSync', activeUser.uid), {
-          uid: activeUser.uid,
-          schemaVersion: 1,
-          settings: toCloudSettingsPayload(nextSettings),
-          globalLastRead: [],
-          routineProgress: [],
-          updatedAt: serverTimestamp(),
-        });
+        await withSyncTimeout(
+          setDoc(doc(firestore, 'userSync', activeUser.uid), {
+            uid: activeUser.uid,
+            schemaVersion: 1,
+            settings: toCloudSettingsPayload(nextSettings),
+            globalLastRead: [],
+            routineProgress: [],
+            updatedAt: serverTimestamp(),
+          }),
+          'ক্লাউড প্রোফাইল তৈরি করতে সময় বেশি লাগছে।'
+        );
         try {
           const freshRoot = await fetchCloudRootDoc(activeUser.uid);
           nextCloudUpdatedAtMs = freshRoot.rootUpdatedAtMs;
@@ -934,7 +937,8 @@ async function performCloudSync(
           sourceTemplateVersion:
             typeof r.sourceTemplateVersion === 'number' &&
             Number.isInteger(r.sourceTemplateVersion) &&
-            r.sourceTemplateVersion >= 1
+            r.sourceTemplateVersion >= 1 &&
+            r.sourceTemplateVersion <= 100000
               ? r.sourceTemplateVersion
               : undefined,
           sortOrder:

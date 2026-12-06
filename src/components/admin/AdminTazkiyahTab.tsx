@@ -365,7 +365,7 @@ export function AdminTazkiyahTab() {
                   backgroundColor: active
                     ? 'var(--st-accent)'
                     : 'var(--st-bg)',
-                  color: active ? '#fff' : 'var(--st-text-secondary)',
+                  color: active ? 'var(--accent-text)' : 'var(--st-text-secondary)',
                   border: `1px solid ${active ? 'var(--st-accent)' : 'var(--st-border)'}`,
                 }}
               >

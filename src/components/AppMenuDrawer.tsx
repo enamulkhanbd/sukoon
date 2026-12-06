@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import {
   ensureCloudAuthReady,
+  getCloudSyncState,
   signInWithGoogleForSync,
   signOutCloudSync,
   triggerManualCloudSync,
@@ -215,8 +216,11 @@ export function AppMenuDrawer({
     const ok = await triggerManualCloudSync();
     if (ok) {
       toast.success('ক্লাউড সিংক সম্পন্ন হয়েছে');
-    } else if (cloud.error) {
-      toast.warning(cloud.error);
+    } else {
+      const latestError = getCloudSyncState().error;
+      if (latestError) {
+        toast.warning(latestError);
+      }
     }
   };
 

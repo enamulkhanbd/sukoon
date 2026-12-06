@@ -933,7 +933,10 @@ export function mergeSettings(params: {
           500
         );
 
-  const mergedModifiedAt = Math.max(localModifiedAt, cloudModifiedAt);
+  const mergedModifiedAt =
+    preferLocalLists && cloudModifiedAt >= localModifiedAt
+      ? cloudModifiedAt + 1
+      : Math.max(localModifiedAt, cloudModifiedAt);
 
   return buildSafeLocalSettings(
     {

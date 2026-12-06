@@ -590,7 +590,7 @@ export function AdminDuasTab({
             </p>
           </div>
         ) : (
-          <div className="divide-y" style={{ borderColor: 'var(--st-border)' }}>
+          <div className="[&>*+*]:border-t [&>*+*]:border-[var(--st-border)]">
             {adminList.map((item) => {
               const chapterTitle =
                 catalog.chapterMap[item.chapterId]?.titleBangla ??

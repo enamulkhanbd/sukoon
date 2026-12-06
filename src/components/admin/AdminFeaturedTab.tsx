@@ -395,7 +395,7 @@ export function AdminFeaturedTab({
             No matching spotlights.
           </div>
         ) : (
-          <div className="divide-y" style={{ borderColor: 'var(--st-border)' }}>
+          <div className="[&>*+*]:border-t [&>*+*]:border-[var(--st-border)]">
             {filteredItems.map((card, idx) => (
               <button
                 key={card.id}

@@ -382,7 +382,7 @@ export function AdminChaptersTab({
 
       {/* Full-Width Chapters List */}
       <div className="flex-1 overflow-y-auto" style={{ backgroundColor: 'var(--st-bg)' }}>
-        <div className="divide-y" style={{ borderColor: 'var(--st-border)' }}>
+        <div className="[&>*+*]:border-t [&>*+*]:border-[var(--st-border)]">
           {filteredRows.map((ch) => (
             <button
               key={ch.id}

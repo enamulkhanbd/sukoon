@@ -99,8 +99,8 @@ export function TazkiyahView({
       setQuery('');
       setOpenCategories((prev) => ({ ...prev, [focusItem.categoryId]: true }));
       setHighlightedId(focusItem.id);
-    } else if (initialTab) {
-      setActiveTab(initialTab);
+    } else {
+      setActiveTab(initialTab ?? 'virtues');
     }
   }, [focusItem, initialTab]);
 

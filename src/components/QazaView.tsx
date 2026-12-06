@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   ArrowRight,
@@ -60,6 +60,18 @@ export function QazaView({ settings, onBack, onOpenQazaRoutine }: QazaViewProps)
   const [addMissedOpen, setAddMissedOpen] = useState(false);
   const [fiqhInfoOpen, setFiqhInfoOpen] = useState(false);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+
+  useEffect(() => {
+    if (!fiqhInfoOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setFiqhInfoOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [fiqhInfoOpen]);
 
   const profile = useLiveQuery(() => db.qazaProfile.get('default'), []);
   const allHistory = useLiveQuery(() => db.readingHistory.toArray(), []);
@@ -419,7 +431,8 @@ export function QazaView({ settings, onBack, onOpenQazaRoutine }: QazaViewProps)
       {/* Fiqh Quick Reference Modal */}
       {fiqhInfoOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-black/45"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4"
+          style={{ backgroundColor: 'var(--backdrop-scrim)' }}
           onClick={(e) => {
             if (e.target === e.currentTarget) setFiqhInfoOpen(false);
           }}

@@ -273,7 +273,7 @@ export function AdminSurahsTab() {
             No matching Surahs.
           </div>
         ) : (
-          <div className="divide-y" style={{ borderColor: 'var(--st-border)' }}>
+          <div className="[&>*+*]:border-t [&>*+*]:border-[var(--st-border)]">
             {filteredSurahs.map((s) => {
               const info = catalog.surahInfoMap[s.id];
               return (

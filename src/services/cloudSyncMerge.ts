@@ -120,6 +120,48 @@ export const AUTO_SYNC_COOLDOWN_MS: Readonly<Record<AutoSyncReason, number>> = {
   'dirty-flush': 0, // Debounced push of pending local edits (no extra cooldown)
 };
 
+export const QUOTA_BACKOFF_MS = 30 * 60 * 1000; // 30m pause on Firestore resource-exhausted
+export const AUTH_BACKOFF_MS = 60 * 60 * 1000; // 1h pause on permission-denied / unauthenticated
+export const MAX_TRANSIENT_AUTO_RETRIES = 4;
+const TRANSIENT_BACKOFF_SCHEDULE_MS = [
+  60 * 1000, // 1m after 1st failure
+  2 * 60 * 1000, // 2m after 2nd failure
+  5 * 60 * 1000, // 5m after 3rd failure
+  15 * 60 * 1000, // 15m after 4th failure
+] as const;
+
+/**
+ * Computes auto-sync backoff after a failed sync so failing clients never enter
+ * an infinite retry storm that exhausts Firestore's daily read/write quota.
+ */
+export function computeAutoSyncFailureBackoff(input: {
+  errorCode: string;
+  consecutiveFailures: number;
+}): { pauseMs: number; scheduleAutoRetry: boolean } {
+  if (input.errorCode === 'resource-exhausted') {
+    return { pauseMs: QUOTA_BACKOFF_MS, scheduleAutoRetry: false };
+  }
+  if (
+    input.errorCode === 'permission-denied' ||
+    input.errorCode === 'unauthenticated'
+  ) {
+    return { pauseMs: AUTH_BACKOFF_MS, scheduleAutoRetry: false };
+  }
+  const attempt = Math.max(1, Math.floor(input.consecutiveFailures));
+  if (attempt > MAX_TRANSIENT_AUTO_RETRIES) {
+    return {
+      pauseMs:
+        TRANSIENT_BACKOFF_SCHEDULE_MS[TRANSIENT_BACKOFF_SCHEDULE_MS.length - 1],
+      scheduleAutoRetry: false,
+    };
+  }
+  const pauseMs =
+    TRANSIENT_BACKOFF_SCHEDULE_MS[
+      Math.min(attempt - 1, TRANSIENT_BACKOFF_SCHEDULE_MS.length - 1)
+    ];
+  return { pauseMs, scheduleAutoRetry: true };
+}
+
 export type SignInSyncDecision =
   | { action: 'merge' }
   | { action: 'replace-from-cloud' }

@@ -32,5 +32,10 @@ Sukoon is a calm, offline-first, Bangla-first Islamic PWA (Quran, Duas, Routines
      2. Local JSON backup (`exportUserData()` & `importUserData()` in `src/db/database.ts`)
      3. Cloud Sync (`src/services/cloudSyncMerge.ts` + `src/services/cloudSyncService.ts`, including `replace-from-cloud` & `hasMeaningfulLocalPersonalData`)
      4. `firestore.rules` (via `firestore-rules-author` subagent) + validate/deploy via Firebase MCP.
-5. **Verification Before Done:**
+5. **Firestore Quota Safety, Backoff & Accurate Sync Errors (Spark-Tier Safe):**
+   - Never add `onSnapshot` realtime listeners or unconditional retry loops in `catch`/`finally` blocks (e.g., never reschedule `dirty-flush` after a failed sync without bounded backoff).
+   - Every automatic Firestore reader/writer (`cloudSyncService.ts`, `cmsSync.ts`, `hijriCalendarService.ts`, `userTelemetry.ts`) MUST enforce cooldowns, calm debouncing (≥60s for dirty-flush), and **persisted failure/quota backoff** (≥30m pause with zero auto-retries on `resource-exhausted`, pause on `permission-denied`/`unauthenticated`, capped exponential backoff on transient failures). Manual sync buttons must still allow explicit user retry.
+   - Never blame the user's internet connection for `resource-exhausted` (HTTP 429) or auth/rules errors — map `resource-exhausted`, `permission-denied`, and `unauthenticated` to distinct, accurate Bangla messages and log the Firebase error `code` via `console.warn` in production.
+   - Whenever modifying any Firestore/sync/telemetry service or debugging sync failures, follow `.agents/skills/sukoon-sync-audit/SKILL.md`.
+6. **Verification Before Done:**
    - Always run `npx vitest run` and `npm run build` (`tsc -b && vite build`) after code changes.

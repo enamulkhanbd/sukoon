@@ -26,3 +26,8 @@ Execute these checks in order and report a concise status table:
    - If `firestore.rules` changed since the last deploy, confirm deployment status via Firebase MCP (`firebase_deploy` + `firebase_deploy_status`).
 5. **Design & CSS Pitfall Scan:**
    - Check changed `src/components/*.tsx` for `divide-y` bugs, unintended heavy card borders, or hardcoded theme colors.
+6. **Firestore Quota & Retry Safety Check:**
+   - Audit `src/services/cloudSyncService.ts`, `src/services/cmsSync.ts`, `src/services/hijriCalendarService.ts`, and `src/services/userTelemetry.ts` against `.agents/skills/sukoon-sync-audit/SKILL.md`:
+     - No `onSnapshot` listeners and no unconditional retry loops in `catch`/`finally`.
+     - Persisted failure/quota backoff (`resource-exhausted` ≥30m pause, zero auto-retries) active in both Cloud Sync and CMS Sync.
+     - Accurate Bangla error mapping for `resource-exhausted`, `permission-denied`, and `unauthenticated` (never misattributed to internet loss).

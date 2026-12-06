@@ -36,6 +36,39 @@ import { syncHijriCalendarConfig } from './hijriCalendarService';
 
 const AUTO_SYNC_COOLDOWN_MS = 6 * 60 * 60 * 1000; // 6 hours between silent background CMS checks
 const CMS_FETCH_TIMEOUT_MS = 25 * 1000;
+const CMS_FAILURE_BACKOFF_MS = 15 * 60 * 1000; // 15m pause after generic CMS fetch failure
+const CMS_QUOTA_BACKOFF_MS = 30 * 60 * 1000; // 30m pause on Firestore resource-exhausted
+const CMS_BACKOFF_STORAGE_KEY = 'sukoon-cms-sync-backoff-until-v1';
+
+function getCmsBackoffUntil(): number {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return 0;
+    const raw = window.localStorage.getItem(CMS_BACKOFF_STORAGE_KEY);
+    const parsed = raw ? Number.parseInt(raw, 10) : 0;
+    return Number.isFinite(parsed) ? parsed : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function setCmsBackoffUntil(untilMs: number): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (untilMs <= 0) {
+      window.localStorage.removeItem(CMS_BACKOFF_STORAGE_KEY);
+    } else {
+      window.localStorage.setItem(CMS_BACKOFF_STORAGE_KEY, String(untilMs));
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function getCmsErrorCode(err: unknown): string {
+  return err && typeof err === 'object' && 'code' in err
+    ? String((err as { code?: unknown }).code ?? '')
+    : '';
+}
 
 function withCmsTimeout<T>(promise: Promise<T>, label: string): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -222,6 +255,9 @@ export async function syncCmsFromFirestore(options?: {
   );
 
   if (!force) {
+    if (now < getCmsBackoffUntil()) {
+      return { synced: false, skipped: 'cooldown', counts: emptyCounts, totalChanged: 0 };
+    }
     const latestCheck = existingMetas.reduce(
       (max, m) => Math.max(max, m.lastCheckedAt || 0),
       0
@@ -513,6 +549,7 @@ export async function syncCmsFromFirestore(options?: {
 
     await syncHijriCalendarConfig({ force });
 
+    setCmsBackoffUntil(0);
     emitSyncState({ syncing: false, lastCheckedAt: now, lastError: null });
 
     if (options?.toast) {
@@ -535,11 +572,28 @@ export async function syncCmsFromFirestore(options?: {
 
     return { synced: true, counts, totalChanged };
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : 'কন্টেন্ট সিংক করা যায়নি।';
+    const code = getCmsErrorCode(err);
+    const isQuotaExceeded = code === 'resource-exhausted';
+    setCmsBackoffUntil(
+      Date.now() + (isQuotaExceeded ? CMS_QUOTA_BACKOFF_MS : CMS_FAILURE_BACKOFF_MS)
+    );
+    if (import.meta.env.DEV) {
+      console.error('[CmsSync]', err);
+    } else if (code) {
+      console.warn(`[CmsSync] failed (${code})`);
+    }
+    const message = isQuotaExceeded
+      ? 'আজকের সার্ভার লিমিট পূর্ণ হয়েছে। আপনার অফলাইন কন্টেন্ট স্বাভাবিকভাবে কাজ করবে; কিছুক্ষণ পর আবার চেষ্টা করুন।'
+      : err instanceof Error
+        ? err.message
+        : 'কন্টেন্ট সিংক করা যায়নি।';
     emitSyncState({ syncing: false, lastError: message });
     if (force) {
-      options?.toast?.error('আপডেট চেক করা যায়নি। কিছুক্ষণ পর আবার চেষ্টা করুন।');
+      options?.toast?.error(
+        isQuotaExceeded
+          ? 'আজকের সার্ভার লিমিট পূর্ণ হয়েছে। অফলাইন কন্টেন্ট স্বাভাবিকভাবে কাজ করবে; কিছুক্ষণ পর আবার চেষ্টা করুন।'
+          : 'আপডেট চেক করা যায়নি। কিছুক্ষণ পর আবার চেষ্টা করুন।'
+      );
     }
     return {
       synced: false,

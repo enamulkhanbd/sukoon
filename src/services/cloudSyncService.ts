@@ -26,6 +26,7 @@ import {
 } from './customDuaSnapshot';
 import {
   buildSafeLocalSettings,
+  computeAutoSyncFailureBackoff,
   determineSignInSyncDecision,
   extractFirestoreTimestampMs,
   hasMeaningfulLocalPersonalData,
@@ -91,6 +92,7 @@ interface StoredSyncMeta {
   lastSyncedAt: number | null;
   lastCloudUpdatedAtMs: number | null;
   lastAutoCheckAt: number | null;
+  autoSyncPausedUntilMs: number | null;
   localDirty: boolean;
   dirtySettingsLists: boolean;
   dirtyHistoryDates: string[];
@@ -106,6 +108,7 @@ function defaultSyncMeta(): StoredSyncMeta {
     lastSyncedAt: null,
     lastCloudUpdatedAtMs: null,
     lastAutoCheckAt: null,
+    autoSyncPausedUntilMs: null,
     localDirty: false,
     dirtySettingsLists: false,
     dirtyHistoryDates: [],
@@ -141,6 +144,11 @@ function loadSyncMeta(): StoredSyncMeta {
         typeof parsed.lastAutoCheckAt === 'number' &&
         Number.isFinite(parsed.lastAutoCheckAt)
           ? parsed.lastAutoCheckAt
+          : null,
+      autoSyncPausedUntilMs:
+        typeof parsed.autoSyncPausedUntilMs === 'number' &&
+        Number.isFinite(parsed.autoSyncPausedUntilMs)
+          ? parsed.autoSyncPausedUntilMs
           : null,
       localDirty: parsed.localDirty === true,
       dirtySettingsLists: parsed.dirtySettingsLists === true,
@@ -223,8 +231,9 @@ let syncInFlight = false;
 let autoSyncEnabled = false;
 let localMutationSeq = 0;
 let dirtyFlushTimer: ReturnType<typeof setTimeout> | null = null;
+let consecutiveSyncFailures = 0;
 
-const DIRTY_FLUSH_DEBOUNCE_MS = 15 * 1000;
+const DIRTY_FLUSH_DEBOUNCE_MS = 60 * 1000;
 
 function clearDirtyFlushTimer(): void {
   if (dirtyFlushTimer !== null) {
@@ -233,16 +242,45 @@ function clearDirtyFlushTimer(): void {
   }
 }
 
-function scheduleDebouncedDirtyFlush(): void {
+function isAutoSyncPaused(nowMs: number = Date.now()): boolean {
+  return (
+    typeof syncMeta.autoSyncPausedUntilMs === 'number' &&
+    nowMs < syncMeta.autoSyncPausedUntilMs
+  );
+}
+
+function recordAutoSyncFailure(errorCode: string): {
+  pauseMs: number;
+  scheduleAutoRetry: boolean;
+} {
+  consecutiveSyncFailures += 1;
+  const backoff = computeAutoSyncFailureBackoff({
+    errorCode,
+    consecutiveFailures: consecutiveSyncFailures,
+  });
+  const pausedUntil = Date.now() + backoff.pauseMs;
+  syncMeta = {
+    ...syncMeta,
+    autoSyncPausedUntilMs: pausedUntil,
+  };
+  saveSyncMeta(syncMeta);
+  return backoff;
+}
+
+function scheduleDebouncedDirtyFlush(
+  delayMs: number = DIRTY_FLUSH_DEBOUNCE_MS,
+  bypassPauseCheck = false
+): void {
   if (!autoSyncEnabled || !state.user || state.pendingAccountConflict) return;
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+  if (!bypassPauseCheck && isAutoSyncPaused()) return;
   clearDirtyFlushTimer();
   dirtyFlushTimer = setTimeout(() => {
     dirtyFlushTimer = null;
     if (autoSyncEnabled && state.user && hasPendingLocalChanges()) {
       void triggerAutoCloudSync('dirty-flush');
     }
-  }, DIRTY_FLUSH_DEBOUNCE_MS);
+  }, delayMs);
 }
 
 // Track local changes so the next sync prefers those edits (persisted in syncMeta across reloads).
@@ -627,6 +665,9 @@ async function performCloudSync(
   const deletedRoutinesSnapshot = { ...syncMeta.deletedRoutines };
   const isSameSyncedUser = syncMeta.lastSyncedUid === activeUser.uid;
   let retryAfterAuthRefresh = false;
+  let syncSucceeded = false;
+  let failureBackoff: { pauseMs: number; scheduleAutoRetry: boolean } | null =
+    null;
 
   try {
     const firestore = getFirestoreDb();
@@ -747,6 +788,8 @@ async function performCloudSync(
       }
 
       const syncedAt = Date.now();
+      consecutiveSyncFailures = 0;
+      syncSucceeded = true;
       dirtyHistoryDatesWhileSynced.clear();
       dirtySettingsListsWhileSynced = false;
       syncMeta = {
@@ -755,6 +798,7 @@ async function performCloudSync(
         lastSyncedAt: syncedAt,
         lastCloudUpdatedAtMs: nextCloudUpdatedAtMs,
         lastAutoCheckAt: syncedAt,
+        autoSyncPausedUntilMs: null,
         localDirty: localMutationSeq !== mutationSeqAtStart,
         dirtySettingsLists: false,
         dirtyHistoryDates: [],
@@ -1072,12 +1116,15 @@ async function performCloudSync(
       Object.keys(remainingDeletedRoutines).length > 0;
 
     const syncedAt = Date.now();
+    consecutiveSyncFailures = 0;
+    syncSucceeded = true;
     syncMeta = {
       lastSyncedUid: activeUser.uid,
       lastSyncedEmail: activeUser.email,
       lastSyncedAt: syncedAt,
       lastCloudUpdatedAtMs: nextCloudUpdatedAtMs,
       lastAutoCheckAt: syncedAt,
+      autoSyncPausedUntilMs: null,
       localDirty: hasMidSyncMutations,
       dirtySettingsLists: dirtySettingsListsWhileSynced,
       dirtyHistoryDates: Array.from(dirtyHistoryDatesWhileSynced).slice(0, 400),
@@ -1096,10 +1143,12 @@ async function performCloudSync(
     });
     return true;
   } catch (err) {
+    const code = getFirebaseErrorCode(err);
     if (import.meta.env.DEV) {
       console.error('[CloudSync]', err);
+    } else if (code) {
+      console.warn(`[CloudSync] failed (${code})`);
     }
-    const code = getFirebaseErrorCode(err);
     // On silent auto-sync, retry once after forcing an Auth token refresh when a stale token causes auth/permission errors.
     if (
       options?.silent &&
@@ -1115,8 +1164,13 @@ async function performCloudSync(
       return false;
     }
 
+    failureBackoff = recordAutoSyncFailure(code);
+
     let message = 'সিংক সম্পন্ন হয়নি। ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।';
-    if (code === 'permission-denied') {
+    if (code === 'resource-exhausted') {
+      message =
+        'আজকের ক্লাউড সার্ভার লিমিট পূর্ণ হয়েছে। আপনার সব ডেটা ডিভাইসে সুরক্ষিত আছে; কিছুক্ষণ পর আবার চেষ্টা করুন।';
+    } else if (code === 'permission-denied') {
       message = 'ক্লাউড সিংক অনুমোদন পাওয়া যায়নি। অনুগ্রহ করে পুনরায় লগইন করে চেষ্টা করুন।';
     } else if (code === 'unauthenticated') {
       message = 'আপনার সেশনের মেয়াদ শেষ হয়েছে। অনুগ্রহ করে পুনরায় Gmail দিয়ে লগইন করুন।';
@@ -1140,8 +1194,14 @@ async function performCloudSync(
     syncInFlight = false;
     if (retryAfterAuthRefresh) {
       void performCloudSync(mode, { ...options, _retriedAuth: true });
-    } else if (hasPendingLocalChanges()) {
+    } else if (syncSucceeded && hasPendingLocalChanges()) {
       scheduleDebouncedDirtyFlush();
+    } else if (
+      !syncSucceeded &&
+      hasPendingLocalChanges() &&
+      failureBackoff?.scheduleAutoRetry
+    ) {
+      scheduleDebouncedDirtyFlush(failureBackoff.pauseMs + 250, true);
     }
   }
 }
@@ -1328,18 +1388,22 @@ export async function signInWithGoogleForSync(): Promise<{
 }
 
 export async function signOutCloudSync(): Promise<void> {
+  clearDirtyFlushTimer();
+  consecutiveSyncFailures = 0;
   dirtyHistoryDatesWhileSynced.clear();
   dirtySettingsListsWhileSynced = false;
   if (
     syncMeta.authHintSignedIn ||
     syncMeta.dirtySettingsLists ||
-    syncMeta.dirtyHistoryDates.length > 0
+    syncMeta.dirtyHistoryDates.length > 0 ||
+    syncMeta.autoSyncPausedUntilMs !== null
   ) {
     syncMeta = {
       ...syncMeta,
       authHintSignedIn: false,
       dirtySettingsLists: false,
       dirtyHistoryDates: [],
+      autoSyncPausedUntilMs: null,
     };
     saveSyncMeta(syncMeta);
   }
@@ -1424,8 +1488,15 @@ export async function triggerAutoCloudSync(
     return false;
   }
 
-  const hasLocalDirty = hasPendingLocalChanges();
   const nowMs = Date.now();
+  if (isAutoSyncPaused(nowMs)) {
+    if (import.meta.env.DEV) {
+      console.info(`[AutoCloudSync] skip (${reason}): failure backoff active`);
+    }
+    return false;
+  }
+
+  const hasLocalDirty = hasPendingLocalChanges();
   const isSameSyncedUser = syncMeta.lastSyncedUid === activeUser.uid;
 
   // For the same synced user, enforce lifecycle cooldowns; for a newly signed-in user
@@ -1481,10 +1552,12 @@ export async function triggerAutoCloudSync(
         })
       ) {
         const verifiedAt = Date.now();
+        consecutiveSyncFailures = 0;
         syncMeta = {
           ...syncMeta,
           lastAutoCheckAt: verifiedAt,
           lastSyncedAt: verifiedAt,
+          autoSyncPausedUntilMs: null,
         };
         saveSyncMeta(syncMeta);
         updateState({
@@ -1500,6 +1573,8 @@ export async function triggerAutoCloudSync(
       }
     }
   } catch (err) {
+    const code = getFirebaseErrorCode(err);
+    recordAutoSyncFailure(code);
     if (import.meta.env.DEV) {
       console.error('[AutoCloudSyncGate]', err);
     }

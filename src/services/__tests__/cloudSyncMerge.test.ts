@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS, type ReadingHistory, type Routine } from '../../db/database';
 import {
+  AUTH_BACKOFF_MS,
   AUTO_SYNC_COOLDOWN_MS,
+  MAX_TRANSIENT_AUTO_RETRIES,
+  QUOTA_BACKOFF_MS,
+  computeAutoSyncFailureBackoff,
   determineSignInSyncDecision,
   extractFirestoreTimestampMs,
   hasMeaningfulLocalPersonalData,
@@ -637,5 +641,61 @@ describe('cloudSyncMerge — smart-merge, tombstones & multi-account safety', ()
 
     expect(mergedHist.qazaByWaqt).toEqual({ fajr: 2, dhuhr: 2 });
     expect(mergedHist.qazaCompletedCount).toBe(4);
+  });
+
+  it('prevents infinite retry storms with quota, auth, and capped transient backoff', () => {
+    expect(
+      computeAutoSyncFailureBackoff({
+        errorCode: 'resource-exhausted',
+        consecutiveFailures: 1,
+      })
+    ).toEqual({
+      pauseMs: QUOTA_BACKOFF_MS,
+      scheduleAutoRetry: false,
+    });
+
+    expect(
+      computeAutoSyncFailureBackoff({
+        errorCode: 'permission-denied',
+        consecutiveFailures: 1,
+      })
+    ).toEqual({
+      pauseMs: AUTH_BACKOFF_MS,
+      scheduleAutoRetry: false,
+    });
+
+    expect(
+      computeAutoSyncFailureBackoff({
+        errorCode: 'unauthenticated',
+        consecutiveFailures: 1,
+      })
+    ).toEqual({
+      pauseMs: AUTH_BACKOFF_MS,
+      scheduleAutoRetry: false,
+    });
+
+    const first = computeAutoSyncFailureBackoff({
+      errorCode: 'unavailable',
+      consecutiveFailures: 1,
+    });
+    const second = computeAutoSyncFailureBackoff({
+      errorCode: 'unavailable',
+      consecutiveFailures: 2,
+    });
+    const fourth = computeAutoSyncFailureBackoff({
+      errorCode: 'unavailable',
+      consecutiveFailures: MAX_TRANSIENT_AUTO_RETRIES,
+    });
+    const fifth = computeAutoSyncFailureBackoff({
+      errorCode: 'unavailable',
+      consecutiveFailures: MAX_TRANSIENT_AUTO_RETRIES + 1,
+    });
+
+    expect(first.scheduleAutoRetry).toBe(true);
+    expect(second.scheduleAutoRetry).toBe(true);
+    expect(second.pauseMs).toBeGreaterThan(first.pauseMs);
+    expect(fourth.scheduleAutoRetry).toBe(true);
+    expect(fourth.pauseMs).toBeGreaterThan(second.pauseMs);
+    expect(fifth.scheduleAutoRetry).toBe(false);
   });
 });

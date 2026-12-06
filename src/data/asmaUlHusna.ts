@@ -1,9 +1,41 @@
-import {
-  hasArabicChars,
-  normalizeArabicForSearch,
-  normalizeBanglaForSearch,
-  toAsciiDigits,
-} from '../utils/searchEngine';
+const BN_DIGIT_MAP: Record<string, string> = {
+  '০': '0',
+  '১': '1',
+  '২': '2',
+  '৩': '3',
+  '৪': '4',
+  '৫': '5',
+  '৬': '6',
+  '৭': '7',
+  '৮': '8',
+  '৯': '9',
+};
+
+function toAsciiDigitsLocal(input: string): string {
+  return input.replace(/[০-৯]/g, (d) => BN_DIGIT_MAP[d] ?? d);
+}
+
+function hasArabicCharsLocal(input: string): boolean {
+  return /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/.test(input);
+}
+
+function normalizeArabicLocal(input: string): string {
+  return input
+    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function normalizeTextLocal(input: string): string {
+  return toAsciiDigitsLocal(input)
+    .toLowerCase()
+    .replace(/[-–—.,:;!?()[\]{}'"`।]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
 export interface AsmaQuranRef {
   surahId: number;
@@ -1185,7 +1217,7 @@ export function searchAsmaNames(rawQuery: string): AsmaName[] {
   const trimmed = rawQuery.trim();
   if (!trimmed) return [...ASMA_UL_HUSNA];
 
-  const asciiDigits = toAsciiDigits(trimmed);
+  const asciiDigits = toAsciiDigitsLocal(trimmed);
   if (/^\d{1,2}$/.test(asciiDigits)) {
     const num = Number.parseInt(asciiDigits, 10);
     if (num >= 1 && num <= 99) {
@@ -1195,22 +1227,22 @@ export function searchAsmaNames(rawQuery: string): AsmaName[] {
     }
   }
 
-  if (hasArabicChars(trimmed)) {
-    const normAr = normalizeArabicForSearch(trimmed);
+  if (hasArabicCharsLocal(trimmed)) {
+    const normAr = normalizeArabicLocal(trimmed);
     if (!normAr) return [];
     return ASMA_UL_HUSNA.filter(
       (item) =>
-        normalizeArabicForSearch(item.arabic).includes(normAr) ||
-        normalizeArabicForSearch(item.yaArabic).includes(normAr)
+        normalizeArabicLocal(item.arabic).includes(normAr) ||
+        normalizeArabicLocal(item.yaArabic).includes(normAr)
     );
   }
 
-  const normBn = normalizeBanglaForSearch(trimmed);
+  const normBn = normalizeTextLocal(trimmed);
   if (!normBn) return [...ASMA_UL_HUSNA];
   const tokens = normBn.split(' ').filter(Boolean);
 
   return ASMA_UL_HUSNA.filter((item) => {
-    const haystack = normalizeBanglaForSearch(
+    const haystack = normalizeTextLocal(
       `${item.transliterationBn} ${item.yaTransliterationBn} ${item.meaningBn} ${item.explanationBn} ${item.benefitBn}`
     );
     if (haystack.includes(normBn)) return true;

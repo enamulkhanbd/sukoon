@@ -585,7 +585,7 @@ export function RamadanPrayerSettings({
                     hijriOffsetDays: getDefaultHijriOffsetDays(fastingLocation),
                   });
                 }}
-                className="min-h-[36px] sm:min-h-0 px-1.5 sm:px-0 text-[13px] sm:text-[11px] font-medium underline underline-offset-2 cursor-pointer transition-opacity active:opacity-70"
+                className="-my-2 sm:my-0 py-2 sm:py-0 px-1.5 sm:px-0 text-[13px] sm:text-[11px] font-medium underline underline-offset-2 cursor-pointer transition-opacity active:opacity-70"
                 style={{ color: 'var(--accent)' }}
               >
                 অটোতে ফিরুন

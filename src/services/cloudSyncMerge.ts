@@ -1081,8 +1081,20 @@ export function toCloudSettingsPayload(
   const safeLocation = stripUndefinedDeep({
     id: (loc.id || 'custom').slice(0, 80),
     nameBn: (loc.nameBn || 'ঢাকা').slice(0, 120),
-    latitude: Math.max(-90, Math.min(90, Number(loc.latitude) || 23.8103)),
-    longitude: Math.max(-180, Math.min(180, Number(loc.longitude) || 90.4125)),
+    latitude: Math.max(
+      -90,
+      Math.min(
+        90,
+        Number.isFinite(Number(loc.latitude)) ? Number(loc.latitude) : 23.8103
+      )
+    ),
+    longitude: Math.max(
+      -180,
+      Math.min(
+        180,
+        Number.isFinite(Number(loc.longitude)) ? Number(loc.longitude) : 90.4125
+      )
+    ),
     timeZone: loc.timeZone ? loc.timeZone.slice(0, 80) : undefined,
   });
   return stripUndefinedDeep({

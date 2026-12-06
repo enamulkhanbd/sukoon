@@ -76,7 +76,7 @@ export function HomeQazaCard({
           onOpenQazaRoutine();
         }
       }}
-      className="space-y-2.5 cursor-pointer group transition-opacity active:opacity-75"
+      className="space-y-3 sm:space-y-2.5 cursor-pointer group transition-opacity active:opacity-75"
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">

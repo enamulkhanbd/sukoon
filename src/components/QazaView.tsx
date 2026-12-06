@@ -175,7 +175,7 @@ export function QazaView({ settings, onBack, onOpenQazaRoutine }: QazaViewProps)
           /* Configured Plain Editorial Dashboard */
           <>
             {/* 1. Open Progress & ETA Summary */}
-            <section className="space-y-3">
+            <section className="space-y-3 sm:space-y-2.5">
               <div className="flex items-start justify-between gap-3">
                 <div className="space-y-0.5">
                   <span className="text-[11px] font-medium text-muted">

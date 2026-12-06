@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { useBottomSheet } from '../NavigationChrome';
 import { IconButton } from './IconButton';
@@ -33,14 +33,35 @@ export function BottomSheet({
   children,
 }: BottomSheetProps) {
   const sheet = useBottomSheet(open, onClose);
+
+  useEffect(() => {
+    if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [open, onClose]);
+
   if (!sheet.mounted) return null;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center"
+      className={`fixed inset-0 z-50 flex items-end sm:items-center justify-center ${
+        sheet.visible ? '' : 'pointer-events-none'
+      }`}
       style={{
-        backgroundColor: sheet.visible ? 'rgba(0,0,0,0.45)' : 'rgba(0,0,0,0)',
-        transition: 'background-color 280ms ease',
+        backgroundColor: 'var(--backdrop-scrim)',
+        ...sheet.backdropStyle,
       }}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -85,7 +106,7 @@ export function BottomSheet({
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+        <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-4 space-y-4">
           {children}
         </div>
 

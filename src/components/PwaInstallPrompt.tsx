@@ -75,7 +75,7 @@ export function PwaInstallPrompt({ hasBottomNav = true }: PwaInstallPromptProps)
       aria-label="সুকূন অ্যাপ ইনস্টল পরামর্শ"
       className={`fixed inset-x-0 z-40 px-3 pointer-events-none transition-all duration-300 ${
         hasBottomNav
-          ? 'bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))]'
+          ? 'bottom-[calc(6rem+env(safe-area-inset-bottom,0px))] sm:bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))]'
           : 'bottom-4 safe-bottom'
       }`}
     >

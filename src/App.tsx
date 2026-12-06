@@ -86,6 +86,7 @@ export function App() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [savedDuasNonce, setSavedDuasNonce] = useState(0);
   const lastBaseRouteRef = useRef<AppRoute>({ type: 'tab', tab: 'home' });
+  const readerReturnRouteRef = useRef<AppRoute>({ type: 'tab', tab: 'home' });
   const scrollPositionsRef = useRef<Record<string, number>>({});
   const restoreScrollRef = useRef(false);
 
@@ -93,6 +94,7 @@ export function App() {
     const handleShortcut = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
+        setMenuOpen(false);
         setSearchOpen((prev) => !prev);
       }
     };
@@ -146,10 +148,13 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Keep base tab return destination up to date (ignore readers, routineDetail, and subviews)
+  // Keep base tab return destination & reader return destination up to date
   useEffect(() => {
     if (route.type === 'tab') {
       lastBaseRouteRef.current = route;
+    }
+    if (!isReaderRoute(route)) {
+      readerReturnRouteRef.current = route;
     }
   }, [route]);
 
@@ -493,6 +498,11 @@ export function App() {
       );
       return;
     }
+    const returnTarget = readerReturnRouteRef.current;
+    if (returnTarget.type === 'asma' || returnTarget.type === 'tazkiyah') {
+      navigate(returnTarget, { restoreScroll: true });
+      return;
+    }
     const prev = lastBaseRouteRef.current;
     if (!isReaderRoute(prev)) {
       if (route.type === 'dua' && prev.type === 'tab' && prev.tab === 'home') {
@@ -772,6 +782,7 @@ export function App() {
         onOpenFastingSchedule={openRamadanSchedule}
         onOpenTazkiyah={openTazkiyah}
         onOpenAsma={openAsma}
+        onOpenQaza={() => navigate({ type: 'qaza' })}
         onOpenSettings={openSettings}
         onOpenRoutinesTab={() => navigate({ type: 'tab', tab: 'routines' })}
       />
@@ -973,6 +984,16 @@ export function App() {
           onToggleMemorized={handleToggleAsmaMemorized}
           onChangeTab={(tab) =>
             navigate({ type: 'asma', tab }, { replace: true })
+          }
+          onSelectItem={(asmaId) =>
+            navigate(
+              {
+                type: 'asma',
+                ...(route.tab ? { tab: route.tab } : {}),
+                ...(asmaId ? { focusId: asmaId } : {}),
+              },
+              { replace: true }
+            )
           }
           onOpenSurah={handleOpenSurah}
           onBack={closeSubView}

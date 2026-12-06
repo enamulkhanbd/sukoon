@@ -861,7 +861,7 @@ export function ReaderView({
                 max={activeRoutineItem?.endAyah ?? surahData.totalVerses}
                 value={jumpAyahInput}
                 onChange={(e) => setJumpAyahInput(e.target.value)}
-                placeholder={`আয়াত নম্বর (বর্তমান: ${activeAyah})`}
+                placeholder={`আয়াত নম্বর (বর্তমান: ${toBanglaDigits(activeAyah)})`}
                 className="flex-1 border-transparent"
               />
               <Button type="submit" variant="primary" shape="compact">

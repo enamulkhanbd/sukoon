@@ -6,6 +6,7 @@ import {
   ArrowRight,
   Bookmark,
   BookOpen,
+  Calculator,
   CalendarCheck2,
   CalendarDays,
   ChevronRight,
@@ -159,6 +160,7 @@ export interface GlobalSearchOverlayProps {
     tab?: AsmaTabRoute;
     focusId?: string;
   }) => void;
+  onOpenQaza: () => void;
   onOpenSettings: () => void;
   onOpenRoutinesTab: () => void;
 }
@@ -176,6 +178,7 @@ export function GlobalSearchOverlay({
   onOpenFastingSchedule,
   onOpenTazkiyah,
   onOpenAsma,
+  onOpenQaza,
   onOpenSettings,
   onOpenRoutinesTab,
 }: GlobalSearchOverlayProps) {
@@ -526,6 +529,12 @@ export function GlobalSearchOverlay({
         case 'tazkiyah':
           onOpenTazkiyah();
           break;
+        case 'asma':
+          onOpenAsma();
+          break;
+        case 'qaza':
+          onOpenQaza();
+          break;
         case 'stats':
           onOpenStats();
           break;
@@ -553,6 +562,8 @@ export function GlobalSearchOverlay({
       closeForNavigation,
       onOpenFastingSchedule,
       onOpenTazkiyah,
+      onOpenAsma,
+      onOpenQaza,
       onOpenStats,
       onOpenSettings,
       onOpenSavedDuas,
@@ -823,6 +834,10 @@ export function GlobalSearchOverlay({
         return <CalendarDays className={cls} style={{ color: 'var(--gold)' }} />;
       case 'tazkiyah':
         return <Sparkles className={cls} style={{ color: 'var(--accent)' }} />;
+      case 'asma':
+        return <BookOpen className={cls} style={{ color: 'var(--accent)' }} />;
+      case 'qaza':
+        return <Calculator className={cls} style={{ color: 'var(--accent)' }} />;
       case 'stats':
         return <User className={cls} style={{ color: 'var(--accent)' }} />;
       case 'settings':
@@ -983,7 +998,7 @@ export function GlobalSearchOverlay({
                     <button
                       type="button"
                       onClick={clearRecents}
-                      className="min-h-[36px] sm:min-h-0 px-2 sm:px-0 text-[13px] sm:text-[11px] font-medium cursor-pointer transition-opacity active:opacity-70"
+                      className="-my-2 sm:my-0 py-2 sm:py-0 px-2 sm:px-0 text-[13px] sm:text-[11px] font-medium cursor-pointer transition-opacity active:opacity-70"
                       style={{ color: 'var(--text-muted)' }}
                     >
                       সব মুছুন
@@ -1255,7 +1270,7 @@ export function GlobalSearchOverlay({
                         <button
                           type="button"
                           onClick={() => setActiveTab('surahs')}
-                          className="inline-flex items-center gap-0.5 min-h-[38px] sm:min-h-0 py-1 sm:py-0 text-sm sm:text-xs font-medium cursor-pointer"
+                          className="inline-flex items-center gap-0.5 -my-2 sm:my-0 py-2 sm:py-0 text-sm sm:text-xs font-medium cursor-pointer"
                           style={{ color: 'var(--accent)' }}
                         >
                           <span>
@@ -1377,7 +1392,7 @@ export function GlobalSearchOverlay({
                         <button
                           type="button"
                           onClick={() => setActiveTab('verses')}
-                          className="inline-flex items-center gap-0.5 min-h-[38px] sm:min-h-0 py-1 sm:py-0 text-sm sm:text-xs font-medium cursor-pointer"
+                          className="inline-flex items-center gap-0.5 -my-2 sm:my-0 py-2 sm:py-0 text-sm sm:text-xs font-medium cursor-pointer"
                           style={{ color: 'var(--accent)' }}
                         >
                           <span>
@@ -1520,7 +1535,7 @@ export function GlobalSearchOverlay({
                         <button
                           type="button"
                           onClick={() => setActiveTab('duas')}
-                          className="inline-flex items-center gap-0.5 min-h-[38px] sm:min-h-0 py-1 sm:py-0 text-sm sm:text-xs font-medium cursor-pointer"
+                          className="inline-flex items-center gap-0.5 -my-2 sm:my-0 py-2 sm:py-0 text-sm sm:text-xs font-medium cursor-pointer"
                           style={{ color: 'var(--accent)' }}
                         >
                           <span>
@@ -1646,7 +1661,7 @@ export function GlobalSearchOverlay({
                         <button
                           type="button"
                           onClick={() => setActiveTab('chapters')}
-                          className="inline-flex items-center gap-0.5 min-h-[38px] sm:min-h-0 py-1 sm:py-0 text-sm sm:text-xs font-medium cursor-pointer"
+                          className="inline-flex items-center gap-0.5 -my-2 sm:my-0 py-2 sm:py-0 text-sm sm:text-xs font-medium cursor-pointer"
                           style={{ color: 'var(--accent)' }}
                         >
                           <span>
@@ -1733,7 +1748,7 @@ export function GlobalSearchOverlay({
                         <button
                           type="button"
                           onClick={() => setActiveTab('routines')}
-                          className="inline-flex items-center gap-0.5 min-h-[38px] sm:min-h-0 py-1 sm:py-0 text-sm sm:text-xs font-medium cursor-pointer"
+                          className="inline-flex items-center gap-0.5 -my-2 sm:my-0 py-2 sm:py-0 text-sm sm:text-xs font-medium cursor-pointer"
                           style={{ color: 'var(--accent)' }}
                         >
                           <span>
@@ -1821,7 +1836,7 @@ export function GlobalSearchOverlay({
                         <button
                           type="button"
                           onClick={() => setActiveTab('tazkiyah')}
-                          className="inline-flex items-center gap-0.5 min-h-[38px] sm:min-h-0 py-1 sm:py-0 text-sm sm:text-xs font-medium cursor-pointer"
+                          className="inline-flex items-center gap-0.5 -my-2 sm:my-0 py-2 sm:py-0 text-sm sm:text-xs font-medium cursor-pointer"
                           style={{ color: 'var(--accent)' }}
                         >
                           <span>
@@ -1924,7 +1939,7 @@ export function GlobalSearchOverlay({
                         <button
                           type="button"
                           onClick={() => setActiveTab('asma')}
-                          className="inline-flex items-center gap-0.5 min-h-[38px] sm:min-h-0 py-1 sm:py-0 text-sm sm:text-xs font-medium cursor-pointer"
+                          className="inline-flex items-center gap-0.5 -my-2 sm:my-0 py-2 sm:py-0 text-sm sm:text-xs font-medium cursor-pointer"
                           style={{ color: 'var(--accent)' }}
                         >
                           <span>

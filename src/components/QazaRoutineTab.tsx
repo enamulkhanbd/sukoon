@@ -134,7 +134,7 @@ export function QazaRoutineTab({
           <button
             type="button"
             onClick={onOpenQazaDetails}
-            className="inline-flex items-center gap-0.5 min-h-[38px] sm:min-h-0 py-1 sm:py-0 text-sm sm:text-xs font-medium shrink-0 cursor-pointer transition-opacity active:opacity-70 text-accent"
+            className="inline-flex items-center gap-0.5 -my-2 sm:my-0 py-2 sm:py-0 text-sm sm:text-xs font-medium shrink-0 cursor-pointer transition-opacity active:opacity-70 text-accent"
           >
             <span>বিস্তারিত</span>
             <ChevronRight className="w-4 h-4 sm:w-3.5 sm:h-3.5" />

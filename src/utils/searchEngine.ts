@@ -2232,6 +2232,8 @@ export function searchTazkiyah(
 export type AppActionId =
   | 'ramadan'
   | 'tazkiyah'
+  | 'asma'
+  | 'qaza'
   | 'stats'
   | 'settings'
   | 'savedDuas'
@@ -2268,6 +2270,20 @@ const STATIC_APP_ACTIONS: AppActionDef[] = [
     subtitleBangla: 'উত্তম গুণাবলী ও কবীরা গুনাহের তালিকা',
     keywords:
       'আত্মশুদ্ধি তাজকিয়াহ তাজকিয়া গুনাহ কবীরা কবিরা গুণাবলী উত্তম চরিত্র আখলাক tazkiyah tazkiya gunah kabira sin sins virtue virtues akhlaq character',
+  },
+  {
+    id: 'asma',
+    titleBangla: 'আল্লাহর ৯৯ নাম (আসমাউল হুসনা)',
+    subtitleBangla: 'আরবি, উচ্চারণ, অর্থ, ব্যাখ্যা ও জিকির',
+    keywords:
+      'আল্লাহর ৯৯ নাম 99 names of allah asmaul husna asma ul husna আসমাউল হুসনা আল্লাহর নাম গুণবাচক নাম জিকির',
+  },
+  {
+    id: 'qaza',
+    titleBangla: 'কাজা নামাজ',
+    subtitleBangla: 'কাজায়ে উমরী হিসাব ও দৈনিক আদায় ট্র্যাকার',
+    keywords:
+      'কাজা নামাজ কাজায়ে উমরী কাযা ফরজ বিতর qaza qada umri missed prayer namaz tracker',
   },
   {
     id: 'stats',

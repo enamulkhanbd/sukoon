@@ -604,7 +604,7 @@ export function StatsDashboard({ settings, onOpenQaza }: StatsDashboardProps) {
 
       {/* WEEKLY VISUALIZATION */}
       {period === 'weekly' && (
-        <section className="space-y-2">
+        <section className="space-y-3 sm:space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <h2
               className="text-xs font-medium"
@@ -616,7 +616,7 @@ export function StatsDashboard({ settings, onOpenQaza }: StatsDashboardProps) {
               <button
                 type="button"
                 onClick={() => setMetric('all')}
-                className="text-[11px] font-medium cursor-pointer"
+                className="-my-2 sm:my-0 py-2 sm:py-0 text-[13px] sm:text-[11px] font-medium cursor-pointer"
                 style={{ color: 'var(--accent)' }}
               >
                 সব দেখুন
@@ -709,7 +709,7 @@ export function StatsDashboard({ settings, onOpenQaza }: StatsDashboardProps) {
 
       {/* MONTHLY CALENDAR HEATMAP */}
       {period === 'monthly' && (
-        <section className="space-y-4">
+        <section className="space-y-3 sm:space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <h2
               className="text-xs font-medium"
@@ -721,7 +721,7 @@ export function StatsDashboard({ settings, onOpenQaza }: StatsDashboardProps) {
               <button
                 type="button"
                 onClick={() => setMetric('all')}
-                className="text-[11px] font-medium cursor-pointer"
+                className="-my-2 sm:my-0 py-2 sm:py-0 text-[13px] sm:text-[11px] font-medium cursor-pointer"
                 style={{ color: 'var(--accent)' }}
               >
                 সব দেখুন
@@ -793,7 +793,7 @@ export function StatsDashboard({ settings, onOpenQaza }: StatsDashboardProps) {
       {/* YEARLY 12-MONTH BARS + 365-DAY GRID */}
       {period === 'yearly' && (
         <div className="space-y-8">
-          <section className="space-y-3">
+          <section className="space-y-3 sm:space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <h2
                 className="text-xs font-medium"
@@ -805,7 +805,7 @@ export function StatsDashboard({ settings, onOpenQaza }: StatsDashboardProps) {
                 <button
                   type="button"
                   onClick={() => setMetric('all')}
-                  className="text-[11px] font-medium cursor-pointer"
+                  className="-my-2 sm:my-0 py-2 sm:py-0 text-[13px] sm:text-[11px] font-medium cursor-pointer"
                   style={{ color: 'var(--accent)' }}
                 >
                   সব দেখুন

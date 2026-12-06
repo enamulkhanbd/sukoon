@@ -285,7 +285,7 @@ export function FastingScheduleView({
         )}
 
         {/* Shared Underline Filter Tabs */}
-        <section className="space-y-2.5">
+        <section className="space-y-3 sm:space-y-2.5">
           {schedule.isRamadan ? (
             <UnderlineTabs<RamadanAshraFilter>
               value={ashraFilter}

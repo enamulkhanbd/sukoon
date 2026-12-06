@@ -145,7 +145,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {toasts.length > 0 && (
         <div
           aria-live="polite"
-          className="fixed top-3 inset-x-0 z-[60] flex flex-col items-center gap-2 px-4 pointer-events-none safe-top"
+          className="fixed top-3 inset-x-0 z-[110] flex flex-col items-center gap-2 px-4 pointer-events-none safe-top"
         >
           {toasts.map((t) => {
             const cfg = VARIANT_CONFIG[t.variant];

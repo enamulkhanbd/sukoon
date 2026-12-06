@@ -96,17 +96,19 @@ export function usePwaInstall() {
   const promptInstall = async (): Promise<boolean> => {
     const promptEvent = snapshot.deferredPrompt;
     if (!promptEvent) return false;
-    await promptEvent.prompt();
-    const { outcome } = await promptEvent.userChoice;
-    if (outcome === 'accepted') {
-      snapshot = {
-        ...snapshot,
-        deferredPrompt: null,
-      };
-      notify();
-      return true;
+    // A BeforeInstallPromptEvent can only be prompted once per Chromium spec.
+    snapshot = {
+      ...snapshot,
+      deferredPrompt: null,
+    };
+    notify();
+    try {
+      await promptEvent.prompt();
+      const { outcome } = await promptEvent.userChoice;
+      return outcome === 'accepted';
+    } catch {
+      return false;
     }
-    return false;
   };
 
   return {

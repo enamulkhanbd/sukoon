@@ -48,6 +48,7 @@ interface AsmaUlHusnaViewProps {
   onToggleBookmark: (id: string) => void | Promise<void>;
   onToggleMemorized: (id: string) => void | Promise<void>;
   onChangeTab?: (tab: AsmaTabRoute) => void;
+  onSelectItem?: (asmaId: string | null) => void;
   onOpenSurah: (surahId: number, ayah: number) => void;
   onBack: () => void;
 }
@@ -62,6 +63,7 @@ export function AsmaUlHusnaView({
   onToggleBookmark,
   onToggleMemorized,
   onChangeTab,
+  onSelectItem,
   onOpenSurah,
   onBack,
 }: AsmaUlHusnaViewProps) {
@@ -71,6 +73,10 @@ export function AsmaUlHusnaView({
   const [selectedName, setSelectedName] = useState<AsmaName | null>(() =>
     focusId ? ASMA_MAP[focusId] ?? null : null
   );
+  const lastRenderedNameRef = useRef<AsmaName | null>(selectedName);
+  if (selectedName) {
+    lastRenderedNameRef.current = selectedName;
+  }
   const [copied, setCopied] = useState(false);
 
   // Dhikir / Tasbih state
@@ -81,14 +87,16 @@ export function AsmaUlHusnaView({
 
   useEffect(() => {
     if (focusId && ASMA_MAP[focusId]) {
+      setDhikirName(null);
+      setCopied(false);
       setSelectedName(ASMA_MAP[focusId]);
+    } else if (!focusId) {
+      setSelectedName(null);
     }
   }, [focusId]);
 
   useEffect(() => {
-    if (initialTab) {
-      setActiveTab(initialTab);
-    }
+    setActiveTab(initialTab ?? 'all');
   }, [initialTab]);
 
   const bookmarkedSet = useMemo(() => new Set(bookmarkedIds), [bookmarkedIds]);
@@ -154,8 +162,21 @@ export function AsmaUlHusnaView({
     }
   };
 
+  const openNameDetail = (item: AsmaName) => {
+    setDhikirName(null);
+    setCopied(false);
+    setSelectedName(item);
+    onSelectItem?.(item.id);
+  };
+
+  const closeNameDetail = () => {
+    setSelectedName(null);
+    onSelectItem?.(null);
+  };
+
   const handleOpenDhikir = (item: AsmaName) => {
     setSelectedName(null);
+    onSelectItem?.(null);
     dhikirCountRef.current = 0;
     setDhikirCount(0);
     setDhikirName(item);
@@ -185,8 +206,9 @@ export function AsmaUlHusnaView({
     setDhikirCount(0);
   };
 
-  const selectedIndex = selectedName
-    ? ASMA_UL_HUSNA.findIndex((n) => n.id === selectedName.id)
+  const displayName = selectedName ?? lastRenderedNameRef.current;
+  const selectedIndex = displayName
+    ? ASMA_UL_HUSNA.findIndex((n) => n.id === displayName.id)
     : -1;
   const prevName = selectedIndex > 0 ? ASMA_UL_HUSNA[selectedIndex - 1] : null;
   const nextName =
@@ -194,8 +216,8 @@ export function AsmaUlHusnaView({
       ? ASMA_UL_HUSNA[selectedIndex + 1]
       : null;
 
-  const isSelectedSaved = selectedName ? bookmarkedSet.has(selectedName.id) : false;
-  const isSelectedMemorized = selectedName ? memorizedSet.has(selectedName.id) : false;
+  const isSelectedSaved = displayName ? bookmarkedSet.has(displayName.id) : false;
+  const isSelectedMemorized = displayName ? memorizedSet.has(displayName.id) : false;
 
   return (
     <div className={`min-h-dvh paper-frame ${dhikirName ? 'pb-[54dvh]' : 'pb-16'}`}>
@@ -210,7 +232,7 @@ export function AsmaUlHusnaView({
 
       {/* Tinted Sub-Header Band: Progress + Search */}
       <section className="w-full" style={{ backgroundColor: 'var(--bg-surface)' }}>
-        <div className="max-w-2xl mx-auto px-5 pt-2 pb-5 space-y-4">
+        <div className="max-w-2xl mx-auto px-5 pt-3 pb-6 space-y-4">
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2 text-[13px] sm:text-xs">
               <span style={{ color: 'var(--text-secondary)' }}>
@@ -239,7 +261,7 @@ export function AsmaUlHusnaView({
       </section>
 
       {/* Main Open Editorial List */}
-      <main className="max-w-2xl mx-auto px-5 pt-3 space-y-2">
+      <main className="max-w-2xl mx-auto px-5 pt-4 space-y-3">
         <UnderlineTabs
           value={activeTab}
           onChange={handleSelectTab}
@@ -274,10 +296,7 @@ export function AsmaUlHusnaView({
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => {
-                    setCopied(false);
-                    setSelectedName(item);
-                  }}
+                  onClick={() => openNameDetail(item)}
                   className={`w-full min-h-[64px] py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer transition-opacity active:opacity-75 ${
                     idx > 0 ? 'sukoon-divider-soft-top' : ''
                   }`}
@@ -335,23 +354,23 @@ export function AsmaUlHusnaView({
       {/* Name Detail BottomSheet */}
       <BottomSheet
         open={Boolean(selectedName)}
-        onClose={() => setSelectedName(null)}
-        title={selectedName ? selectedName.transliterationBn : ''}
+        onClose={closeNameDetail}
+        title={displayName ? displayName.transliterationBn : ''}
         subtitle={
-          selectedName
-            ? `নাম ${toBanglaDigits(selectedName.order)} / ৯৯ • ${selectedName.meaningBn}`
+          displayName
+            ? `নাম ${toBanglaDigits(displayName.order)} / ৯৯ • ${displayName.meaningBn}`
             : undefined
         }
         icon={<Sparkles className="w-4 h-4" />}
         footer={
-          selectedName ? (
+          displayName ? (
             <>
               <Button
                 variant="subtle"
                 size="md"
                 shape="compact"
                 disabled={!prevName}
-                onClick={() => prevName && setSelectedName(prevName)}
+                onClick={() => prevName && openNameDetail(prevName)}
                 className="flex-1"
               >
                 <ArrowLeft className="w-4 h-4" />
@@ -362,7 +381,7 @@ export function AsmaUlHusnaView({
                 size="md"
                 shape="compact"
                 disabled={!nextName}
-                onClick={() => nextName && setSelectedName(nextName)}
+                onClick={() => nextName && openNameDetail(nextName)}
                 className="flex-1"
               >
                 <span>পরবর্তী</span>
@@ -372,13 +391,13 @@ export function AsmaUlHusnaView({
           ) : undefined
         }
       >
-        {selectedName && (
+        {displayName && (
           <div className="space-y-5">
             {/* Calligraphic Hero */}
             <div className="text-center py-2 space-y-2">
               <div className="flex items-center justify-center gap-2">
                 <Badge variant="accent">
-                  নাম {toBanglaDigits(selectedName.order)} / ৯৯
+                  নাম {toBanglaDigits(displayName.order)} / ৯৯
                 </Badge>
                 {isSelectedMemorized && (
                   <Badge variant="gold">
@@ -394,15 +413,15 @@ export function AsmaUlHusnaView({
                 className="font-indopak text-4xl sm:text-[2.75rem] leading-[1.7] pt-1"
                 style={{ color: 'var(--text-primary)' }}
               >
-                {normalizeIndoPakText(selectedName.arabic)}
+                {normalizeIndoPakText(displayName.arabic)}
               </p>
 
               <div className="space-y-0.5">
                 <h3 className="text-lg font-semibold text-primary">
-                  {selectedName.transliterationBn}
+                  {displayName.transliterationBn}
                 </h3>
                 <p className="text-sm font-medium text-accent">
-                  {selectedName.meaningBn}
+                  {displayName.meaningBn}
                 </p>
               </div>
             </div>
@@ -412,7 +431,7 @@ export function AsmaUlHusnaView({
               <PillButton
                 variant={isSelectedMemorized ? 'soft' : 'subtle'}
                 size="sm"
-                onClick={() => void onToggleMemorized(selectedName.id)}
+                onClick={() => void onToggleMemorized(displayName.id)}
               >
                 <CheckCircle2 className="w-4 h-4" />
                 <span>{isSelectedMemorized ? 'মুখস্থ হয়েছে' : 'মুখস্থ মার্ক করুন'}</span>
@@ -422,7 +441,7 @@ export function AsmaUlHusnaView({
                 variant="surface"
                 active={isSelectedSaved}
                 label={isSelectedSaved ? 'সংরক্ষণ সরান' : 'সংরক্ষণ করুন'}
-                onClick={() => void onToggleBookmark(selectedName.id)}
+                onClick={() => void onToggleBookmark(displayName.id)}
               >
                 <Bookmark
                   className="w-4 h-4"
@@ -434,7 +453,7 @@ export function AsmaUlHusnaView({
                 variant="surface"
                 active={copied}
                 label="কপি করুন"
-                onClick={() => void handleCopy(selectedName)}
+                onClick={() => void handleCopy(displayName)}
               >
                 {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
               </IconButton>
@@ -448,13 +467,13 @@ export function AsmaUlHusnaView({
                 সংক্ষিপ্ত ব্যাখ্যা
               </h4>
               <p className="text-sm leading-relaxed text-secondary">
-                {selectedName.explanationBn}
+                {displayName.explanationBn}
               </p>
             </div>
 
             {/* Practical Dua / Reflection Benefit */}
             <Callout variant="accent" title="আমল ও দুআয় ব্যবহার">
-              {selectedName.benefitBn}
+              {displayName.benefitBn}
             </Callout>
 
             {/* Dhikir / Tasbih Trigger Strip */}
@@ -465,16 +484,16 @@ export function AsmaUlHusnaView({
                     এই নামের জিকির করুন
                   </div>
                   <div className="text-[13px] sm:text-[11px] text-muted mt-0.5">
-                    {selectedName.yaTransliterationBn} •{' '}
+                    {displayName.yaTransliterationBn} •{' '}
                     <span dir="rtl" lang="ar" className="font-indopak text-sm">
-                      {normalizeIndoPakText(selectedName.yaArabic)}
+                      {normalizeIndoPakText(displayName.yaArabic)}
                     </span>
                   </div>
                 </div>
                 <PillButton
                   variant="primary"
                   size="sm"
-                  onClick={() => handleOpenDhikir(selectedName)}
+                  onClick={() => handleOpenDhikir(displayName)}
                 >
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>জিকির শুরু ({toBanglaDigits(dhikirTargetCount)})</span>
@@ -499,11 +518,11 @@ export function AsmaUlHusnaView({
             </div>
 
             {/* Quran Reference Jump */}
-            {selectedName.quranRef && (
+            {displayName.quranRef && (
               <button
                 type="button"
                 onClick={() => {
-                  const ref = selectedName.quranRef!;
+                  const ref = displayName.quranRef!;
                   setSelectedName(null);
                   onOpenSurah(ref.surahId, ref.ayah);
                 }}
@@ -514,7 +533,7 @@ export function AsmaUlHusnaView({
                   <div className="min-w-0">
                     <div className="text-xs text-muted">কুরআনের সূত্র</div>
                     <div className="text-sm font-medium text-primary truncate">
-                      {selectedName.quranRef.labelBn}
+                      {displayName.quranRef.labelBn}
                     </div>
                   </div>
                 </div>

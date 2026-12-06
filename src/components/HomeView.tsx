@@ -59,7 +59,7 @@ import { HomeQazaCard } from './HomeQazaCard';
 import { LastReadSurahCard } from './LastReadSurahCard';
 import { TwoLineMenuButton } from './NavigationChrome';
 import { SukoonLogo } from './SukoonLogo';
-import { Badge, IconButton, PillButton } from './ui';
+import { Badge, IconButton, PillButton, Section, Surface } from './ui';
 
 interface HomeViewProps {
   settings: Settings;
@@ -465,16 +465,11 @@ export function HomeView({
         )}
 
         {/* Continue Reading — Single Focal Surface */}
-        <section className="space-y-3">
-          <h2 className="text-base sm:text-sm font-semibold">সর্বশেষ তিলাওয়াত</h2>
-
+        <Section title="সর্বশেষ তিলাওয়াত">
           {lastRead && lastReadMeta ? (
             <LastReadSurahCard lastRead={lastRead} onOpenSurah={onOpenSurah} />
           ) : lastRead !== undefined ? (
-            <div
-              className="rounded-2xl p-5 space-y-3"
-              style={{ backgroundColor: 'var(--bg-surface)' }}
-            >
+            <Surface variant="surface" padding="md" className="space-y-3">
               <div className="space-y-1.5 sm:space-y-1">
                 <div
                   className="inline-flex items-center gap-1.5 text-[13px] sm:text-xs font-medium"
@@ -496,9 +491,9 @@ export function HomeView({
                   <ArrowRight className="w-3.5 h-3.5" />
                 </PillButton>
               </div>
-            </div>
+            </Surface>
           ) : null}
-        </section>
+        </Section>
 
         {/* Today's Ibadah + Daily Goal (Unified, Tight & Proportional) */}
         <section
@@ -512,7 +507,7 @@ export function HomeView({
               onOpenStats();
             }
           }}
-          className="space-y-3.5 transition-opacity active:opacity-75 cursor-pointer group"
+          className="space-y-3 sm:space-y-2.5 transition-opacity active:opacity-75 cursor-pointer group"
         >
           <div className="flex items-center gap-2">
             <h2 className="text-base sm:text-sm font-semibold">আজকের আমল</h2>
@@ -636,9 +631,7 @@ export function HomeView({
         </section>
 
         {/* Today's Routines */}
-        <section className="space-y-2.5 sm:space-y-2">
-          <h2 className="text-base sm:text-sm font-semibold">আজকের রুটিন</h2>
-
+        <Section title="আজকের রুটিন">
           {todaysRoutines.length > 0 ? (
             <div>{todaysRoutines.map((r) => renderRoutineRow(r))}</div>
           ) : (
@@ -651,7 +644,7 @@ export function HomeView({
               </p>
             </div>
           )}
-        </section>
+        </Section>
 
         {/* Qaza Namaz Read-Only Stats / Setup Card */}
         <HomeQazaCard
@@ -660,71 +653,63 @@ export function HomeView({
           onOpenQazaRoutine={onOpenQazaRoutine}
         />
 
-        {/* Daily Name of Allah (Asma-ul-Husna) — Plain Open Editorial */}
-        <section className="space-y-3 sm:space-y-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-base sm:text-sm font-semibold">আজকের নাম</h2>
+        {/* Daily Name of Allah (Asma-ul-Husna) */}
+        <Section
+          title="আজকের নাম"
+          rightAction={
             <button
               type="button"
               onClick={() => onOpenAsma()}
-              className="inline-flex items-center gap-0.5 min-h-[38px] sm:min-h-0 py-1 sm:py-0 text-[13px] sm:text-xs font-medium cursor-pointer transition-opacity active:opacity-70"
-              style={{ color: 'var(--accent)' }}
+              className="inline-flex items-center gap-0.5 -my-2 sm:my-0 py-2 sm:py-0 text-[13px] sm:text-xs font-medium cursor-pointer transition-opacity active:opacity-70 text-accent"
             >
               <span>সব ৯৯ নাম</span>
               <ChevronRight className="w-3.5 h-3.5" />
             </button>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => onOpenAsma({ focusId: dailyAsma.id })}
-            className="w-full py-3.5 sm:py-3 text-left flex items-center justify-between gap-4 border-y transition-opacity active:opacity-75 cursor-pointer group"
-            style={{ borderColor: 'var(--border-subtle)' }}
-          >
-            <div className="min-w-0 flex-1 space-y-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[16px] sm:text-[15px] font-semibold leading-snug">
-                  {dailyAsma.transliterationBn}
-                </span>
-                <Badge variant="surface" size="sm" className="tabular-nums">
-                  {toBanglaDigits(dailyAsma.order)}/৯৯
-                </Badge>
+          }
+        >
+          <Surface variant="elevated" bordered padding="none" className="overflow-hidden">
+            <button
+              type="button"
+              onClick={() => onOpenAsma({ focusId: dailyAsma.id })}
+              className="w-full p-4 sm:p-3.5 text-left flex items-center justify-between gap-4 transition-opacity active:opacity-75 cursor-pointer group"
+            >
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-[16px] sm:text-[15px] font-semibold leading-snug">
+                    {dailyAsma.transliterationBn}
+                  </span>
+                  <Badge variant="surface" size="sm" className="tabular-nums">
+                    {toBanglaDigits(dailyAsma.order)}/৯৯
+                  </Badge>
+                </div>
+                <p
+                  className="text-sm sm:text-[13px] leading-snug"
+                  style={{ color: 'var(--text-secondary)' }}
+                >
+                  {dailyAsma.meaningBn}
+                </p>
               </div>
-              <p
-                className="text-sm sm:text-[13px] leading-snug"
-                style={{ color: 'var(--text-secondary)' }}
-              >
-                {dailyAsma.meaningBn}
-              </p>
-            </div>
-            <div className="flex items-center gap-2.5 shrink-0">
-              <span
-                dir="rtl"
-                lang="ar"
-                className="font-indopak text-[26px] sm:text-2xl leading-none"
-                style={{ color: 'var(--accent)' }}
-              >
-                {normalizeIndoPakText(dailyAsma.arabic)}
-              </span>
-              <ChevronRight
-                className="w-4 h-4 shrink-0 transition-transform group-hover:translate-x-0.5"
-                style={{ color: 'var(--text-muted)' }}
-              />
-            </div>
-          </button>
-        </section>
+              <div className="flex items-center gap-2.5 shrink-0">
+                <span
+                  dir="rtl"
+                  lang="ar"
+                  className="font-indopak text-[26px] sm:text-2xl leading-none"
+                  style={{ color: 'var(--accent)' }}
+                >
+                  {normalizeIndoPakText(dailyAsma.arabic)}
+                </span>
+                <ChevronRight
+                  className="w-4 h-4 shrink-0 transition-transform group-hover:translate-x-0.5"
+                  style={{ color: 'var(--text-muted)' }}
+                />
+              </div>
+            </button>
+          </Surface>
+        </Section>
 
         {/* Daily Tazkiyah Reflection Card (1 Noble Quality + 1 Major Sin Warning) */}
-        <section className="space-y-3 sm:space-y-2.5">
-          <h2 className="text-base sm:text-sm font-semibold">আজকের আত্মশুদ্ধি</h2>
-
-          <div
-            className="rounded-2xl border overflow-hidden"
-            style={{
-              backgroundColor: 'var(--bg-elevated)',
-              borderColor: 'var(--border-subtle)',
-            }}
-          >
+        <Section title="আজকের আত্মশুদ্ধি">
+          <Surface variant="elevated" bordered padding="none" className="overflow-hidden">
             {/* 1. Daily Noble Quality */}
             <button
               type="button"
@@ -804,8 +789,8 @@ export function HomeView({
                 style={{ color: 'var(--text-muted)' }}
               />
             </button>
-          </div>
-        </section>
+          </Surface>
+        </Section>
 
         {/* Quiet Offline Footnote */}
         {typeof cachedCount === 'number' && cachedCount < 114 && (

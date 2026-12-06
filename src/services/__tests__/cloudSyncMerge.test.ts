@@ -85,6 +85,51 @@ describe('cloudSyncMerge — smart-merge, tombstones & multi-account safety', ()
         settings: { ...DEFAULT_SETTINGS, bookmarkedDuaIds: ['1-1'] },
       })
     ).toBe(true);
+
+    expect(
+      hasMeaningfulLocalPersonalData({
+        customDuas: [],
+        routines: [],
+        readingHistory: [],
+        globalLastRead: [],
+        settings: { ...DEFAULT_SETTINGS, memorizedAsmaIds: ['asma-1'] },
+      })
+    ).toBe(true);
+  });
+
+  it('merges Asma-ul-Husna bookmarks and memorized IDs on initial sync and respects preferLocalLists', () => {
+    const merged = mergeSettings({
+      localSettings: {
+        ...DEFAULT_SETTINGS,
+        bookmarkedAsmaIds: ['asma-2'],
+        memorizedAsmaIds: ['asma-1', 'asma-2'],
+        userModifiedAt: 2000,
+      },
+      cloudSettings: {
+        bookmarkedAsmaIds: ['asma-1'],
+        memorizedAsmaIds: ['asma-2', 'asma-3'],
+        userModifiedAt: 1000,
+      },
+      localOfflineDownloaded: false,
+    });
+
+    expect(merged.bookmarkedAsmaIds).toEqual(['asma-1', 'asma-2']);
+    expect(merged.memorizedAsmaIds).toEqual(['asma-2', 'asma-3', 'asma-1']);
+
+    const afterLocalRemove = mergeSettings({
+      localSettings: {
+        ...merged,
+        memorizedAsmaIds: ['asma-1'],
+        userModifiedAt: 3000,
+      },
+      cloudSettings: {
+        memorizedAsmaIds: ['asma-1', 'asma-2', 'asma-3'],
+        userModifiedAt: 2000,
+      },
+      localOfflineDownloaded: false,
+      preferLocalLists: true,
+    });
+    expect(afterLocalRemove.memorizedAsmaIds).toEqual(['asma-1']);
   });
 
   it('never overwrites existing Cloud settings/bookmarks with fresh install defaults', () => {

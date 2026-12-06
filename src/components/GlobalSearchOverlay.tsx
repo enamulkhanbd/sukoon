@@ -19,9 +19,10 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
+import { searchAsmaNames } from '../data/asmaUlHusna';
 import type { DuaItem } from '../data/duas';
 import { db, sortRoutines, type Routine } from '../db/database';
-import type { TazkiyahTabRoute } from '../router';
+import type { AsmaTabRoute, TazkiyahTabRoute } from '../router';
 import { useCatalog } from '../services/contentCatalog';
 import {
   fetchSingleVerseByKey,
@@ -77,6 +78,7 @@ type SearchTab =
   | 'chapters'
   | 'routines'
   | 'tazkiyah'
+  | 'asma'
   | 'actions';
 
 function loadRecentSearches(): string[] {
@@ -153,6 +155,10 @@ export interface GlobalSearchOverlayProps {
     tab?: TazkiyahTabRoute;
     focusItemId?: string;
   }) => void;
+  onOpenAsma: (options?: {
+    tab?: AsmaTabRoute;
+    focusId?: string;
+  }) => void;
   onOpenSettings: () => void;
   onOpenRoutinesTab: () => void;
 }
@@ -169,6 +175,7 @@ export function GlobalSearchOverlay({
   onOpenStats,
   onOpenFastingSchedule,
   onOpenTazkiyah,
+  onOpenAsma,
   onOpenSettings,
   onOpenRoutinesTab,
 }: GlobalSearchOverlayProps) {
@@ -569,6 +576,11 @@ export function GlobalSearchOverlay({
     return mergedVerses.filter((v) => !jumpKeys.has(v.verseKey));
   }, [ayahJumps, mergedVerses]);
 
+  const asmaMatches = useMemo(
+    () => (trimmed ? searchAsmaNames(trimmed) : []),
+    [trimmed]
+  );
+
   // Build visible slices based on active category tab
   const visible = useMemo(() => {
     const isAll = activeTab === 'all';
@@ -596,6 +608,12 @@ export function GlobalSearchOverlay({
           : activeTab === 'tazkiyah'
             ? localResults.tazkiyah
             : [],
+      asma:
+        isAll
+          ? asmaMatches.slice(0, 5)
+          : activeTab === 'asma'
+            ? asmaMatches
+            : [],
       surahs:
         isAll
           ? localResults.surahs.slice(0, 5)
@@ -621,7 +639,7 @@ export function GlobalSearchOverlay({
             ? dedupedVerses
             : [],
     };
-  }, [activeTab, localResults, ayahJumps, dedupedVerses]);
+  }, [activeTab, localResults, asmaMatches, ayahJumps, dedupedVerses]);
 
   // Flat ordered executor list for ArrowUp / ArrowDown / Enter keyboard navigation
   const flatExecutors = useMemo(() => {
@@ -676,6 +694,13 @@ export function GlobalSearchOverlay({
         onOpenTazkiyah({ tab: tz.item.section, focusItemId: tz.item.id });
       });
     }
+    for (const name of visible.asma) {
+      list.push(() => {
+        recordRecent(trimmed);
+        closeForNavigation();
+        onOpenAsma({ focusId: name.id });
+      });
+    }
     for (const act of visible.actions) {
       list.push(() => runAction(act.id));
     }
@@ -691,6 +716,7 @@ export function GlobalSearchOverlay({
     runAction,
     onOpenRoutineDetails,
     onOpenTazkiyah,
+    onOpenAsma,
     onOpenDuaChapter,
     onOpenDua,
   ]);
@@ -751,6 +777,7 @@ export function GlobalSearchOverlay({
     localResults.actions.length +
     localResults.routines.length +
     localResults.tazkiyah.length +
+    asmaMatches.length +
     localResults.surahs.length +
     localResults.chapters.length +
     localResults.duas.length +
@@ -778,6 +805,7 @@ export function GlobalSearchOverlay({
     { id: 'chapters', label: 'অধ্যায়', count: localResults.chapters.length },
     { id: 'routines', label: 'রুটিন', count: localResults.routines.length },
     { id: 'tazkiyah', label: 'আত্মশুদ্ধি', count: localResults.tazkiyah.length },
+    { id: 'asma', label: '৯৯ নাম', count: asmaMatches.length },
     { id: 'actions', label: 'অ্যাপ', count: localResults.actions.length },
   ];
   const tabs = allTabs.filter(
@@ -1874,6 +1902,102 @@ export function GlobalSearchOverlay({
                             className="w-3.5 h-3.5 shrink-0 mt-1"
                             style={{ color: 'var(--text-muted)' }}
                           />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
+
+              {/* 6.75. Asma-ul-Husna (99 Names of Allah) */}
+              {visible.asma.length > 0 && (
+                <section className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2
+                      className="text-xs font-medium"
+                      style={{ color: 'var(--text-secondary)' }}
+                    >
+                      আল্লাহর ৯৯ নাম ({toBanglaDigits(asmaMatches.length)})
+                    </h2>
+                    {activeTab === 'all' &&
+                      asmaMatches.length > visible.asma.length && (
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('asma')}
+                          className="inline-flex items-center gap-0.5 min-h-[38px] sm:min-h-0 py-1 sm:py-0 text-sm sm:text-xs font-medium cursor-pointer"
+                          style={{ color: 'var(--accent)' }}
+                        >
+                          <span>
+                            আরও{' '}
+                            {toBanglaDigits(
+                              asmaMatches.length - visible.asma.length
+                            )}
+                            টি
+                          </span>
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                  </div>
+                  <div className="space-y-0.5">
+                    {visible.asma.map((name) => {
+                      const row = registerRowProps(() => {
+                        recordRecent(trimmed);
+                        closeForNavigation();
+                        onOpenAsma({ focusId: name.id });
+                      });
+                      return (
+                        <button
+                          key={name.id}
+                          ref={row.ref}
+                          type="button"
+                          onMouseEnter={row.onMouseEnter}
+                          onClick={row.onClick}
+                          className="w-full px-2.5 -mx-2.5 py-3 sm:py-2.5 rounded-xl flex items-center justify-between gap-3 text-left cursor-pointer transition-colors active:opacity-70"
+                          style={{
+                            backgroundColor: row.isActive
+                              ? 'var(--bg-surface)'
+                              : 'transparent',
+                          }}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                            <span
+                              className="w-7 text-xs font-medium tabular-nums shrink-0"
+                              style={{ color: 'var(--text-muted)' }}
+                            >
+                              {toBanglaDigits(name.order)}
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <div className="text-sm font-medium leading-snug truncate">
+                                <HighlightedText
+                                  text={name.transliterationBn}
+                                  query={trimmed}
+                                />
+                              </div>
+                              <div
+                                className="text-xs truncate"
+                                style={{ color: 'var(--text-secondary)' }}
+                              >
+                                <HighlightedText
+                                  text={name.meaningBn}
+                                  query={trimmed}
+                                />
+                              </div>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span
+                              dir="rtl"
+                              lang="ar"
+                              className="font-indopak text-xl leading-none"
+                              style={{ color: 'var(--accent)' }}
+                            >
+                              {normalizeIndoPakText(name.arabic)}
+                            </span>
+                            <ArrowRight
+                              className="w-3.5 h-3.5 shrink-0"
+                              style={{ color: 'var(--text-muted)' }}
+                            />
+                          </div>
                         </button>
                       );
                     })}

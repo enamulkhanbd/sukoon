@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks';
 import { AccountSwitchModal } from './components/AccountSwitchModal';
 import { AppMenuDrawer } from './components/AppMenuDrawer';
+import { AsmaUlHusnaView } from './components/AsmaUlHusnaView';
 import { BottomNav, type AppTab } from './components/BottomNav';
 import { DuaReaderView } from './components/DuaReaderView';
 import { DuasView } from './components/DuasView';
@@ -57,6 +58,7 @@ import {
   isReaderRoute,
   parseRoute,
   type AppRoute,
+  type AsmaTabRoute,
   type TazkiyahTabRoute,
 } from './router';
 import { applyThemeIcons } from './utils/themeIcons';
@@ -150,6 +152,7 @@ export function App() {
       !isReaderRoute(route) &&
       route.type !== 'ramadan' &&
       route.type !== 'tazkiyah' &&
+      route.type !== 'asma' &&
       route.type !== 'qaza' &&
       route.type !== 'settings'
     ) {
@@ -434,6 +437,24 @@ export function App() {
     [navigate]
   );
 
+  const openAsma = useCallback(
+    (options?: {
+      tab?: AsmaTabRoute;
+      focusId?: string;
+      replace?: boolean;
+    }) => {
+      navigate(
+        {
+          type: 'asma',
+          ...(options?.tab ? { tab: options.tab } : {}),
+          ...(options?.focusId ? { focusId: options.focusId } : {}),
+        },
+        options?.replace ? { replace: true } : undefined
+      );
+    },
+    [navigate]
+  );
+
   const closeSubView = useCallback(() => {
     const base = lastBaseRouteRef.current;
     if (base.type === 'tab') {
@@ -614,6 +635,60 @@ export function App() {
     [settings.bookmarkedTazkiyahIds, handleUpdateSettings, toast]
   );
 
+  const handleToggleAsmaBookmark = useCallback(
+    async (asmaId: string) => {
+      const prev = settings.bookmarkedAsmaIds ?? [];
+      const exists = prev.includes(asmaId);
+      const next = exists
+        ? prev.filter((id) => id !== asmaId)
+        : [...prev, asmaId];
+      await handleUpdateSettings({ bookmarkedAsmaIds: next });
+      toast.showToast(
+        exists
+          ? 'সংরক্ষিত নাম থেকে সরানো হয়েছে'
+          : 'নামটি সংরক্ষণ করা হয়েছে',
+        {
+          variant: 'success',
+          durationMs: 5000,
+          action: {
+            label: 'ফিরিয়ে আনুন',
+            onClick: () => {
+              void handleUpdateSettings({ bookmarkedAsmaIds: prev });
+            },
+          },
+        }
+      );
+    },
+    [settings.bookmarkedAsmaIds, handleUpdateSettings, toast]
+  );
+
+  const handleToggleAsmaMemorized = useCallback(
+    async (asmaId: string) => {
+      const prev = settings.memorizedAsmaIds ?? [];
+      const exists = prev.includes(asmaId);
+      const next = exists
+        ? prev.filter((id) => id !== asmaId)
+        : [...prev, asmaId];
+      await handleUpdateSettings({ memorizedAsmaIds: next });
+      toast.showToast(
+        exists
+          ? 'মুখস্থ তালিকা থেকে সরানো হয়েছে'
+          : 'মুখস্থ হিসেবে চিহ্নিত হয়েছে',
+        {
+          variant: 'success',
+          durationMs: 5000,
+          action: {
+            label: 'ফিরিয়ে আনুন',
+            onClick: () => {
+              void handleUpdateSettings({ memorizedAsmaIds: prev });
+            },
+          },
+        }
+      );
+    },
+    [settings.memorizedAsmaIds, handleUpdateSettings, toast]
+  );
+
   const handleDismissFeaturedCard = useCallback(
     async (cardId: string) => {
       const current = settings.dismissedFeaturedCardIds ?? [];
@@ -664,6 +739,12 @@ export function App() {
             { replace: Boolean(opts?.reuseOverlayHistory) }
           );
         }}
+        onSelectAsma={(opts) => {
+          navigate(
+            { type: 'asma' },
+            { replace: Boolean(opts?.reuseOverlayHistory) }
+          );
+        }}
         onSelectQaza={(opts) => {
           navigate(
             { type: 'qaza' },
@@ -697,6 +778,7 @@ export function App() {
         onOpenStats={openStats}
         onOpenFastingSchedule={openRamadanSchedule}
         onOpenTazkiyah={openTazkiyah}
+        onOpenAsma={openAsma}
         onOpenSettings={openSettings}
         onOpenRoutinesTab={() => navigate({ type: 'tab', tab: 'routines' })}
       />
@@ -886,6 +968,27 @@ export function App() {
     );
   }
 
+  if (route.type === 'asma') {
+    return (
+      <>
+        <AsmaUlHusnaView
+          initialTab={route.tab}
+          focusId={route.focusId}
+          bookmarkedIds={settings.bookmarkedAsmaIds ?? []}
+          memorizedIds={settings.memorizedAsmaIds ?? []}
+          onToggleBookmark={handleToggleAsmaBookmark}
+          onToggleMemorized={handleToggleAsmaMemorized}
+          onChangeTab={(tab) =>
+            navigate({ type: 'asma', tab }, { replace: true })
+          }
+          onOpenSurah={handleOpenSurah}
+          onBack={closeSubView}
+        />
+        {globalOverlays}
+      </>
+    );
+  }
+
   if (route.type === 'settings') {
     return (
       <>
@@ -948,6 +1051,7 @@ export function App() {
           onOpenStats={openStats}
           onOpenFastingSchedule={openRamadanSchedule}
           onOpenTazkiyah={openTazkiyah}
+          onOpenAsma={openAsma}
           onOpenQazaSetup={() => navigate({ type: 'qaza' })}
           onOpenQazaRoutine={() =>
             navigate({ type: 'tab', tab: 'routines', routineSubTab: 'qaza' })

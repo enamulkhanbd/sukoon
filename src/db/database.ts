@@ -283,6 +283,8 @@ export interface Settings {
   showDuaTransliteration?: boolean;
   bookmarkedDuaIds?: string[];
   bookmarkedTazkiyahIds?: string[];
+  bookmarkedAsmaIds?: string[];
+  memorizedAsmaIds?: string[];
   fastingLocation?: FastingLocation;
   fastingMethod?: FastingCalculationMethod;
   fastingTimeFormat?: '12h' | '24h';
@@ -320,6 +322,8 @@ export const DEFAULT_SETTINGS: Settings = {
   showDuaTransliteration: true,
   bookmarkedDuaIds: [],
   bookmarkedTazkiyahIds: [],
+  bookmarkedAsmaIds: [],
+  memorizedAsmaIds: [],
   fastingLocation: DEFAULT_FASTING_LOCATION,
   fastingMethod: 'karachi',
   fastingTimeFormat: '12h',

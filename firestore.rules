@@ -153,7 +153,7 @@ rules_version = '2';
 //    Required Fields:
 //      - uid: string (1..128 chars, == uid == request.auth.uid, immutable)
 //      - schemaVersion: int (== 1)
-//      - settings: map (validated preferences, dua & optional tazkiyah bookmarks [0..1000], prayer location/method)
+//      - settings: map (validated preferences, dua & optional tazkiyah [0..1000] / asma [0..120] bookmarks & memorized lists, prayer location/method)
 //      - globalLastRead: list (size 0..120)
 //      - routineProgress: list (size 0..200)
 //      - updatedAt: timestamp (== request.time via serverTimestamp())
@@ -672,7 +672,8 @@ service cloud.firestore {
         hasOnlyAllowedFields(s, [
           'theme', 'colorMode', 'glassMode', 'glassOpacity', 'fontSize',
           'keepScreenAwake', 'autoScrollSpeed', 'showDuaTransliteration',
-          'bookmarkedDuaIds', 'bookmarkedTazkiyahIds', 'fastingLocation',
+          'bookmarkedDuaIds', 'bookmarkedTazkiyahIds', 'bookmarkedAsmaIds',
+          'memorizedAsmaIds', 'fastingLocation',
           'fastingMethod', 'fastingTimeFormat', 'hijriOffsetDays',
           'hijriOffsetMode', 'dailyGoalMinutes', 'dismissedFeaturedCardIds',
           'userModifiedAt'
@@ -687,6 +688,8 @@ service cloud.firestore {
         s.showDuaTransliteration is bool &&
         isListInRange(s.bookmarkedDuaIds, 0, 1000) &&
         isOptionalListInRange(s, 'bookmarkedTazkiyahIds', 0, 1000) &&
+        isOptionalListInRange(s, 'bookmarkedAsmaIds', 0, 120) &&
+        isOptionalListInRange(s, 'memorizedAsmaIds', 0, 120) &&
         isValidFastingLocation(s.fastingLocation) &&
         s.fastingMethod in ['karachi', 'mwl', 'umm_al_qura', 'isna', 'egyptian'] &&
         s.fastingTimeFormat in ['12h', '24h'] &&

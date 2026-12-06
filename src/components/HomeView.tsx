@@ -11,10 +11,11 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
+import { getDailyAsmaName } from '../data/asmaUlHusna';
 import type { DuaItem } from '../data/duas';
 import { SURAH_MAP } from '../data/surahs';
 import { getDailyTazkiyahPair } from '../data/tazkiyahGuide';
-import type { TazkiyahTabRoute } from '../router';
+import type { AsmaTabRoute, TazkiyahTabRoute } from '../router';
 import {
   db,
   getCompletedItemIndexes,
@@ -77,6 +78,10 @@ interface HomeViewProps {
     tab?: TazkiyahTabRoute;
     focusItemId?: string;
   }) => void;
+  onOpenAsma: (options?: {
+    tab?: AsmaTabRoute;
+    focusId?: string;
+  }) => void;
   onOpenQazaSetup: () => void;
   onOpenQazaRoutine: () => void;
   onGoToRoutines?: () => void;
@@ -97,6 +102,7 @@ export function HomeView({
   onOpenStats,
   onOpenFastingSchedule,
   onOpenTazkiyah,
+  onOpenAsma,
   onOpenQazaSetup,
   onOpenQazaRoutine,
 }: HomeViewProps) {
@@ -214,6 +220,11 @@ export function HomeView({
     () =>
       getDailyTazkiyahPair(clock.islamicDayKey, tazkiyahVirtues, tazkiyahSins),
     [clock.islamicDayKey, tazkiyahVirtues, tazkiyahSins]
+  );
+
+  const dailyAsma = useMemo(
+    () => getDailyAsmaName(clock.islamicDayKey),
+    [clock.islamicDayKey]
   );
 
   const todayFormatted = new Intl.DateTimeFormat('bn-BD', {
@@ -648,6 +659,60 @@ export function HomeView({
           onOpenQazaSetup={onOpenQazaSetup}
           onOpenQazaRoutine={onOpenQazaRoutine}
         />
+
+        {/* Daily Name of Allah (Asma-ul-Husna) — Plain Open Editorial */}
+        <section className="space-y-3 sm:space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-base sm:text-sm font-semibold">আজকের নাম</h2>
+            <button
+              type="button"
+              onClick={() => onOpenAsma()}
+              className="inline-flex items-center gap-0.5 min-h-[38px] sm:min-h-0 py-1 sm:py-0 text-[13px] sm:text-xs font-medium cursor-pointer transition-opacity active:opacity-70"
+              style={{ color: 'var(--accent)' }}
+            >
+              <span>সব ৯৯ নাম</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onOpenAsma({ focusId: dailyAsma.id })}
+            className="w-full py-3.5 sm:py-3 text-left flex items-center justify-between gap-4 border-y transition-opacity active:opacity-75 cursor-pointer group"
+            style={{ borderColor: 'var(--border-subtle)' }}
+          >
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-[16px] sm:text-[15px] font-semibold leading-snug">
+                  {dailyAsma.transliterationBn}
+                </span>
+                <Badge variant="surface" size="sm" className="tabular-nums">
+                  {toBanglaDigits(dailyAsma.order)}/৯৯
+                </Badge>
+              </div>
+              <p
+                className="text-sm sm:text-[13px] leading-snug"
+                style={{ color: 'var(--text-secondary)' }}
+              >
+                {dailyAsma.meaningBn}
+              </p>
+            </div>
+            <div className="flex items-center gap-2.5 shrink-0">
+              <span
+                dir="rtl"
+                lang="ar"
+                className="font-indopak text-[26px] sm:text-2xl leading-none"
+                style={{ color: 'var(--accent)' }}
+              >
+                {normalizeIndoPakText(dailyAsma.arabic)}
+              </span>
+              <ChevronRight
+                className="w-4 h-4 shrink-0 transition-transform group-hover:translate-x-0.5"
+                style={{ color: 'var(--text-muted)' }}
+              />
+            </div>
+          </button>
+        </section>
 
         {/* Daily Tazkiyah Reflection Card (1 Noble Quality + 1 Major Sin Warning) */}
         <section className="space-y-3 sm:space-y-2.5">

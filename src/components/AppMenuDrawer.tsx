@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  BookOpen,
   Calculator,
   CheckCircle2,
   ChevronRight,
@@ -31,6 +32,7 @@ interface AppMenuDrawerProps {
   onClose: () => void;
   onSelectProfile: (options?: { replaceHistory?: boolean }) => void;
   onSelectTazkiyah: (options?: { reuseOverlayHistory?: boolean }) => void;
+  onSelectAsma: (options?: { reuseOverlayHistory?: boolean }) => void;
   onSelectQaza: (options?: { reuseOverlayHistory?: boolean }) => void;
   onSelectSettings: (options?: { reuseOverlayHistory?: boolean }) => void;
 }
@@ -70,6 +72,7 @@ export function AppMenuDrawer({
   onClose,
   onSelectProfile,
   onSelectTazkiyah,
+  onSelectAsma,
   onSelectQaza,
   onSelectSettings,
 }: AppMenuDrawerProps) {
@@ -176,6 +179,13 @@ export function AppMenuDrawer({
     pushedHistoryRef.current = false;
     onClose();
     onSelectTazkiyah({ reuseOverlayHistory: hadHistory });
+  };
+
+  const handleNavigateAsma = () => {
+    const hadHistory = pushedHistoryRef.current;
+    pushedHistoryRef.current = false;
+    onClose();
+    onSelectAsma({ reuseOverlayHistory: hadHistory });
   };
 
   const handleNavigateQaza = () => {
@@ -335,6 +345,40 @@ export function AppMenuDrawer({
                     style={{ color: 'var(--text-secondary)' }}
                   >
                     উত্তম গুণাবলী ও কবীরা গুনাহের তালিকা
+                  </div>
+                </div>
+              </div>
+              <ChevronRight
+                className="w-4 h-4 shrink-0 transition-transform group-hover:translate-x-0.5"
+                style={{ color: 'var(--text-muted)' }}
+              />
+            </button>
+
+            <button
+              type="button"
+              onClick={handleNavigateAsma}
+              className="w-full rounded-2xl px-3.5 py-3.5 sm:py-3 flex items-center justify-between gap-3 text-left transition-colors active:scale-[0.99] cursor-pointer group"
+              style={{ backgroundColor: 'transparent' }}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <span
+                  className="w-9 h-9 rounded-full flex items-center justify-center shrink-0"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    color: 'var(--accent)',
+                  }}
+                >
+                  <BookOpen className="w-4 h-4" />
+                </span>
+                <div className="min-w-0">
+                  <div className="text-[15px] sm:text-sm font-semibold leading-tight">
+                    আল্লাহর ৯৯ নাম
+                  </div>
+                  <div
+                    className="text-[13px] sm:text-[11px] truncate mt-0.5"
+                    style={{ color: 'var(--text-secondary)' }}
+                  >
+                    আসমাউল হুসনা, অর্থ, ব্যাখ্যা ও জিকির
                   </div>
                 </div>
               </div>

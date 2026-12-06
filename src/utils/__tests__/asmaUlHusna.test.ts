@@ -6,6 +6,8 @@ import {
   searchAsmaNames,
 } from '../../data/asmaUlHusna';
 import { SURAH_MAP } from '../../data/surahs';
+import { searchAppActions } from '../searchEngine';
+import { computeTopBreakdowns } from '../stats';
 
 describe('ASMA_UL_HUSNA dataset & helpers', () => {
   it('contains all 99 unique, ordered names with complete Bangla & Arabic fields', () => {
@@ -63,5 +65,37 @@ describe('ASMA_UL_HUSNA dataset & helpers', () => {
 
     const byArabic = searchAsmaNames('الرحمن');
     expect(byArabic.some((x) => x.id === 'asma-1')).toBe(true);
+  });
+
+  it('exposes Asma-ul-Husna and Qaza as Global Search App Quick Actions', () => {
+    const asmaActions = searchAppActions('আল্লাহর ৯৯ নাম');
+    expect(asmaActions.some((a) => a.id === 'asma')).toBe(true);
+
+    const asmaEn = searchAppActions('99 names');
+    expect(asmaEn.some((a) => a.id === 'asma')).toBe(true);
+
+    const qazaActions = searchAppActions('কাজা নামাজ');
+    expect(qazaActions.some((a) => a.id === 'qaza')).toBe(true);
+  });
+
+  it('resolves Asma-ul-Husna dhikir IDs to readable Bangla names in Amal Statistics', () => {
+    const { topDuas } = computeTopBreakdowns(
+      [
+        {
+          date: '2026-12-06',
+          ayahsCount: 0,
+          dhikirCount: 33,
+          dhikirByDua: { 'asma-1': 33 },
+          duasCompleted: [],
+          routinesCompleted: [],
+          readingSeconds: 0,
+        },
+      ],
+      new Map()
+    );
+    expect(topDuas).toHaveLength(1);
+    expect(topDuas[0].duaId).toBe('asma-1');
+    expect(topDuas[0].titleBangla).toContain('ইয়া রাহমান');
+    expect(topDuas[0].titleBangla).not.toBe('দুআ ও জিকির');
   });
 });

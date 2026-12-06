@@ -127,12 +127,8 @@ export function App() {
 
   const latestHeartbeatMetaRef = useRef({
     isAdmin: route.type === 'admin',
-    theme: settings.theme,
+    theme: DEFAULT_SETTINGS.theme,
   });
-  latestHeartbeatMetaRef.current = {
-    isAdmin: route.type === 'admin',
-    theme: settings.theme,
-  };
 
   // Silent incremental delta sync from Firestore into IndexedDB (startup + reconnect)
   useEffect(() => {
@@ -315,6 +311,11 @@ export function App() {
     hijriOffsetMode: resolvedHijri.hijriOffsetMode,
     dailyGoalMinutes:
       rawSettings?.dailyGoalMinutes ?? DEFAULT_SETTINGS.dailyGoalMinutes,
+  };
+
+  latestHeartbeatMetaRef.current = {
+    isAdmin: route.type === 'admin',
+    theme: settings.theme,
   };
 
   const clock = useIslamicClock(settings);

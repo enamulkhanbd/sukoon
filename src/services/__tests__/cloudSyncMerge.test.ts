@@ -130,6 +130,25 @@ describe('cloudSyncMerge — smart-merge, tombstones & multi-account safety', ()
       preferLocalLists: true,
     });
     expect(afterLocalRemove.memorizedAsmaIds).toEqual(['asma-1']);
+
+    // Concurrent offline edit: Device A unmarks offline (T2=2000) while Device B updated another setting online (T3=5000).
+    // Device A's mergedModifiedAt must beat T3 so Device B does not resurrect the unmarked item on next sync.
+    const concurrentUnmark = mergeSettings({
+      localSettings: {
+        ...DEFAULT_SETTINGS,
+        memorizedAsmaIds: [],
+        userModifiedAt: 2000,
+      },
+      cloudSettings: {
+        theme: 'sky',
+        memorizedAsmaIds: ['asma-1'],
+        userModifiedAt: 5000,
+      },
+      localOfflineDownloaded: false,
+      preferLocalLists: true,
+    });
+    expect(concurrentUnmark.memorizedAsmaIds).toEqual([]);
+    expect(concurrentUnmark.userModifiedAt).toBe(5001);
   });
 
   it('never overwrites existing Cloud settings/bookmarks with fresh install defaults', () => {

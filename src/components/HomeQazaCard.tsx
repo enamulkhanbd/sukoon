@@ -6,12 +6,11 @@ import {
   Check,
   ChevronRight,
   Sparkles,
-  X,
 } from 'lucide-react';
-import { db, updateQazaSettings } from '../db/database';
+import { db } from '../db/database';
 import { toBanglaDigits } from '../utils/formatters';
 import { computeQazaSummary } from '../utils/qaza';
-import { Badge, IconButton, ProgressBar } from './ui';
+import { Badge, ProgressBar } from './ui';
 
 interface HomeQazaCardProps {
   todayKey: string;
@@ -37,25 +36,11 @@ export function HomeQazaCard({
     return computeQazaSummary(profile, todayCompleted);
   }, [profile, todayCompleted]);
 
-  // Unconfigured state: calm dismissible setup CTA
+  // Unconfigured state: calm setup CTA
   if (!profile?.configured) {
-    if (profile?.setupDismissedOnHome) {
-      return null;
-    }
-
     return (
       <section className="space-y-3 sm:space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-base sm:text-sm font-semibold">কাজা নামাজ</h2>
-          <IconButton
-            variant="ghost"
-            label="লুকান"
-            onClick={() => void updateQazaSettings({ setupDismissedOnHome: true })}
-            className="-mr-1.5 sm:mr-0"
-          >
-            <X className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-          </IconButton>
-        </div>
+        <h2 className="text-base sm:text-sm font-semibold">কাজা নামাজ</h2>
         <div className="space-y-2">
           <p className="text-sm sm:text-xs leading-relaxed text-secondary">
             ৫ ওয়াক্ত ফরজ ও বিতর কাজা নামাজের হিসাব রাখুন এবং প্রতিদিন একটু একটু করে আদায় করুন।

@@ -146,16 +146,9 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Keep non-reader return destination up to date
+  // Keep base tab return destination up to date (ignore readers, routineDetail, and subviews)
   useEffect(() => {
-    if (
-      !isReaderRoute(route) &&
-      route.type !== 'ramadan' &&
-      route.type !== 'tazkiyah' &&
-      route.type !== 'asma' &&
-      route.type !== 'qaza' &&
-      route.type !== 'settings'
-    ) {
+    if (route.type === 'tab') {
       lastBaseRouteRef.current = route;
     }
   }, [route]);

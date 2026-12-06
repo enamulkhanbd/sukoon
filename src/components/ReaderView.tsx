@@ -38,7 +38,7 @@ import {
   TopBarIconButton,
 } from './NavigationChrome';
 import { BismillahHeader } from './BismillahHeader';
-import { Button, SegmentedControl } from './ui';
+import { Button, Input, SegmentedControl } from './ui';
 import { useToast } from './ToastProvider';
 
 interface ReaderViewProps {
@@ -853,18 +853,16 @@ export function ReaderView({
               {toBanglaDigits(activeRoutineItem?.endAyah ?? surahData.totalVerses)})
             </label>
             <div className="flex gap-2">
-              <input
+              <Input
                 type="number"
+                size="sm"
+                shape="compact"
                 min={activeRoutineItem?.startAyah ?? 1}
                 max={activeRoutineItem?.endAyah ?? surahData.totalVerses}
                 value={jumpAyahInput}
                 onChange={(e) => setJumpAyahInput(e.target.value)}
                 placeholder={`আয়াত নম্বর (বর্তমান: ${activeAyah})`}
-                className="flex-1 min-h-[44px] sm:min-h-0 px-3.5 py-2.5 sm:py-2 rounded-xl text-base sm:text-xs outline-none"
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  color: 'var(--text-primary)',
-                }}
+                className="flex-1 border-transparent"
               />
               <Button type="submit" variant="primary" shape="compact">
                 যান

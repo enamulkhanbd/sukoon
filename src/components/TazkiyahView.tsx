@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Bookmark, ChevronDown, Quote } from 'lucide-react';
+import { ArrowLeft, Bookmark, Quote } from 'lucide-react';
 import {
   TAZKIYAH_CATEGORY_MAP,
   TAZKIYAH_SIN_CATEGORIES,
@@ -21,7 +21,7 @@ import {
   UnderlineTabs,
   type UnderlineTabOption,
 } from './NavigationChrome';
-import { IconButton } from './ui';
+import { Accordion, EmptyState, IconButton } from './ui';
 
 interface TazkiyahViewProps {
   initialTab?: TazkiyahTabRoute;
@@ -379,96 +379,57 @@ export function TazkiyahView({
           <>
             {filteredCategories.length > 0 ? (
               <div>
-                {filteredCategories.map(({ category, items, totalCount }) => {
+                {filteredCategories.map(({ category, items, totalCount }, catIdx) => {
                   const isExpanded = trimmedQuery
                     ? true
                     : Boolean(openCategories[category.id]);
                   const isSin = category.section === 'sins';
 
                   return (
-                    <section
+                    <Accordion
                       key={category.id}
-                      className="border-b last:border-b-0"
-                      style={{ borderColor: 'var(--border-subtle)' }}
+                      divided={catIdx > 0}
+                      open={isExpanded}
+                      onToggle={() => toggleCategory(category.id)}
+                      title={
+                        <span className="inline-flex items-baseline gap-1.5 flex-wrap">
+                          <span
+                            className="text-[13px] sm:text-xs font-semibold tabular-nums"
+                            style={{
+                              color: isSin ? 'var(--danger)' : 'var(--accent)',
+                            }}
+                          >
+                            অধ্যায় {toBanglaDigits(category.order)} •
+                          </span>
+                          <span>{category.titleBangla}</span>
+                        </span>
+                      }
+                      subtitle={category.subtitleBangla}
+                      badge={
+                        <span
+                          className="text-xs sm:text-[11px] font-medium tabular-nums"
+                          style={{ color: 'var(--text-muted)' }}
+                        >
+                          {trimmedQuery
+                            ? `${toBanglaDigits(items.length)}/${toBanglaDigits(totalCount)}`
+                            : `${toBanglaDigits(totalCount)}টি`}
+                        </span>
+                      }
                     >
-                      <button
-                        type="button"
-                        onClick={() => toggleCategory(category.id)}
-                        aria-expanded={isExpanded}
-                        className="w-full py-3.5 transition-opacity active:opacity-75 cursor-pointer"
-                      >
-                        <div className="flex items-center justify-between gap-3 w-full">
-                          <div className="min-w-0 text-left space-y-0.5">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <span
-                                className="text-xs font-semibold tabular-nums"
-                                style={{
-                                  color: isSin
-                                    ? 'var(--danger)'
-                                    : 'var(--accent)',
-                                }}
-                              >
-                                অধ্যায় {toBanglaDigits(category.order)} •
-                              </span>
-                              <h2
-                                className="text-sm font-semibold leading-snug"
-                                style={{ color: 'var(--text-primary)' }}
-                              >
-                                {category.titleBangla}
-                              </h2>
-                            </div>
-                            <p
-                              className="text-[11px] leading-relaxed"
-                              style={{ color: 'var(--text-muted)' }}
-                            >
-                              {category.subtitleBangla}
-                            </p>
-                          </div>
-
-                          <div className="flex items-center gap-2 shrink-0">
-                            <span
-                              className="text-[11px] font-medium tabular-nums"
-                              style={{ color: 'var(--text-muted)' }}
-                            >
-                              {trimmedQuery
-                                ? `${toBanglaDigits(items.length)}/${toBanglaDigits(totalCount)}`
-                                : `${toBanglaDigits(totalCount)}টি`}
-                            </span>
-                            <ChevronDown
-                              className={`w-4 h-4 transition-transform duration-200 ${
-                                isExpanded ? 'rotate-180' : ''
-                              }`}
-                              style={{ color: 'var(--text-muted)' }}
-                            />
-                          </div>
-                        </div>
-                      </button>
-
-                      {isExpanded && (
-                        <div className="pb-2">
-                          {items.map((item, idx) =>
-                            renderEditorialRow(item, idx, {
-                              isLast: idx === items.length - 1,
-                            })
-                          )}
-                        </div>
+                      {items.map((item, idx) =>
+                        renderEditorialRow(item, idx, {
+                          isLast: idx === items.length - 1,
+                        })
                       )}
-                    </section>
+                    </Accordion>
                   );
                 })}
               </div>
             ) : (
-              <div className="py-12 text-center space-y-1.5">
-                <p
-                  className="text-sm font-medium"
-                  style={{ color: 'var(--text-secondary)' }}
-                >
-                  কোনো ফলাফল পাওয়া যায়নি
-                </p>
-                <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                  অন্য কোনো শব্দ দিয়ে খুঁজে দেখুন বা ট্যাব পরিবর্তন করুন।
-                </p>
-              </div>
+              <EmptyState
+                title="কোনো ফলাফল পাওয়া যায়নি"
+                description="অন্য কোনো শব্দ দিয়ে খুঁজে দেখুন বা ট্যাব পরিবর্তন করুন।"
+              />
             )}
 
             {/* Tirmidhi Hadith Quote at bottom of Major Sins tab */}

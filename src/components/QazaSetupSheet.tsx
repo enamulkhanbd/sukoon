@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Calculator, ChevronDown, ChevronUp, Edit3, Sparkles } from 'lucide-react';
+import { Calculator, Edit3, Sparkles } from 'lucide-react';
 import { saveQazaProfileSetup } from '../db/database';
 import { toBanglaDigits } from '../utils/formatters';
 import {
@@ -16,7 +16,7 @@ import {
   type QazaYearBasis,
 } from '../utils/qaza';
 import { useToast } from './ToastProvider';
-import { BottomSheet, Switch } from './ui';
+import { Accordion, BottomSheet, Switch } from './ui';
 
 interface QazaSetupSheetProps {
   open: boolean;
@@ -606,52 +606,43 @@ export function QazaSetupSheet({
 
       {/* Optional Per-Waqt Fine-Tuning */}
       {showCalculator && (
-        <div className="rounded-2xl border border-subtle overflow-hidden">
-          <button
-            type="button"
-            onClick={() => setManualExpanded((v) => !v)}
-            className="w-full min-h-[44px] sm:min-h-0 px-3.5 py-3 sm:py-2.5 flex items-center justify-between text-sm sm:text-xs font-medium cursor-pointer bg-surface"
-          >
-            <span>ওয়াক্ত অনুযায়ী আলাদা সংখ্যা এডিট করুন</span>
-            {manualExpanded ? (
-              <ChevronUp className="w-4 h-4" />
-            ) : (
-              <ChevronDown className="w-4 h-4" />
-            )}
-          </button>
-          {manualExpanded && (
-            <div className="p-3.5 space-y-2.5">
-              {manualOverrideActive && (
-                <div className="flex items-center justify-between text-[13px] sm:text-[11px]">
-                  <span className="text-muted">ম্যানুয়াল সংখ্যা চালু আছে</span>
-                  <button
-                    type="button"
-                    onClick={handleApplyCalculator}
-                    className="font-medium cursor-pointer text-accent"
-                  >
-                    ক্যালকুলেটর থেকে বসান
-                  </button>
-                </div>
-              )}
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                {activeWaqts.map((w) => (
-                  <label key={w.key} className="space-y-1">
-                    <span className="block text-[13px] sm:text-[11px] text-secondary">
-                      {w.labelBn} ({toBanglaDigits(w.rakat)})
-                    </span>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      value={String(effectiveCounts[w.key] ?? 0)}
-                      onChange={(e) => handleManualChange(w.key, e.target.value)}
-                      className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 sm:px-2.5 sm:py-1.5 rounded-lg text-base sm:text-xs font-semibold tabular-nums outline-none bg-surface text-primary border border-subtle"
-                    />
-                  </label>
-                ))}
+        <Accordion
+          variant="boxed"
+          title="ওয়াক্ত অনুযায়ী আলাদা সংখ্যা এডিট করুন"
+          open={manualExpanded}
+          onToggle={() => setManualExpanded((v) => !v)}
+        >
+          <div className="space-y-2.5">
+            {manualOverrideActive && (
+              <div className="flex items-center justify-between text-[13px] sm:text-[11px]">
+                <span className="text-muted">ম্যানুয়াল সংখ্যা চালু আছে</span>
+                <button
+                  type="button"
+                  onClick={handleApplyCalculator}
+                  className="font-medium cursor-pointer text-accent"
+                >
+                  ক্যালকুলেটর থেকে বসান
+                </button>
               </div>
+            )}
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {activeWaqts.map((w) => (
+                <label key={w.key} className="space-y-1">
+                  <span className="block text-[13px] sm:text-[11px] text-secondary">
+                    {w.labelBn} ({toBanglaDigits(w.rakat)})
+                  </span>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={String(effectiveCounts[w.key] ?? 0)}
+                    onChange={(e) => handleManualChange(w.key, e.target.value)}
+                    className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 sm:px-2.5 sm:py-1.5 rounded-lg text-base sm:text-xs font-semibold tabular-nums outline-none bg-surface text-primary border border-subtle"
+                  />
+                </label>
+              ))}
             </div>
-          )}
-        </div>
+          </div>
+        </Accordion>
       )}
 
       {/* Live Summary Preview */}

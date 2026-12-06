@@ -44,7 +44,7 @@ import {
 } from './NavigationChrome';
 import { TasbihCounterSheet } from './TasbihCounterSheet';
 import { useToast } from './ToastProvider';
-import { Button } from './ui';
+import { ConfirmDialog } from './ui';
 
 type ActiveCounterTarget =
   | { mode: 'single' }
@@ -1113,59 +1113,17 @@ export function DuaReaderView({
         />
       )}
 
-      {isCustomDua && confirmDeleteOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-[2px]"
-          style={{ backgroundColor: 'var(--backdrop-scrim)' }}
-          onClick={() => !deletingCustom && setConfirmDeleteOpen(false)}
-        >
-          <div
-            role="alertdialog"
-            aria-modal="true"
-            aria-labelledby="delete-custom-dua-title"
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-3xl p-5 border space-y-4 shadow-xl"
-            style={{
-              backgroundColor: 'var(--bg-elevated)',
-              borderColor: 'var(--border-subtle)',
-            }}
-          >
-            <div className="space-y-1.5">
-              <h2
-                id="delete-custom-dua-title"
-                className="text-base font-semibold"
-              >
-                দুআটি মুছে ফেলবেন?
-              </h2>
-              <p
-                className="text-sm sm:text-xs leading-relaxed"
-                style={{ color: 'var(--text-secondary)' }}
-              >
-                “{dua.titleBangla}” আপনার “আমার দুআ” তালিকা থেকে স্থায়ীভাবে মুছে যাবে।
-              </p>
-            </div>
-            <div className="flex items-center gap-2.5 pt-1">
-              <Button
-                variant="subtle"
-                size="lg"
-                disabled={deletingCustom}
-                onClick={() => setConfirmDeleteOpen(false)}
-                className="flex-1"
-              >
-                বাতিল
-              </Button>
-              <Button
-                variant="danger"
-                size="lg"
-                disabled={deletingCustom}
-                onClick={() => void handleConfirmDeleteCustomDua()}
-                className="flex-1"
-              >
-                {deletingCustom ? 'মুছে ফেলা হচ্ছে...' : 'হ্যাঁ, মুছুন'}
-              </Button>
-            </div>
-          </div>
-        </div>
+      {isCustomDua && (
+        <ConfirmDialog
+          open={confirmDeleteOpen}
+          title="দুআটি মুছে ফেলবেন?"
+          description={`“${dua.titleBangla}” আপনার “আমার দুআ” তালিকা থেকে স্থায়ীভাবে মুছে যাবে।`}
+          confirmLabel="হ্যাঁ, মুছুন"
+          busy={deletingCustom}
+          busyLabel="মুছে ফেলা হচ্ছে..."
+          onConfirm={handleConfirmDeleteCustomDua}
+          onCancel={() => setConfirmDeleteOpen(false)}
+        />
       )}
     </div>
   );

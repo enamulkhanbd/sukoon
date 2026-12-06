@@ -18,7 +18,7 @@ import {
 } from './NavigationChrome';
 import { StatsDashboard } from './StatsDashboard';
 import { useToast } from './ToastProvider';
-import { PillButton } from './ui';
+import { Badge, PillButton, Surface } from './ui';
 
 export type ProfileSection = 'stats' | 'ramadan';
 
@@ -104,13 +104,7 @@ export function ProfileView({
       {/* Main Editorial Canvas */}
       <main className="max-w-2xl mx-auto px-5 pt-5 space-y-5">
         {/* Elevated Daily Quran Recitation Goal Card */}
-        <section
-          className="rounded-2xl p-4 border space-y-2.5"
-          style={{
-            backgroundColor: 'var(--bg-elevated)',
-            borderColor: 'var(--border-subtle)',
-          }}
-        >
+        <Surface variant="elevated" bordered className="space-y-2.5">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
               <Target
@@ -121,16 +115,10 @@ export function ProfileView({
                 <div className="flex items-center gap-1.5 flex-wrap text-sm sm:text-xs font-medium">
                   <span>দৈনিক কুরআন তিলাওয়াত লক্ষ্য</span>
                   {goalCompleted && (
-                    <span
-                      className="inline-flex items-center gap-0.5 text-xs sm:text-[11px] font-medium px-2 py-0.5 sm:px-1.5 rounded-full"
-                      style={{
-                        backgroundColor: 'var(--accent-soft)',
-                        color: 'var(--accent)',
-                      }}
-                    >
+                    <Badge variant="accent" className="gap-0.5">
                       <Check className="w-3 h-3 sm:w-2.5 sm:h-2.5 stroke-[3]" />
                       সম্পন্ন
-                    </span>
+                    </Badge>
                   )}
                 </div>
                 <p
@@ -171,7 +159,7 @@ export function ProfileView({
               />
             </div>
           )}
-        </section>
+        </Surface>
 
         <StatsDashboard settings={settings} onOpenQaza={onOpenQaza} />
       </main>

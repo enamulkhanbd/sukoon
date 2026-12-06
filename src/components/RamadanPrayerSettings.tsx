@@ -40,7 +40,7 @@ import {
 } from '../utils/locationResolver';
 import { useBottomSheet } from './NavigationChrome';
 import { useToast } from './ToastProvider';
-import { Button, IconButton, SegmentedControl } from './ui';
+import { Button, Chip, IconButton, SegmentedControl } from './ui';
 
 interface LocationPickerSheetProps {
   open: boolean;
@@ -507,31 +507,21 @@ export function RamadanPrayerSettings({
           </span>
         </div>
         <div className="flex flex-wrap gap-2 sm:gap-1.5">
-          {FASTING_CALCULATION_METHODS.map((method) => {
-            const active = fastingMethod === method.id;
-            return (
-              <button
-                key={method.id}
-                type="button"
-                aria-pressed={active}
-                onClick={async () => {
-                  await onUpdateSettings({
-                    fastingMethod: method.id as FastingCalculationMethod,
-                  });
-                  toast.info(`সময়সূচি পদ্ধতি: ${method.labelBn}`);
-                }}
-                className="min-h-[40px] sm:min-h-0 px-3.5 py-2 sm:px-3 sm:py-1.5 rounded-full text-[13px] sm:text-xs font-medium transition-colors cursor-pointer"
-                style={{
-                  backgroundColor: active
-                    ? 'var(--accent)'
-                    : 'color-mix(in srgb, var(--text-primary) 5%, transparent)',
-                  color: active ? 'var(--accent-text)' : 'var(--text-secondary)',
-                }}
-              >
-                {method.labelBn}
-              </button>
-            );
-          })}
+          {FASTING_CALCULATION_METHODS.map((method) => (
+            <Chip
+              key={method.id}
+              surface="tint"
+              selected={fastingMethod === method.id}
+              onClick={async () => {
+                await onUpdateSettings({
+                  fastingMethod: method.id as FastingCalculationMethod,
+                });
+                toast.info(`সময়সূচি পদ্ধতি: ${method.labelBn}`);
+              }}
+            >
+              {method.labelBn}
+            </Chip>
+          ))}
         </div>
       </div>
 

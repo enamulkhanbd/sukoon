@@ -2,6 +2,7 @@ import { ChevronRight } from 'lucide-react';
 import { SURAH_MAP } from '../data/surahs';
 import type { GlobalLastRead } from '../db/database';
 import { toBanglaDigits } from '../utils/formatters';
+import { ProgressBar, Surface } from './ui';
 
 interface LastReadSurahCardProps {
   lastRead: GlobalLastRead;
@@ -28,19 +29,11 @@ export function LastReadSurahCard({
   };
 
   return (
-    <section
-      role="button"
-      tabIndex={0}
-      aria-label={`${surah.nameBangla} তিলাওয়াত চালু করুন`}
+    <Surface
+      variant="surface"
       onClick={handleOpen}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          handleOpen();
-        }
-      }}
-      className="rounded-2xl px-5 py-4 space-y-3.5 transition-opacity active:opacity-85 cursor-pointer group"
-      style={{ backgroundColor: 'var(--bg-surface)' }}
+      ariaLabel={`${surah.nameBangla} তিলাওয়াত চালু করুন`}
+      className="px-5 py-4 space-y-3.5"
     >
       {/* Top row: Calligraphic Surah glyph left + Ayah resume cue right (Quran.com editorial layout) */}
       <div className="flex items-start justify-between gap-4">
@@ -76,22 +69,8 @@ export function LastReadSurahCard({
           </p>
         </div>
 
-        <div
-          className="h-[3px] w-full rounded-full overflow-hidden"
-          style={{
-            backgroundColor:
-              'color-mix(in srgb, var(--text-primary) 10%, transparent)',
-          }}
-        >
-          <div
-            className="h-full rounded-full transition-all duration-300"
-            style={{
-              width: `${progressPercent}%`,
-              backgroundColor: 'var(--accent)',
-            }}
-          />
-        </div>
+        <ProgressBar value={progressPercent} />
       </div>
-    </section>
+    </Surface>
   );
 }

@@ -58,7 +58,7 @@ import { HomeQazaCard } from './HomeQazaCard';
 import { LastReadSurahCard } from './LastReadSurahCard';
 import { TwoLineMenuButton } from './NavigationChrome';
 import { SukoonLogo } from './SukoonLogo';
-import { IconButton, PillButton } from './ui';
+import { Badge, IconButton, PillButton } from './ui';
 
 interface HomeViewProps {
   settings: Settings;
@@ -506,18 +506,12 @@ export function HomeView({
           <div className="flex items-center gap-2">
             <h2 className="text-base sm:text-sm font-semibold">আজকের আমল</h2>
             {streaks.currentStreak > 0 && (
-              <span
-                className="inline-flex items-center justify-center gap-1 text-xs sm:text-[11px] leading-none font-medium px-2.5 py-1 rounded-full tabular-nums"
-                style={{
-                  backgroundColor: 'var(--gold-soft)',
-                  color: 'var(--gold)',
-                }}
-              >
+              <Badge variant="gold" className="leading-none py-1">
                 <Flame className="w-3 h-3 shrink-0" />
                 <span className="translate-y-[1px]">
                   টানা {toBanglaDigits(streaks.currentStreak)} দিন
                 </span>
-              </span>
+              </Badge>
             )}
           </div>
 
@@ -604,16 +598,10 @@ export function HomeView({
                     </strong>
                   </span>
                   {goalCompleted && (
-                    <span
-                      className="inline-flex items-center gap-0.5 text-xs sm:text-[11px] font-medium px-2 py-0.5 sm:px-1.5 rounded-full shrink-0"
-                      style={{
-                        backgroundColor: 'var(--accent-soft)',
-                        color: 'var(--accent)',
-                      }}
-                    >
+                    <Badge variant="accent" className="gap-0.5">
                       <Check className="w-2.5 h-2.5 stroke-[3]" />
                       সম্পন্ন
-                    </span>
+                    </Badge>
                   )}
                 </span>
               </div>

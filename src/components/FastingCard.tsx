@@ -15,6 +15,7 @@ import {
   isGenericLocationName,
   resolveLocationNameBn,
 } from '../utils/locationResolver';
+import { Badge, Divider, Surface } from './ui';
 
 interface FastingCardProps {
   now: Date;
@@ -127,28 +128,17 @@ export function FastingCard({
     : location.nameBn;
 
   return (
-    <section
-      role="button"
-      tabIndex={0}
-      aria-label={
+    <Surface
+      variant="elevated"
+      bordered
+      padding="sm"
+      onClick={onOpenSchedule}
+      ariaLabel={
         isFastingDay
           ? 'আজকের তারিখ, সাহরি, ইফতার ও পূর্ণ মাসিক রোজার সময়সূচি দেখুন'
           : 'আজকের তারিখ ও পূর্ণ মাসিক রোজার সময়সূচি দেখুন'
       }
-      onClick={onOpenSchedule}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          onOpenSchedule();
-        }
-      }}
-      className={`rounded-2xl px-4 py-4 sm:py-3.5 border transition-opacity active:opacity-80 cursor-pointer group ${
-        isFastingDay ? 'space-y-3.5 sm:space-y-3' : ''
-      }`}
-      style={{
-        backgroundColor: 'var(--bg-elevated)',
-        borderColor: 'var(--border-subtle)',
-      }}
+      className={isFastingDay ? 'space-y-3.5 sm:space-y-3' : ''}
     >
       {/* Top Row: Dates on Left, Place Name + Optional Pill & Chevron on Right */}
       <div className="flex items-center justify-between gap-3">
@@ -176,27 +166,15 @@ export function FastingCard({
         <div className="flex items-center gap-2 shrink-0">
           <div className="flex flex-col items-end gap-1.5 sm:gap-1 min-w-0">
             {isRamadan ? (
-              <span
-                className="inline-flex items-center gap-1 text-xs sm:text-[11px] font-medium px-2.5 py-1 sm:px-2 sm:py-0.5 rounded-full"
-                style={{
-                  backgroundColor: 'var(--gold-soft)',
-                  color: 'var(--gold)',
-                }}
-              >
+              <Badge variant="gold" className="py-1 sm:py-0.5">
                 <Moon className="w-3 h-3 sm:w-2.5 sm:h-2.5" />
                 রমজান {toBanglaDigits(hijri.day)}
-              </span>
+              </Badge>
             ) : isFastingDay ? (
-              <span
-                className="inline-flex items-center gap-1 text-xs sm:text-[11px] font-medium px-2.5 py-1 sm:px-2 sm:py-0.5 rounded-full"
-                style={{
-                  backgroundColor: 'var(--accent-soft)',
-                  color: 'var(--accent)',
-                }}
-              >
+              <Badge variant="accent" className="py-1 sm:py-0.5">
                 <Sparkles className="w-3 h-3 sm:w-2.5 sm:h-2.5" />
                 {isMonthlyToday ? 'আইয়ামে বীজ' : 'সুন্নাহ রোজা'}
-              </span>
+              </Badge>
             ) : null}
             <span
               className="inline-flex items-center gap-1 text-[13px] sm:text-[11px] font-medium max-w-[150px] sm:max-w-[180px]"
@@ -215,14 +193,7 @@ export function FastingCard({
       {/* Sehri, Iftar & Live Countdown — shown only on Ramadan, Weekly Sunnah (Mon/Thu), or Ayyam al-Bid (13-15) */}
       {isFastingDay && (
         <>
-          <div
-            className="h-px w-full"
-            style={{
-              backgroundColor:
-                'color-mix(in srgb, var(--border-subtle) 70%, transparent)',
-            }}
-            aria-hidden="true"
-          />
+          <Divider variant="section" />
 
           <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
             <div className="text-center">
@@ -237,14 +208,7 @@ export function FastingCard({
               </div>
             </div>
 
-            <span
-              className="h-7 w-px"
-              style={{
-                backgroundColor:
-                  'color-mix(in srgb, var(--text-primary) 12%, transparent)',
-              }}
-              aria-hidden="true"
-            />
+            <Divider variant="vertical" />
 
             <div className="text-center">
               <div className="text-xs sm:text-[11px]" style={{ color: 'var(--text-muted)' }}>
@@ -294,6 +258,6 @@ export function FastingCard({
           </div>
         </>
       )}
-    </section>
+    </Surface>
   );
 }

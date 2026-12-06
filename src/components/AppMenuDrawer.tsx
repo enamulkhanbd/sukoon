@@ -23,7 +23,7 @@ import type { AppTab } from './BottomNav';
 import { TwoLineMenuButton } from './NavigationChrome';
 import { SukoonLogo } from './SukoonLogo';
 import { useToast } from './ToastProvider';
-import { Button } from './ui';
+import { Badge, Button } from './ui';
 
 interface AppMenuDrawerProps {
   open: boolean;
@@ -537,15 +537,9 @@ export function AppMenuDrawer({
                       <h3 className="text-sm sm:text-[13px] font-semibold leading-tight">
                         আপনার আমল সুরক্ষিত রাখুন
                       </h3>
-                      <span
-                        className="text-xs sm:text-[10px] font-medium px-2 py-0.5 rounded-full"
-                        style={{
-                          backgroundColor: 'var(--accent-soft)',
-                          color: 'var(--accent)',
-                        }}
-                      >
+                      <Badge variant="accent" size="sm">
                         ঐচ্ছিক
-                      </span>
+                      </Badge>
                     </div>
                     <p
                       className="text-[13px] sm:text-[11.5px] leading-relaxed"

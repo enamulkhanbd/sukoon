@@ -11,7 +11,7 @@ import {
 import { db, updateQazaSettings } from '../db/database';
 import { toBanglaDigits } from '../utils/formatters';
 import { computeQazaSummary } from '../utils/qaza';
-import { IconButton, ProgressBar } from './ui';
+import { Badge, IconButton, ProgressBar } from './ui';
 
 interface HomeQazaCardProps {
   todayKey: string;
@@ -97,10 +97,10 @@ export function HomeQazaCard({
         <div className="flex items-center gap-2 min-w-0">
           <h2 className="text-base sm:text-sm font-semibold">কাজা নামাজ</h2>
           {summary.todayCompleted > 0 && (
-            <span className="inline-flex items-center gap-1 text-xs sm:text-[11px] font-medium px-2.5 py-0.5 sm:px-2 rounded-full tabular-nums bg-accent-soft text-accent">
+            <Badge variant="accent">
               <Check className="w-3 h-3 stroke-[2.5]" />
               আজ {toBanglaDigits(summary.todayCompleted)}/{toBanglaDigits(summary.dailyTargetWaqt)}
-            </span>
+            </Badge>
           )}
         </div>
         <ChevronRight className="w-4 h-4 shrink-0 transition-transform group-hover:translate-x-0.5 text-muted" />

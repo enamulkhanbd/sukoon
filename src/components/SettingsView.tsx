@@ -46,7 +46,7 @@ import {
 } from './NavigationChrome';
 import { RamadanPrayerSettings } from './RamadanPrayerSettings';
 import { useToast } from './ToastProvider';
-import { Button, SegmentedControl, Switch } from './ui';
+import { Badge, Button, SegmentedControl, Switch } from './ui';
 
 interface SettingsViewProps {
   settings: Settings;
@@ -326,16 +326,10 @@ export function SettingsView({
               </p>
             </div>
             {cachedCount >= 114 && (
-              <span
-                className="inline-flex items-center gap-1 text-xs sm:text-[11px] font-medium px-2.5 py-1 rounded-full shrink-0"
-                style={{
-                  backgroundColor: 'var(--accent-soft)',
-                  color: 'var(--accent)',
-                }}
-              >
+              <Badge variant="accent" className="py-1">
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 সম্পূর্ণ অফলাইন
-              </span>
+              </Badge>
             )}
           </div>
 

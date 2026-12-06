@@ -18,6 +18,7 @@ import {
 } from '../utils/fasting';
 import { formatDateKey, MONTH_SHORT_BN } from '../utils/stats';
 import { TopBar, UnderlineTabs } from './NavigationChrome';
+import { Badge, Divider, Surface } from './ui';
 
 interface FastingScheduleViewProps {
   settings: Settings;
@@ -180,16 +181,10 @@ export function FastingScheduleView({
         title={`${schedule.hijriMonthNameBn} ${toBanglaDigits(schedule.hijriYear)} হি.`}
         titleBadge={
           schedule.isRamadan ? (
-            <span
-              className="inline-flex items-center gap-1 text-xs sm:text-[11px] font-medium px-2.5 py-0.5 sm:px-2 rounded-full shrink-0"
-              style={{
-                backgroundColor: 'var(--gold-soft)',
-                color: 'var(--gold)',
-              }}
-            >
+            <Badge variant="gold">
               <Moon className="w-3 h-3" />
               মাহে রমজান
-            </span>
+            </Badge>
           ) : undefined
         }
         subtitle={`${location.nameBn} • ${toBanglaDigits(schedule.days.length)} দিনের সময়সূচি`}
@@ -198,13 +193,7 @@ export function FastingScheduleView({
       <main className="max-w-2xl mx-auto px-5 pt-5 space-y-5">
         {/* Elevated Today's At-a-Glance Card (matches Surah suggestion & FastingCard) */}
         {todayEntry && (
-          <section
-            className="rounded-2xl px-4 py-4 sm:py-3.5 border space-y-3"
-            style={{
-              backgroundColor: 'var(--bg-elevated)',
-              borderColor: 'var(--border-subtle)',
-            }}
-          >
+          <Surface variant="elevated" bordered padding="sm" className="space-y-3">
             <div className="flex items-baseline justify-between gap-2">
               <div className="flex items-baseline gap-2 min-w-0">
                 <span
@@ -224,14 +213,7 @@ export function FastingScheduleView({
               </div>
             </div>
 
-            <div
-              className="h-px w-full"
-              style={{
-                backgroundColor:
-                  'color-mix(in srgb, var(--border-subtle) 70%, transparent)',
-              }}
-              aria-hidden="true"
-            />
+            <Divider variant="section" />
 
             <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-4">
               <div>
@@ -246,14 +228,7 @@ export function FastingScheduleView({
                 </div>
               </div>
 
-              <span
-                className="h-7 w-px"
-                style={{
-                  backgroundColor:
-                    'color-mix(in srgb, var(--text-primary) 12%, transparent)',
-                }}
-                aria-hidden="true"
-              />
+              <Divider variant="vertical" />
 
               <div>
                 <div
@@ -306,7 +281,7 @@ export function FastingScheduleView({
                 </div>
               </div>
             )}
-          </section>
+          </Surface>
         )}
 
         {/* Shared Underline Filter Tabs */}

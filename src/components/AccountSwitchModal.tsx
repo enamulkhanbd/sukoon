@@ -5,6 +5,7 @@ import {
   useCloudSyncState,
 } from '../services/cloudSyncService';
 import { useToast } from './ToastProvider';
+import { Button } from './ui';
 
 export function AccountSwitchModal() {
   const toast = useToast();
@@ -136,15 +137,15 @@ export function AccountSwitchModal() {
             </div>
           </button>
 
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            shape="compact"
+            fullWidth
             disabled={disabled}
             onClick={() => void handleChoose('cancel')}
-            className="w-full min-h-[44px] sm:min-h-0 py-3 sm:py-2.5 rounded-xl text-sm sm:text-xs font-medium text-center cursor-pointer disabled:opacity-60 transition-opacity active:opacity-75"
-            style={{ color: 'var(--text-secondary)' }}
           >
             বাতিল করুন (সাইন-আউট)
-          </button>
+          </Button>
         </div>
       </div>
     </div>

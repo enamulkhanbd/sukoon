@@ -28,7 +28,7 @@ import { searchCustomDuas, useCustomDuas } from '../services/customDuas';
 import { normalizeIndoPakText, toBanglaDigits } from '../utils/formatters';
 import { searchDuas } from '../utils/searchEngine';
 import { CustomDuaFormSheet } from './CustomDuaFormSheet';
-import { PillButton } from './ui';
+import { EmptyState, PillButton } from './ui';
 import {
   SoftSearchInput,
   TabHeader,
@@ -857,28 +857,11 @@ export function DuasView({
             )}
 
             {customDuaItems.length === 0 ? (
-              <div className="py-12 px-4 text-center space-y-4">
-                <span
-                  className="w-12 h-12 rounded-full mx-auto flex items-center justify-center"
-                  style={{
-                    backgroundColor: 'var(--accent-soft)',
-                    color: 'var(--accent)',
-                  }}
-                >
-                  <HeartHandshake className="w-5 h-5" />
-                </span>
-                <div className="space-y-1.5 max-w-xs mx-auto">
-                  <h2 className="text-base sm:text-sm font-semibold">
-                    এখনো কোনো ব্যক্তিগত দুআ যুক্ত করা হয়নি
-                  </h2>
-                  <p
-                    className="text-sm sm:text-xs leading-relaxed"
-                    style={{ color: 'var(--text-muted)' }}
-                  >
-                    আপনার নিজস্ব দুআ বা বাংলা মোনাজাত এখানে আলাদাভাবে সংরক্ষণ করুন। এগুলো কখনোই সিস্টেম দুআর সাথে মিশবে না।
-                  </p>
-                </div>
-                <div>
+              <EmptyState
+                icon={<HeartHandshake className="w-5 h-5" />}
+                title="এখনো কোনো ব্যক্তিগত দুআ যুক্ত করা হয়নি"
+                description="আপনার নিজস্ব দুআ বা বাংলা মোনাজাত এখানে আলাদাভাবে সংরক্ষণ করুন। এগুলো কখনোই সিস্টেম দুআর সাথে মিশবে না।"
+                action={
                   <PillButton
                     variant="primary"
                     onClick={() => setCreateSheetOpen(true)}
@@ -886,8 +869,8 @@ export function DuasView({
                     <Plus className="w-4 h-4" />
                     <span>নতুন দুআ যুক্ত করুন</span>
                   </PillButton>
-                </div>
-              </div>
+                }
+              />
             ) : matchingCustomDuas.length === 0 ? (
               <div
                 className="py-12 text-center text-xs space-y-1.5"

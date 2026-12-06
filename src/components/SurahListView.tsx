@@ -20,6 +20,7 @@ import {
   TwoLineMenuButton,
   UnderlineTabs,
 } from './NavigationChrome';
+import { Chip } from './ui';
 
 interface SurahListViewProps {
   settings: Settings;
@@ -546,45 +547,28 @@ export function SurahListView({
 
           {browseTab === 'surah' && allSurahTags.length > 0 && (
             <div className="flex items-center gap-2 sm:gap-1.5 overflow-x-auto pt-3 pb-1 no-scrollbar">
-              <button
-                type="button"
+              <Chip
+                size="sm"
+                surface="elevated"
+                bordered
+                selected={selectedTag === null}
                 onClick={() => setSelectedTag(null)}
-                className="min-h-[38px] sm:min-h-0 px-3.5 py-2 sm:px-3 sm:py-1 rounded-full text-[13px] sm:text-[11px] font-medium shrink-0 border transition-colors cursor-pointer"
-                style={{
-                  backgroundColor:
-                    selectedTag === null ? 'var(--accent)' : 'var(--bg-elevated)',
-                  borderColor:
-                    selectedTag === null ? 'var(--accent)' : 'var(--border-subtle)',
-                  color:
-                    selectedTag === null
-                      ? 'var(--accent-text)'
-                      : 'var(--text-secondary)',
-                }}
               >
                 সব সূরা
-              </button>
+              </Chip>
               {allSurahTags.map((tag) => {
                 const active = selectedTag === tag;
                 return (
-                  <button
+                  <Chip
                     key={tag}
-                    type="button"
+                    size="sm"
+                    surface="elevated"
+                    bordered
+                    selected={active}
                     onClick={() => setSelectedTag(active ? null : tag)}
-                    className="min-h-[38px] sm:min-h-0 px-3.5 py-2 sm:px-3 sm:py-1 rounded-full text-[13px] sm:text-[11px] font-medium shrink-0 border transition-colors cursor-pointer"
-                    style={{
-                      backgroundColor: active
-                        ? 'var(--accent)'
-                        : 'var(--bg-elevated)',
-                      borderColor: active
-                        ? 'var(--accent)'
-                        : 'var(--border-subtle)',
-                      color: active
-                        ? 'var(--accent-text)'
-                        : 'var(--text-secondary)',
-                    }}
                   >
                     {tag}
-                  </button>
+                  </Chip>
                 );
               })}
             </div>

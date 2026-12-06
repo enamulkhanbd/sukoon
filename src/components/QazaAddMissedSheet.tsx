@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Minus, Plus, PlusCircle } from 'lucide-react';
+import { Plus, PlusCircle } from 'lucide-react';
 import { addMissedQaza } from '../db/database';
 import { toBanglaDigits } from '../utils/formatters';
 import {
@@ -9,7 +9,7 @@ import {
   type QazaWaqtKey,
 } from '../utils/qaza';
 import { useToast } from './ToastProvider';
-import { BottomSheet, Button, IconButton } from './ui';
+import { BottomSheet, Button, Stepper } from './ui';
 
 interface QazaAddMissedSheetProps {
   open: boolean;
@@ -128,26 +128,13 @@ export function QazaAddMissedSheet({
                   {toBanglaDigits(w.rakat)} রাকাত
                 </div>
               </div>
-              <div className="flex items-center gap-2">
-                <IconButton
-                  variant="elevated"
-                  disabled={count === 0}
-                  onClick={() => adjust(w.key, -1)}
-                  label={`${w.labelBn} কমান`}
-                >
-                  <Minus className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-                </IconButton>
-                <span className="w-7 text-center text-base sm:text-sm font-bold tabular-nums">
-                  {toBanglaDigits(count)}
-                </span>
-                <IconButton
-                  variant="accent"
-                  onClick={() => adjust(w.key, 1)}
-                  label={`${w.labelBn} বাড়ান`}
-                >
-                  <Plus className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-                </IconButton>
-              </div>
+              <Stepper
+                value={count}
+                min={0}
+                onChange={(next) => adjust(w.key, next - count)}
+                decrementLabel={`${w.labelBn} কমান`}
+                incrementLabel={`${w.labelBn} বাড়ান`}
+              />
             </div>
           );
         })}

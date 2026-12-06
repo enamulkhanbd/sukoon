@@ -26,7 +26,7 @@ import {
 } from '../utils/qaza';
 import { QazaAddMissedSheet } from './QazaAddMissedSheet';
 import { useToast } from './ToastProvider';
-import { IconButton, PillButton, ProgressBar } from './ui';
+import { Badge, EmptyState, IconButton, PillButton, ProgressBar } from './ui';
 
 interface QazaRoutineTabProps {
   todayKey: string;
@@ -56,22 +56,19 @@ export function QazaRoutineTab({
 
   if (!profile?.configured || !summary) {
     return (
-      <div className="py-6 text-center space-y-4">
-        <div className="w-11 h-11 mx-auto rounded-full flex items-center justify-center bg-accent-soft text-accent">
-          <Calculator className="w-5 h-5" />
-        </div>
-        <div className="space-y-1.5">
-          <h2 className="text-sm font-semibold">কাজা নামাজ সেটআপ করুন</h2>
-          <p className="text-xs leading-relaxed max-w-xs mx-auto text-secondary">
-            বিগত ছুটে যাওয়া কাজা নামাজের হিসাব তৈরি করুন, তারপর প্রতিদিন এখান থেকেই সহজে আদায় চিহ্নিত করতে পারবেন।
-          </p>
-        </div>
-        <PillButton onClick={onOpenQazaDetails} className="px-5 py-2.5">
-          <Sparkles className="w-3.5 h-3.5" />
-          <span>হিসাব সেটআপ করুন</span>
-          <ArrowRight className="w-3.5 h-3.5" />
-        </PillButton>
-      </div>
+      <EmptyState
+        compact
+        icon={<Calculator className="w-5 h-5" />}
+        title="কাজা নামাজ সেটআপ করুন"
+        description="বিগত ছুটে যাওয়া কাজা নামাজের হিসাব তৈরি করুন, তারপর প্রতিদিন এখান থেকেই সহজে আদায় চিহ্নিত করতে পারবেন।"
+        action={
+          <PillButton onClick={onOpenQazaDetails}>
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>হিসাব সেটআপ করুন</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </PillButton>
+        }
+      />
     );
   }
 
@@ -189,10 +186,10 @@ export function QazaRoutineTab({
                     {toBanglaDigits(w.rakat)} রাকাত
                   </span>
                   {doneToday > 0 && (
-                    <span className="inline-flex items-center gap-0.5 px-2 py-0.5 sm:px-1.5 rounded-full text-xs sm:text-[10px] font-semibold tabular-nums bg-accent-soft text-accent">
+                    <Badge variant="accent" size="sm" className="gap-0.5 font-semibold">
                       <Check className="w-3 h-3 sm:w-2.5 sm:h-2.5 stroke-[3]" />
                       +{toBanglaDigits(doneToday)}
-                    </span>
+                    </Badge>
                   )}
                 </div>
                 <div className="text-sm sm:text-xs tabular-nums mt-0.5 text-secondary">

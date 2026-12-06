@@ -63,6 +63,7 @@ import {
 } from '../utils/formatters';
 import { searchDuas, searchSurahs } from '../utils/searchEngine';
 import { QazaRoutineTab } from './QazaRoutineTab';
+import { Button, Callout } from './ui';
 import {
   SoftSearchInput,
   TabHeader,
@@ -3110,15 +3111,9 @@ export function RoutinesView({
 
               {formError && (
                 <div className="w-full max-w-2xl mx-auto px-5 pb-2 shrink-0">
-                  <div
-                    className="px-3.5 py-2 rounded-xl text-xs font-medium"
-                    style={{
-                      color: 'var(--danger)',
-                      backgroundColor: 'var(--danger-soft)',
-                    }}
-                  >
+                  <Callout variant="danger" className="font-medium">
                     {formError}
-                  </div>
+                  </Callout>
                 </div>
               )}
 
@@ -3131,27 +3126,17 @@ export function RoutinesView({
                 }}
               >
                 <div className="max-w-2xl mx-auto px-5 py-3 flex gap-2.5">
-                  <button
-                    type="button"
+                  <Button
+                    variant="subtle"
+                    size="lg"
                     onClick={closeEditorModal}
-                    className="flex-1 min-h-[46px] sm:min-h-0 py-3 sm:py-2.5 rounded-2xl text-sm sm:text-xs font-medium transition-opacity active:opacity-80 cursor-pointer"
-                    style={{
-                      backgroundColor: 'var(--bg-surface)',
-                      color: 'var(--text-secondary)',
-                    }}
+                    className="flex-1"
                   >
                     বাতিল
-                  </button>
-                  <button
-                    type="submit"
-                    className="flex-1 min-h-[46px] sm:min-h-0 py-3 sm:py-2.5 rounded-2xl text-sm sm:text-xs font-medium transition-opacity active:opacity-85 cursor-pointer"
-                    style={{
-                      backgroundColor: 'var(--accent)',
-                      color: 'var(--accent-text)',
-                    }}
-                  >
+                  </Button>
+                  <Button type="submit" variant="primary" size="lg" className="flex-1">
                     সংরক্ষণ করুন
-                  </button>
+                  </Button>
                 </div>
               </div>
             </form>

@@ -45,7 +45,7 @@ export function ForbiddenPrayerNotice({
     <section
       role="status"
       aria-live="polite"
-      aria-label={`এখন নামাজ পড়া যাবে না — ${activeWindow.titleBn}, ${activeWindow.endFormatted} পর্যন্ত`}
+      aria-label={`এখন নামাজ পড়া যাবে না — ${activeWindow.titleBn}, ${activeWindow.startFormatted} থেকে ${activeWindow.endFormatted}`}
       className="rounded-xl px-3.5 py-2.5 space-y-2"
       style={{
         backgroundColor: 'var(--danger-soft)',
@@ -75,7 +75,8 @@ export function ForbiddenPrayerNotice({
               className="text-[11px] leading-snug truncate tabular-nums"
               style={{ color: 'var(--text-secondary)' }}
             >
-              {activeWindow.titleBn} • {activeWindow.endFormatted} পর্যন্ত
+              {activeWindow.titleBn} • {activeWindow.startFormatted} –{' '}
+              {activeWindow.endFormatted}
             </p>
           </div>
         </div>

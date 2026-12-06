@@ -44,6 +44,7 @@ import {
 } from './NavigationChrome';
 import { TasbihCounterSheet } from './TasbihCounterSheet';
 import { useToast } from './ToastProvider';
+import { Button } from './ui';
 
 type ActiveCounterTarget =
   | { mode: 'single' }
@@ -1144,30 +1145,24 @@ export function DuaReaderView({
               </p>
             </div>
             <div className="flex items-center gap-2.5 pt-1">
-              <button
-                type="button"
+              <Button
+                variant="subtle"
+                size="lg"
                 disabled={deletingCustom}
                 onClick={() => setConfirmDeleteOpen(false)}
-                className="flex-1 min-h-[46px] sm:min-h-0 py-3 sm:py-2.5 rounded-2xl text-sm sm:text-xs font-medium cursor-pointer transition-opacity active:opacity-80"
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  color: 'var(--text-secondary)',
-                }}
+                className="flex-1"
               >
                 বাতিল
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="danger"
+                size="lg"
                 disabled={deletingCustom}
                 onClick={() => void handleConfirmDeleteCustomDua()}
-                className="flex-1 min-h-[46px] sm:min-h-0 py-3 sm:py-2.5 rounded-2xl text-sm sm:text-xs font-semibold cursor-pointer transition-opacity active:opacity-85 disabled:opacity-60"
-                style={{
-                  backgroundColor: 'var(--danger)',
-                  color: '#ffffff',
-                }}
+                className="flex-1"
               >
                 {deletingCustom ? 'মুছে ফেলা হচ্ছে...' : 'হ্যাঁ, মুছুন'}
-              </button>
+              </Button>
             </div>
           </div>
         </div>

@@ -64,11 +64,14 @@ Sukoon uses a 3-tier token architecture across 3 themes (`paper`, `olive`, `sky`
 Reuse existing primitives from `src/components/ui/`, `src/components/NavigationChrome.tsx`, and `src/components/ToastProvider.tsx`:
 
 ### Editorial Primitives (`src/components/ui/index.ts`)
+- **`<Button variant="primary|soft|subtle|outline|ghost|danger|danger-soft" size="sm|md|lg" shape="pill|rounded|compact" fullWidth />`:** Universal action button with guaranteed mobile touch targets (`min-h-[40–46px]` on `< 640px`, compact at `sm:`).
+- **`<PillButton variant="primary|soft|subtle|danger" size="sm|md" />`:** Convenience wrapper over `Button` (`shape="pill"`).
+- **`<IconButton label variant="surface|tint|accent|soft|elevated|ghost" size="sm|md|lg" active />`:** Circular icon button with required accessible `label` and `36–40px` mobile touch target.
+- **`<SegmentedControl options value onChange size="sm|md" surface="tint|surface" />`:** Equal-width 2–5 option segmented button bar (`min-h-[40–44px]` on mobile).
 - **`<Section title badge rightAction divided />`:** Plain editorial section with optional top hairline divider (`sukoon-divider-top`).
 - **`<ListRow leading title subtitle trailing divided danger onClick />`:** Hairline-separated plain row (zero outer card box).
 - **`<ProgressBar value={0..100} />`:** Unified `3px` slim progress bar (`--progress-height`, `--progress-track`, `bg-accent`).
-- **`<PillButton variant="primary|soft|subtle|danger" size="sm|md" />`:** Standardized pill actions.
-- **`<Switch checked onChange ariaLabel />`:** Accessible token-aware toggle switch.
+- **`<Switch checked onChange ariaLabel />`:** Accessible token-aware toggle switch (`44px` mobile tap zone).
 - **`<BottomSheet open onClose title subtitle icon footer />`:** Standardized wrapper over `useBottomSheet` with drag handle, scrollable body, and sticky footer.
 
 ### Navigation & Feedback Chrome

@@ -38,6 +38,7 @@ import {
   TopBarIconButton,
 } from './NavigationChrome';
 import { BismillahHeader } from './BismillahHeader';
+import { Button, SegmentedControl } from './ui';
 import { useToast } from './ToastProvider';
 
 interface ReaderViewProps {
@@ -828,31 +829,20 @@ export function ReaderView({
         {/* Auto-Scroll Speed */}
         <div className="space-y-2.5">
           <label className="block text-sm sm:text-xs font-medium">অটো-স্ক্রল গতি</label>
-          <div
-            className="grid grid-cols-5 gap-1 p-1 rounded-2xl"
-            style={{ backgroundColor: 'var(--bg-surface)' }}
-          >
-            {AUTO_SCROLL_SPEEDS.map((sp) => {
-              const active = settings.autoScrollSpeed === sp.value;
-              return (
-                <button
-                  key={sp.value}
-                  type="button"
-                  onClick={() => {
-                    setAutoScrollPaused(false);
-                    onUpdateSettings({ autoScrollSpeed: sp.value });
-                  }}
-                  className="min-h-[40px] sm:min-h-0 py-2 sm:py-1.5 rounded-xl text-[13px] sm:text-xs font-medium transition-colors cursor-pointer"
-                  style={{
-                    backgroundColor: active ? 'var(--accent)' : 'transparent',
-                    color: active ? 'var(--accent-text)' : 'var(--text-secondary)',
-                  }}
-                >
-                  {sp.label}
-                </button>
-              );
-            })}
-          </div>
+          <SegmentedControl
+            size="sm"
+            surface="surface"
+            ariaLabel="অটো-স্ক্রল গতি"
+            value={settings.autoScrollSpeed}
+            options={AUTO_SCROLL_SPEEDS.map((sp) => ({
+              value: sp.value,
+              label: sp.label,
+            }))}
+            onChange={(speed) => {
+              setAutoScrollPaused(false);
+              onUpdateSettings({ autoScrollSpeed: speed });
+            }}
+          />
         </div>
 
         {/* Jump to Ayah */}
@@ -876,16 +866,9 @@ export function ReaderView({
                   color: 'var(--text-primary)',
                 }}
               />
-              <button
-                type="submit"
-                className="min-h-[44px] sm:min-h-0 px-5 py-2.5 sm:px-4 sm:py-2 rounded-xl text-sm sm:text-xs font-medium cursor-pointer transition-opacity active:opacity-85"
-                style={{
-                  backgroundColor: 'var(--accent)',
-                  color: 'var(--accent-text)',
-                }}
-              >
+              <Button type="submit" variant="primary" shape="compact">
                 যান
-              </button>
+              </Button>
             </div>
           </form>
         )}

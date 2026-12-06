@@ -26,6 +26,7 @@ import {
 } from '../db/database';
 import { toBanglaDigits } from '../utils/formatters';
 import { getThemeVariantMeta } from '../utils/themeRegistry';
+import { IconButton, SegmentedControl, Switch } from './ui';
 
 /**
  * Native-style bottom sheet controller: deterministic mount->paint slide up/down
@@ -192,21 +193,9 @@ export function TopBarIconButton({
   children,
 }: TopBarIconButtonProps) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={label}
-      title={label}
-      className="w-10 h-10 sm:w-9 sm:h-9 rounded-full flex items-center justify-center transition-colors active:scale-95 cursor-pointer shrink-0"
-      style={{
-        backgroundColor: active
-          ? 'var(--accent-soft)'
-          : 'color-mix(in srgb, var(--text-primary) 4.5%, transparent)',
-        color: active ? 'var(--accent)' : 'var(--text-secondary)',
-      }}
-    >
+    <IconButton variant="tint" size="lg" label={label} active={active} onClick={onClick}>
       {children}
-    </button>
+    </IconButton>
   );
 }
 
@@ -461,20 +450,9 @@ export function TopBar({
       } safe-top`}
     >
       <div className="max-w-2xl mx-auto px-5 py-2.5 flex items-center gap-3 min-h-[3.5rem]">
-        <button
-          type="button"
-          onClick={onBack}
-          aria-label={backLabel}
-          title={backLabel}
-          className="w-10 h-10 sm:w-9 sm:h-9 rounded-full flex items-center justify-center transition-colors active:scale-95 cursor-pointer shrink-0"
-          style={{
-            backgroundColor:
-              'color-mix(in srgb, var(--text-primary) 4.5%, transparent)',
-            color: 'var(--text-secondary)',
-          }}
-        >
+        <IconButton variant="tint" size="lg" label={backLabel} onClick={onBack}>
           <ArrowLeft className="w-4 h-4" />
-        </button>
+        </IconButton>
 
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1.5 min-w-0">
@@ -519,37 +497,27 @@ interface ModePickerProps {
 /** Clean 2-segment Light / Dark mode selector shared across Settings and Reader sheets. */
 export function ModePicker({ value, onSelect }: ModePickerProps) {
   return (
-    <div
-      className="grid grid-cols-2 gap-1 p-1 rounded-2xl"
-      style={{
-        backgroundColor:
-          'color-mix(in srgb, var(--text-primary) 5%, transparent)',
-      }}
-    >
-      {COLOR_MODE_OPTIONS.map((m) => {
-        const active = value === m.id;
-        return (
-          <button
-            key={m.id}
-            type="button"
-            onClick={() => onSelect(m.id, m.label)}
-            aria-pressed={active}
-            className="flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-0 py-2.5 sm:py-2 px-3 rounded-xl text-sm sm:text-xs font-medium whitespace-nowrap transition-colors cursor-pointer active:scale-[0.98]"
-            style={{
-              backgroundColor: active ? 'var(--accent)' : 'transparent',
-              color: active ? 'var(--accent-text)' : 'var(--text-secondary)',
-            }}
-          >
+    <SegmentedControl
+      ariaLabel="মোড"
+      value={value}
+      options={COLOR_MODE_OPTIONS.map((m) => ({
+        value: m.id,
+        label: (
+          <>
             {m.id === 'light' ? (
               <Sun className="w-3.5 h-3.5 shrink-0" />
             ) : (
               <Moon className="w-3.5 h-3.5 shrink-0" />
             )}
             <span>{m.label}</span>
-          </button>
-        );
-      })}
-    </div>
+          </>
+        ),
+      }))}
+      onChange={(modeId) => {
+        const opt = COLOR_MODE_OPTIONS.find((m) => m.id === modeId);
+        onSelect(modeId, opt?.label ?? modeId);
+      }}
+    />
   );
 }
 
@@ -938,18 +906,9 @@ export function ReaderQuickSettingsSheet({
               <SlidersHorizontal className="w-4 h-4" style={{ color: 'var(--accent)' }} />
               <h2 className="font-semibold text-base">পাঠ সেটিংস</h2>
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="বন্ধ করুন"
-              className="w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center cursor-pointer transition-colors active:scale-95"
-              style={{
-                backgroundColor: 'var(--bg-surface)',
-                color: 'var(--text-secondary)',
-              }}
-            >
+            <IconButton label="বন্ধ করুন" onClick={onClose}>
               <X className="w-[18px] h-[18px] sm:w-4 sm:h-4" />
-            </button>
+            </IconButton>
           </div>
         </div>
 
@@ -998,31 +957,13 @@ export function ReaderQuickSettingsSheet({
               </div>
             </div>
           </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={settings.keepScreenAwake}
-            onClick={() =>
+          <Switch
+            checked={settings.keepScreenAwake}
+            ariaLabel="স্ক্রিন চালু রাখুন"
+            onChange={() =>
               onUpdateSettings({ keepScreenAwake: !settings.keepScreenAwake })
             }
-            className="w-11 h-6 rounded-full p-0.5 transition-colors cursor-pointer shrink-0"
-            style={{
-              backgroundColor: settings.keepScreenAwake
-                ? 'var(--accent)'
-                : 'color-mix(in srgb, var(--text-primary) 16%, transparent)',
-            }}
-          >
-            <span
-              className={`block w-5 h-5 rounded-full transition-transform ${
-                settings.keepScreenAwake ? 'translate-x-5' : 'translate-x-0'
-              }`}
-              style={{
-                backgroundColor: settings.keepScreenAwake
-                  ? 'var(--accent-text)'
-                  : 'var(--bg-elevated)',
-              }}
-            />
-          </button>
+          />
         </div>
 
         {children}

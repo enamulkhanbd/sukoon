@@ -21,6 +21,7 @@ import {
   UnderlineTabs,
   type UnderlineTabOption,
 } from './NavigationChrome';
+import { IconButton } from './ui';
 
 interface TazkiyahViewProps {
   initialTab?: TazkiyahTabRoute;
@@ -328,20 +329,15 @@ export function TazkiyahView({
         <div className="max-w-2xl mx-auto px-5 pt-5 pb-6 space-y-4">
           <header className="space-y-1">
             <div className="flex items-center gap-3">
-              <button
-                type="button"
+              <IconButton
+                variant="tint"
+                size="lg"
+                label="ফিরে যান"
                 onClick={onBack}
-                aria-label="ফিরে যান"
-                title="ফিরে যান"
-                className="w-10 h-10 sm:w-9 sm:h-9 rounded-full flex items-center justify-center transition-colors active:scale-95 cursor-pointer shrink-0 -ml-1"
-                style={{
-                  backgroundColor:
-                    'color-mix(in srgb, var(--text-primary) 5%, transparent)',
-                  color: 'var(--text-primary)',
-                }}
+                className="-ml-1 text-primary"
               >
                 <ArrowLeft className="w-[18px] h-[18px]" strokeWidth={2} />
-              </button>
+              </IconButton>
               <div className="min-w-0">
                 <h1 className="text-2xl font-semibold leading-tight truncate">
                   আত্মশুদ্ধি গাইড

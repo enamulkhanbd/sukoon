@@ -9,7 +9,7 @@ import {
   type QazaWaqtKey,
 } from '../utils/qaza';
 import { useToast } from './ToastProvider';
-import { BottomSheet } from './ui';
+import { BottomSheet, Button, IconButton } from './ui';
 
 interface QazaAddMissedSheetProps {
   open: boolean;
@@ -81,35 +81,35 @@ export function QazaAddMissedSheet({
       maxWidthClass="max-w-md"
       footer={
         <>
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex-1 min-h-[46px] sm:min-h-0 py-3 sm:py-2.5 rounded-xl text-sm sm:text-xs font-semibold cursor-pointer bg-surface text-secondary"
-          >
+          <Button variant="subtle" size="lg" shape="compact" onClick={onClose} className="flex-1 font-semibold">
             বাতিল
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="primary"
+            size="lg"
+            shape="compact"
             disabled={saving || totalSelected <= 0}
             onClick={() => void handleSave()}
-            className="flex-[2] min-h-[46px] sm:min-h-0 py-3 sm:py-2.5 rounded-xl text-sm sm:text-xs font-semibold cursor-pointer disabled:opacity-50 bg-accent text-accent-text"
+            className="flex-[2]"
           >
             {totalSelected > 0
               ? `${toBanglaDigits(totalSelected)} ওয়াক্ত যোগ করুন`
               : 'ওয়াক্ত বেছে নিন'}
-          </button>
+          </Button>
         </>
       }
     >
       <div className="flex justify-end">
-        <button
-          type="button"
+        <Button
+          variant="outline"
+          size="sm"
+          shape="pill"
           onClick={addFullDay}
-          className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 px-3.5 py-2 sm:px-3 sm:py-1.5 rounded-full text-[13px] sm:text-[11px] font-semibold cursor-pointer transition-opacity active:opacity-75 bg-surface text-primary border border-subtle"
+          className="bg-surface font-semibold"
         >
           <Plus className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
           পুরো ১ দিন যোগ (+{toBanglaDigits(activeWaqts.length)})
-        </button>
+        </Button>
       </div>
 
       <div className="space-y-2">
@@ -129,26 +129,24 @@ export function QazaAddMissedSheet({
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
+                <IconButton
+                  variant="elevated"
                   disabled={count === 0}
                   onClick={() => adjust(w.key, -1)}
-                  aria-label={`${w.labelBn} কমান`}
-                  className="w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center cursor-pointer disabled:opacity-35 bg-elevated text-primary"
+                  label={`${w.labelBn} কমান`}
                 >
                   <Minus className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-                </button>
+                </IconButton>
                 <span className="w-7 text-center text-base sm:text-sm font-bold tabular-nums">
                   {toBanglaDigits(count)}
                 </span>
-                <button
-                  type="button"
+                <IconButton
+                  variant="accent"
                   onClick={() => adjust(w.key, 1)}
-                  aria-label={`${w.labelBn} বাড়ান`}
-                  className="w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center cursor-pointer bg-accent text-accent-text"
+                  label={`${w.labelBn} বাড়ান`}
                 >
                   <Plus className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-                </button>
+                </IconButton>
               </div>
             </div>
           );

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { useBottomSheet } from '../NavigationChrome';
+import { IconButton } from './IconButton';
 
 interface BottomSheetProps {
   open: boolean;
@@ -78,14 +79,9 @@ export function BottomSheet({
               )}
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="বন্ধ করুন"
-            className="w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center cursor-pointer bg-surface text-secondary shrink-0"
-          >
+          <IconButton label="বন্ধ করুন" onClick={onClose}>
             <X className="w-[18px] h-[18px] sm:w-4 sm:h-4" />
-          </button>
+          </IconButton>
         </div>
 
         {/* Scrollable Content */}

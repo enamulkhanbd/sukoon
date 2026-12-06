@@ -11,7 +11,7 @@ import {
 import { db, updateQazaSettings } from '../db/database';
 import { toBanglaDigits } from '../utils/formatters';
 import { computeQazaSummary } from '../utils/qaza';
-import { ProgressBar } from './ui';
+import { IconButton, ProgressBar } from './ui';
 
 interface HomeQazaCardProps {
   todayKey: string;
@@ -47,14 +47,14 @@ export function HomeQazaCard({
       <section className="space-y-3 sm:space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-base sm:text-sm font-semibold">কাজা নামাজ</h2>
-          <button
-            type="button"
+          <IconButton
+            variant="ghost"
+            label="লুকান"
             onClick={() => void updateQazaSettings({ setupDismissedOnHome: true })}
-            aria-label="লুকান"
-            className="w-10 h-10 sm:w-7 sm:h-7 rounded-full flex items-center justify-center cursor-pointer transition-opacity active:opacity-70 text-muted -mr-1.5 sm:mr-0"
+            className="-mr-1.5 sm:mr-0"
           >
             <X className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-          </button>
+          </IconButton>
         </div>
         <div className="space-y-2">
           <p className="text-sm sm:text-xs leading-relaxed text-secondary">

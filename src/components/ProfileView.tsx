@@ -18,6 +18,7 @@ import {
 } from './NavigationChrome';
 import { StatsDashboard } from './StatsDashboard';
 import { useToast } from './ToastProvider';
+import { PillButton } from './ui';
 
 export type ProfileSection = 'stats' | 'ramadan';
 
@@ -144,17 +145,14 @@ export function ProfileView({
                 </p>
               </div>
             </div>
-            <button
-              type="button"
+            <PillButton
+              variant="soft"
+              size="sm"
+              className="shrink-0"
               onClick={() => setGoalSheetOpen(true)}
-              className="shrink-0 min-h-[40px] sm:min-h-0 text-[13px] sm:text-xs font-medium px-3.5 py-2 sm:px-3 sm:py-1.5 rounded-full cursor-pointer transition-opacity active:opacity-75"
-              style={{
-                backgroundColor: 'var(--accent-soft)',
-                color: 'var(--accent)',
-              }}
             >
               {dailyGoalMinutes > 0 ? 'পরিবর্তন' : 'লক্ষ্য সেট'}
-            </button>
+            </PillButton>
           </div>
           {dailyGoalMinutes > 0 && (
             <div

@@ -40,6 +40,7 @@ import {
 } from '../utils/locationResolver';
 import { useBottomSheet } from './NavigationChrome';
 import { useToast } from './ToastProvider';
+import { Button, IconButton, SegmentedControl } from './ui';
 
 interface LocationPickerSheetProps {
   open: boolean;
@@ -480,16 +481,12 @@ export function RamadanPrayerSettings({
             />
           </button>
 
-          <button
-            type="button"
+          <Button
+            variant="outline"
+            shape="compact"
             onClick={handleUseBrowserLocation}
             disabled={locatingGps}
-            className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 px-4 py-3 sm:px-3.5 sm:py-2.5 rounded-xl border text-sm sm:text-xs font-medium shrink-0 cursor-pointer transition-colors active:scale-[0.99] disabled:opacity-60"
-            style={{
-              backgroundColor: 'var(--bg-elevated)',
-              borderColor: 'var(--border-subtle)',
-              color: 'var(--accent)',
-            }}
+            className="shrink-0 text-accent"
           >
             {locatingGps ? (
               <Loader2 className="w-4 h-4 sm:w-3.5 sm:h-3.5 animate-spin" />
@@ -497,7 +494,7 @@ export function RamadanPrayerSettings({
               <LocateFixed className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
             )}
             জিপিএস
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -541,39 +538,17 @@ export function RamadanPrayerSettings({
       {/* Time Format */}
       <div className="space-y-2">
         <span className="text-sm sm:text-xs font-medium block">সময়ের ফরম্যাট</span>
-        <div
-          className="grid grid-cols-2 gap-1 p-1 rounded-2xl"
-          style={{
-            backgroundColor:
-              'color-mix(in srgb, var(--text-primary) 5%, transparent)',
+        <SegmentedControl
+          ariaLabel="সময়ের ফরম্যাট"
+          value={fastingTimeFormat}
+          options={[
+            { value: '12h' as const, label: '১২ ঘণ্টা' },
+            { value: '24h' as const, label: '২৪ ঘণ্টা' },
+          ]}
+          onChange={async (val) => {
+            await onUpdateSettings({ fastingTimeFormat: val });
           }}
-        >
-          {(
-            [
-              { value: '12h', label: '১২ ঘণ্টা' },
-              { value: '24h', label: '২৪ ঘণ্টা' },
-            ] as const
-          ).map((opt) => {
-            const active = fastingTimeFormat === opt.value;
-            return (
-              <button
-                key={opt.value}
-                type="button"
-                aria-pressed={active}
-                onClick={async () => {
-                  await onUpdateSettings({ fastingTimeFormat: opt.value });
-                }}
-                className="min-h-[44px] sm:min-h-0 py-2.5 sm:py-1.5 rounded-xl text-sm sm:text-xs font-medium transition-colors cursor-pointer"
-                style={{
-                  backgroundColor: active ? 'var(--accent)' : 'transparent',
-                  color: active ? 'var(--accent-text)' : 'var(--text-secondary)',
-                }}
-              >
-                {opt.label}
-              </button>
-            );
-          })}
-        </div>
+        />
       </div>
 
       {/* Hijri Date Offset */}
@@ -590,19 +565,17 @@ export function RamadanPrayerSettings({
                   ? `অটো (${fastingLocation.nameBn}: চাঁদ দেখা)`
                   : `অটো (${fastingLocation.nameBn}: ${formatHijriOffsetLabelBn(hijriOffsetDays)})`}
               </span>
-              <button
-                type="button"
+              <IconButton
+                variant="ghost"
+                size="sm"
+                label="হিজরি ক্যালেন্ডার হালনাগাদ করুন"
                 onClick={handleRefreshHijriCalendar}
                 disabled={syncingHijri}
-                aria-label="হিজরি ক্যালেন্ডার হালনাগাদ করুন"
-                title="হিজরি ক্যালেন্ডার হালনাগাদ করুন"
-                className="w-9 h-9 sm:w-auto sm:h-auto sm:p-1 rounded-full flex items-center justify-center shrink-0 transition-opacity active:opacity-70 disabled:opacity-50 cursor-pointer"
-                style={{ color: 'var(--text-muted)' }}
               >
                 <RefreshCw
                   className={`w-4 h-4 sm:w-3 sm:h-3 ${syncingHijri ? 'animate-spin' : ''}`}
                 />
-              </button>
+              </IconButton>
             </div>
           ) : (
             <div className="flex items-center gap-2 shrink-0">
@@ -628,38 +601,21 @@ export function RamadanPrayerSettings({
             </div>
           )}
         </div>
-        <div
-          className="grid grid-cols-5 gap-1 p-1 rounded-2xl"
-          style={{
-            backgroundColor:
-              'color-mix(in srgb, var(--text-primary) 5%, transparent)',
+        <SegmentedControl
+          size="sm"
+          ariaLabel="হিজরি তারিখ সমন্বয়"
+          value={hijriOffsetDays}
+          options={([-2, -1, 0, 1, 2] as const).map((offset) => ({
+            value: offset,
+            label: <span className="tabular-nums">{formatHijriOffsetLabelBn(offset)}</span>,
+          }))}
+          onChange={async (offset) => {
+            await onUpdateSettings({
+              hijriOffsetDays: offset,
+              hijriOffsetMode: 'manual',
+            });
           }}
-        >
-          {([-2, -1, 0, 1, 2] as const).map((offset) => {
-            const active = hijriOffsetDays === offset;
-            const label = formatHijriOffsetLabelBn(offset);
-            return (
-              <button
-                key={offset}
-                type="button"
-                aria-pressed={active}
-                onClick={async () => {
-                  await onUpdateSettings({
-                    hijriOffsetDays: offset,
-                    hijriOffsetMode: 'manual',
-                  });
-                }}
-                className="min-h-[42px] sm:min-h-0 py-2.5 sm:py-1.5 rounded-xl text-[13px] sm:text-xs font-medium tabular-nums transition-colors cursor-pointer"
-                style={{
-                  backgroundColor: active ? 'var(--accent)' : 'transparent',
-                  color: active ? 'var(--accent-text)' : 'var(--text-secondary)',
-                }}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
+        />
       </div>
 
       <p

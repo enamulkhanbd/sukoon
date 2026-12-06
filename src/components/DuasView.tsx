@@ -28,6 +28,7 @@ import { searchCustomDuas, useCustomDuas } from '../services/customDuas';
 import { normalizeIndoPakText, toBanglaDigits } from '../utils/formatters';
 import { searchDuas } from '../utils/searchEngine';
 import { CustomDuaFormSheet } from './CustomDuaFormSheet';
+import { PillButton } from './ui';
 import {
   SoftSearchInput,
   TabHeader,
@@ -843,18 +844,15 @@ export function DuasView({
                 >
                   ব্যক্তিগত দুআ ও মোনাজাত ({toBanglaDigits(customDuaItems.length)}টি)
                 </p>
-                <button
-                  type="button"
+                <PillButton
+                  variant="primary"
+                  size="sm"
+                  className="shrink-0"
                   onClick={() => setCreateSheetOpen(true)}
-                  className="inline-flex items-center gap-1.5 min-h-[42px] sm:min-h-0 px-4 py-2 sm:px-3.5 sm:py-1.5 rounded-full text-sm sm:text-xs font-medium cursor-pointer transition-opacity active:opacity-85 shrink-0"
-                  style={{
-                    backgroundColor: 'var(--accent)',
-                    color: 'var(--accent-text)',
-                  }}
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>নতুন দুআ</span>
-                </button>
+                </PillButton>
               </div>
             )}
 
@@ -881,18 +879,13 @@ export function DuasView({
                   </p>
                 </div>
                 <div>
-                  <button
-                    type="button"
+                  <PillButton
+                    variant="primary"
                     onClick={() => setCreateSheetOpen(true)}
-                    className="inline-flex items-center gap-1.5 min-h-[46px] sm:min-h-0 px-5 py-3 sm:px-4 sm:py-2.5 rounded-full text-sm sm:text-xs font-semibold cursor-pointer transition-opacity active:opacity-85"
-                    style={{
-                      backgroundColor: 'var(--accent)',
-                      color: 'var(--accent-text)',
-                    }}
                   >
                     <Plus className="w-4 h-4" />
                     <span>নতুন দুআ যুক্ত করুন</span>
-                  </button>
+                  </PillButton>
                 </div>
               </div>
             ) : matchingCustomDuas.length === 0 ? (

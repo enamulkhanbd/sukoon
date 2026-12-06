@@ -26,7 +26,7 @@ import {
 } from '../utils/qaza';
 import { QazaAddMissedSheet } from './QazaAddMissedSheet';
 import { useToast } from './ToastProvider';
-import { PillButton, ProgressBar } from './ui';
+import { IconButton, PillButton, ProgressBar } from './ui';
 
 interface QazaRoutineTabProps {
   todayKey: string;
@@ -202,15 +202,12 @@ export function QazaRoutineTab({
 
               <div className="flex items-center gap-2 sm:gap-1.5 shrink-0">
                 {doneToday > 0 && (
-                  <button
-                    type="button"
+                  <IconButton
+                    label={`${w.labelBn} আজকের ১ ওয়াক্ত ফিরিয়ে আনুন`}
                     onClick={() => void handleUndoWaqt(w.key)}
-                    title={`${w.labelBn} আজকের ১ ওয়াক্ত ফিরিয়ে আনুন`}
-                    aria-label={`${w.labelBn} আজকের ১ ওয়াক্ত ফিরিয়ে আনুন`}
-                    className="w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center cursor-pointer transition-opacity active:opacity-70 bg-surface text-secondary"
                   >
                     <RotateCcw className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-                  </button>
+                  </IconButton>
                 )}
                 <PillButton
                   variant={disabled ? 'subtle' : 'soft'}

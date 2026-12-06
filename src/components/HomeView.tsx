@@ -58,6 +58,7 @@ import { HomeQazaCard } from './HomeQazaCard';
 import { LastReadSurahCard } from './LastReadSurahCard';
 import { TwoLineMenuButton } from './NavigationChrome';
 import { SukoonLogo } from './SukoonLogo';
+import { IconButton, PillButton } from './ui';
 
 interface HomeViewProps {
   settings: Settings;
@@ -328,20 +329,15 @@ export function HomeView({
           <div className="flex items-center justify-between gap-3">
             <SukoonLogo />
             <div className="flex items-center gap-2.5 sm:gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={onOpenSearch}
-                aria-label="সূরা, আয়াত, দুআ, পারা বা রুটিন খুঁজুন"
+              <IconButton
+                variant="tint"
+                size="lg"
+                label="সূরা, আয়াত, দুআ, পারা বা রুটিন খুঁজুন"
                 title="খুঁজুন (⌘K)"
-                className="w-10 h-10 sm:w-9 sm:h-9 rounded-full flex items-center justify-center transition-colors active:scale-95 cursor-pointer shrink-0"
-                style={{
-                  backgroundColor:
-                    'color-mix(in srgb, var(--text-primary) 4.5%, transparent)',
-                  color: 'var(--text-secondary)',
-                }}
+                onClick={onOpenSearch}
               >
                 <Search className="w-[18px] h-[18px] sm:w-[17px] sm:h-[17px]" strokeWidth={1.9} />
-              </button>
+              </IconButton>
               <TwoLineMenuButton open={menuOpen} onClick={onOpenMenu} />
             </div>
           </div>
@@ -396,15 +392,15 @@ export function HomeView({
                   {featuredCard.titleBangla}
                 </h2>
               </div>
-              <button
-                type="button"
-                aria-label="কার্ডটি বন্ধ করুন"
+              <IconButton
+                variant="ghost"
+                size="sm"
+                label="কার্ডটি বন্ধ করুন"
                 onClick={() => void onDismissFeaturedCard(featuredCard.id)}
-                className="w-9 h-9 sm:w-auto sm:h-auto sm:p-1.5 rounded-full flex items-center justify-center transition-opacity active:opacity-60 cursor-pointer shrink-0 -mr-1.5 -mt-1.5 sm:-mr-1 sm:-mt-1"
-                style={{ color: 'var(--text-muted)' }}
+                className="-mr-1.5 -mt-1.5 sm:-mr-1 sm:-mt-1"
               >
                 <X className="w-4 h-4" />
-              </button>
+              </IconButton>
             </div>
 
             {featuredCard.arabicSnippet && (
@@ -429,8 +425,8 @@ export function HomeView({
 
             {featuredCard.action && featuredCard.action.type !== 'none' && (
               <div className="pt-0.5">
-                <button
-                  type="button"
+                <PillButton
+                  variant="primary"
                   onClick={() => {
                     const act = featuredCard.action;
                     if (!act) return;
@@ -443,11 +439,6 @@ export function HomeView({
                       onOpenRoutineTemplate(act.templateId);
                     }
                   }}
-                  className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 px-5 py-2.5 sm:px-4 sm:py-2 rounded-full text-sm sm:text-xs font-medium cursor-pointer transition-opacity active:opacity-85"
-                  style={{
-                    backgroundColor: 'var(--accent)',
-                    color: 'var(--accent-text)',
-                  }}
                 >
                   <span>
                     {featuredCard.action.ctaLabel ||
@@ -456,7 +447,7 @@ export function HomeView({
                         : 'পাঠ করুন')}
                   </span>
                   <ArrowRight className="w-3.5 h-3.5" />
-                </button>
+                </PillButton>
               </div>
             )}
           </section>
@@ -489,18 +480,10 @@ export function HomeView({
                 </p>
               </div>
               <div className="flex items-center gap-2.5 pt-0.5">
-                <button
-                  type="button"
-                  onClick={() => onOpenSurah(1, 1)}
-                  className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 px-5 py-2.5 sm:px-4 sm:py-2 rounded-full text-sm sm:text-xs font-medium cursor-pointer transition-opacity active:opacity-85"
-                  style={{
-                    backgroundColor: 'var(--accent)',
-                    color: 'var(--accent-text)',
-                  }}
-                >
+                <PillButton variant="primary" onClick={() => onOpenSurah(1, 1)}>
                   সূরা ফাতিহা
                   <ArrowRight className="w-3.5 h-3.5" />
-                </button>
+                </PillButton>
               </div>
             </div>
           ) : null}

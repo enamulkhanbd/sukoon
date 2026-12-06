@@ -23,6 +23,7 @@ import type { AppTab } from './BottomNav';
 import { TwoLineMenuButton } from './NavigationChrome';
 import { SukoonLogo } from './SukoonLogo';
 import { useToast } from './ToastProvider';
+import { Button } from './ui';
 
 interface AppMenuDrawerProps {
   open: boolean;
@@ -493,37 +494,30 @@ export function AppMenuDrawer({
                 )}
 
                 <div className="flex items-center gap-2 pt-0.5">
-                  <button
-                    type="button"
+                  <Button
+                    variant="primary"
+                    shape="compact"
                     disabled={cloud.syncing}
                     onClick={() => void handleManualSync()}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-0 py-2.5 sm:py-2 px-3 rounded-xl text-sm sm:text-xs font-medium cursor-pointer disabled:opacity-60 transition-opacity active:opacity-85"
-                    style={{
-                      backgroundColor: 'var(--accent)',
-                      color: 'var(--accent-text)',
-                    }}
+                    className="flex-1 px-3"
                   >
                     <RefreshCw
                       className={`w-4 h-4 sm:w-3.5 sm:h-3.5 ${cloud.syncing ? 'animate-spin' : ''}`}
                     />
                     <span>এখনই সিংক করুন</span>
-                  </button>
+                  </Button>
 
-                  <button
-                    type="button"
+                  <Button
+                    variant="subtle"
+                    shape="compact"
                     onClick={() => void handleSignOut()}
                     aria-label="লগআউট করুন"
                     title="লগআউট (লোকাল ডেটা সংরক্ষিত থাকবে)"
-                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-0 py-2.5 sm:py-2 px-3 rounded-xl text-sm sm:text-xs font-medium border cursor-pointer transition-opacity active:opacity-80 shrink-0"
-                    style={{
-                      backgroundColor: 'var(--bg-surface)',
-                      borderColor: 'var(--border-subtle)',
-                      color: 'var(--text-secondary)',
-                    }}
+                    className="border border-subtle px-3 shrink-0"
                   >
                     <LogOut className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                     <span>লগআউট</span>
-                  </button>
+                  </Button>
                 </div>
               </>
             ) : (
@@ -572,15 +566,17 @@ export function AppMenuDrawer({
                 )}
 
                 {cloud.configured ? (
-                  <button
-                    type="button"
+                  <Button
+                    variant="outline"
+                    size="lg"
+                    shape="compact"
+                    fullWidth
                     disabled={cloud.signingIn}
                     onClick={() => void handleGoogleSignIn()}
-                    className="w-full min-h-[46px] sm:min-h-0 py-3 sm:py-2.5 px-3.5 rounded-xl border text-sm sm:text-xs font-semibold inline-flex items-center justify-center gap-2 transition-all active:scale-[0.99] cursor-pointer disabled:opacity-60 shadow-xs"
+                    className="gap-2 font-semibold shadow-xs"
                     style={{
                       backgroundColor: 'var(--bg-page)',
                       borderColor: 'color-mix(in srgb, var(--accent) 22%, var(--border-subtle))',
-                      color: 'var(--text-primary)',
                     }}
                   >
                     {cloud.signingIn ? (
@@ -596,7 +592,7 @@ export function AppMenuDrawer({
                         ? 'সংযুক্ত হচ্ছে...'
                         : 'Gmail অ্যাকাউন্ট যুক্ত করুন'}
                     </span>
-                  </button>
+                  </Button>
                 ) : (
                   <p
                     className="text-[11px] text-center py-1"

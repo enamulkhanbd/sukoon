@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { toBanglaDigits } from '../utils/formatters';
 import { useBottomSheet } from './NavigationChrome';
+import { Button, IconButton } from './ui';
 
 interface Ripple {
   id: number;
@@ -190,34 +191,18 @@ export function TasbihCounterSheet({
                 <span>১</span>
               </button>
 
-              <button
-                type="button"
-                onClick={onReset}
-                disabled={count === 0}
-                aria-label="গণনা রিসেট"
+              <IconButton
+                label="গণনা রিসেট"
                 title="রিসেট"
-                className="w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center transition-colors active:scale-95 cursor-pointer disabled:opacity-35 disabled:cursor-default"
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  color: 'var(--text-secondary)',
-                }}
+                disabled={count === 0}
+                onClick={onReset}
               >
                 <RotateCcw className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-              </button>
+              </IconButton>
 
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="বন্ধ করুন"
-                title="বন্ধ করুন"
-                className="w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center transition-colors active:scale-95 cursor-pointer"
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  color: 'var(--text-secondary)',
-                }}
-              >
+              <IconButton label="বন্ধ করুন" onClick={onClose}>
                 <X className="w-4 h-4" />
-              </button>
+              </IconButton>
             </div>
           </div>
         </div>
@@ -338,18 +323,16 @@ export function TasbihCounterSheet({
 
           {/* Contextual progression button when target reached (multi-part or routine) */}
           {done && nextActionLabel && onNextAction && (
-            <button
-              type="button"
+            <Button
+              variant="primary"
+              size="lg"
+              fullWidth
               onClick={onNextAction}
-              className="w-full min-h-[46px] sm:min-h-0 py-3 sm:py-2.5 px-4 rounded-2xl text-sm sm:text-xs font-medium flex items-center justify-center gap-1.5 shadow-sm transition-transform active:scale-[0.99] cursor-pointer shrink-0"
-              style={{
-                backgroundColor: 'var(--accent)',
-                color: 'var(--accent-text)',
-              }}
+              className="shadow-sm shrink-0"
             >
               <span>{nextActionLabel}</span>
               <ArrowRight className="w-3.5 h-3.5" />
-            </button>
+            </Button>
           )}
         </div>
       </div>

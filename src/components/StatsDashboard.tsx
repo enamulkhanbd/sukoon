@@ -24,6 +24,7 @@ import {
   type StatsPeriod,
   type YearMonthBucket,
 } from '../utils/stats';
+import { IconButton, SegmentedControl } from './ui';
 
 interface StatsDashboardProps {
   settings: Settings;
@@ -452,49 +453,21 @@ export function StatsDashboard({ settings, onOpenQaza }: StatsDashboardProps) {
     <div className="space-y-6">
       {/* Period Segmented Selector + Clean Date Navigator */}
       <section className="space-y-4">
-        <div
-          role="tablist"
-          aria-label="সময়কাল নির্বাচন"
-          className="grid grid-cols-3 gap-1 p-1 rounded-2xl"
-          style={{
-            backgroundColor:
-              'color-mix(in srgb, var(--text-primary) 5%, transparent)',
-          }}
-        >
-          {PERIOD_TABS.map((t) => {
-            const active = period === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setPeriod(t.id)}
-                className="min-h-[44px] sm:min-h-0 py-2.5 sm:py-1.5 px-2 rounded-xl text-sm sm:text-xs font-medium transition-colors cursor-pointer active:scale-[0.98]"
-                style={{
-                  backgroundColor: active ? 'var(--accent)' : 'transparent',
-                  color: active ? 'var(--accent-text)' : 'var(--text-secondary)',
-                }}
-              >
-                {t.label}
-              </button>
-            );
-          })}
-        </div>
+        <SegmentedControl
+          ariaLabel="সময়কাল নির্বাচন"
+          value={period}
+          options={PERIOD_TABS.map((t) => ({ value: t.id, label: t.label }))}
+          onChange={setPeriod}
+        />
 
         <div className="flex items-center justify-between gap-2">
-          <button
-            type="button"
+          <IconButton
+            variant="tint"
+            label="পূর্ববর্তী সময়কাল"
             onClick={handlePrevPeriod}
-            aria-label="পূর্ববর্তী সময়কাল"
-            className="w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center transition-colors active:scale-95 cursor-pointer"
-            style={{
-              color: 'var(--text-secondary)',
-              backgroundColor: 'color-mix(in srgb, var(--text-primary) 5%, transparent)',
-            }}
           >
             <ChevronLeft className="w-4 h-4" />
-          </button>
+          </IconButton>
 
           <div className="text-center min-w-0 flex-1">
             <div className="flex items-center justify-center gap-2">
@@ -520,19 +493,14 @@ export function StatsDashboard({ settings, onOpenQaza }: StatsDashboardProps) {
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={handleNextPeriod}
+          <IconButton
+            variant="tint"
+            label="পরবর্তী সময়কাল"
             disabled={isCurrentPeriod}
-            aria-label="পরবর্তী সময়কাল"
-            className="w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center transition-colors active:scale-95 cursor-pointer disabled:opacity-25 disabled:cursor-default"
-            style={{
-              color: 'var(--text-secondary)',
-              backgroundColor: 'color-mix(in srgb, var(--text-primary) 5%, transparent)',
-            }}
+            onClick={handleNextPeriod}
           >
             <ChevronRight className="w-4 h-4" />
-          </button>
+          </IconButton>
         </div>
       </section>
 

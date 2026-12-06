@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_FASTING_LOCATION } from '../fasting';
 import {
   computeDailyWaqtTimes,
+  FORBIDDEN_SUNRISE_MINUTES,
+  FORBIDDEN_SUNSET_MINUTES,
+  FORBIDDEN_ZAWAL_MINUTES,
   formatReadingDurationBn,
+  getActiveForbiddenPrayerWindow,
+  getDailyForbiddenPrayerWindows,
   getIslamicDayKeyForInstant,
   JUMMAH_SURAH_ID,
   resolveIslamicDayContext,
@@ -149,5 +154,149 @@ describe('islamicTime — Maghrib-to-Maghrib Islamic Day & Waqt Surah Suggestion
     expect(formatReadingDurationBn(900)).toBe('১৫ মি.');
     expect(formatReadingDurationBn(3600)).toBe('১ ঘ.');
     expect(formatReadingDurationBn(4500)).toBe('১ ঘ. ১৫ মি.');
+  });
+
+  it('computes the 3 Bangladesh standard forbidden prayer windows', () => {
+    const waqts = computeDailyWaqtTimes(
+      thursdayNoon,
+      DEFAULT_FASTING_LOCATION,
+      'karachi'
+    );
+    const windows = getDailyForbiddenPrayerWindows(
+      waqts,
+      '12h',
+      DEFAULT_FASTING_LOCATION.timeZone
+    );
+    expect(windows.map((w) => w.id)).toEqual(['sunrise', 'zawal', 'sunset']);
+
+    const [sunrise, zawal, sunset] = windows;
+    expect(sunrise.start.getTime()).toBe(waqts.sunrise.getTime());
+    expect(sunrise.end.getTime() - sunrise.start.getTime()).toBe(
+      FORBIDDEN_SUNRISE_MINUTES * 60_000
+    );
+
+    expect(zawal.end.getTime()).toBe(waqts.dhuhr.getTime());
+    expect(zawal.end.getTime() - zawal.start.getTime()).toBe(
+      FORBIDDEN_ZAWAL_MINUTES * 60_000
+    );
+
+    expect(sunset.end.getTime()).toBe(waqts.maghrib.getTime());
+    expect(sunset.end.getTime() - sunset.start.getTime()).toBe(
+      FORBIDDEN_SUNSET_MINUTES * 60_000
+    );
+  });
+
+  it('activates forbidden prayer notice strictly inside [start, end) and hides outside', () => {
+    const waqts = computeDailyWaqtTimes(
+      thursdayNoon,
+      DEFAULT_FASTING_LOCATION,
+      'karachi'
+    );
+    const tz = DEFAULT_FASTING_LOCATION.timeZone;
+
+    // 1. Sunrise: [sunrise, sunrise + 15m)
+    expect(
+      getActiveForbiddenPrayerWindow(
+        new Date(waqts.sunrise.getTime() - 1000),
+        waqts,
+        '12h',
+        tz
+      )
+    ).toBeNull();
+    const atSunrise = getActiveForbiddenPrayerWindow(
+      waqts.sunrise,
+      waqts,
+      '12h',
+      tz
+    );
+    expect(atSunrise?.window.id).toBe('sunrise');
+    expect(atSunrise?.remainingFormattedBn).toBe('১৫:০০');
+    expect(
+      getActiveForbiddenPrayerWindow(
+        new Date(waqts.sunrise.getTime() + FORBIDDEN_SUNRISE_MINUTES * 60_000),
+        waqts,
+        '12h',
+        tz
+      )
+    ).toBeNull();
+
+    // 2. Zawal: [dhuhr - 6m, dhuhr)
+    const zawalStart = new Date(
+      waqts.dhuhr.getTime() - FORBIDDEN_ZAWAL_MINUTES * 60_000
+    );
+    expect(
+      getActiveForbiddenPrayerWindow(
+        new Date(zawalStart.getTime() - 1000),
+        waqts,
+        '12h',
+        tz
+      )
+    ).toBeNull();
+    const midZawal = getActiveForbiddenPrayerWindow(
+      new Date(waqts.dhuhr.getTime() - 3 * 60_000),
+      waqts,
+      '12h',
+      tz
+    );
+    expect(midZawal?.window.id).toBe('zawal');
+    expect(midZawal?.remainingFormattedBn).toBe('০৩:০০');
+    expect(midZawal?.progressPercent).toBe(50);
+    expect(
+      getActiveForbiddenPrayerWindow(waqts.dhuhr, waqts, '12h', tz)
+    ).toBeNull();
+
+    // 3. Sunset: [maghrib - 15m, maghrib)
+    const sunsetStart = new Date(
+      waqts.maghrib.getTime() - FORBIDDEN_SUNSET_MINUTES * 60_000
+    );
+    expect(
+      getActiveForbiddenPrayerWindow(
+        new Date(sunsetStart.getTime() - 1000),
+        waqts,
+        '12h',
+        tz
+      )
+    ).toBeNull();
+    const nearMaghrib = getActiveForbiddenPrayerWindow(
+      new Date(waqts.maghrib.getTime() - 90_000),
+      waqts,
+      '12h',
+      tz
+    );
+    expect(nearMaghrib?.window.id).toBe('sunset');
+    expect(nearMaghrib?.remainingFormattedBn).toBe('০১:৩০');
+    expect(
+      getActiveForbiddenPrayerWindow(waqts.maghrib, waqts, '12h', tz)
+    ).toBeNull();
+  });
+
+  it('schedules nextTransitionAt for upcoming forbidden window start and end', () => {
+    const waqts = computeDailyWaqtTimes(
+      thursdayNoon,
+      DEFAULT_FASTING_LOCATION,
+      'karachi'
+    );
+    const zawalStart = new Date(
+      waqts.dhuhr.getTime() - FORBIDDEN_ZAWAL_MINUTES * 60_000
+    );
+    const tenMinBeforeZawal = new Date(zawalStart.getTime() - 10 * 60_000);
+    const ctxBeforeZawal = resolveIslamicDayContext(
+      tenMinBeforeZawal,
+      DEFAULT_FASTING_LOCATION,
+      'karachi'
+    );
+    expect(ctxBeforeZawal.nextTransitionAt.getTime()).toBe(
+      zawalStart.getTime()
+    );
+
+    const fiveMinAfterSunrise = new Date(waqts.sunrise.getTime() + 5 * 60_000);
+    const ctxDuringSunrise = resolveIslamicDayContext(
+      fiveMinAfterSunrise,
+      DEFAULT_FASTING_LOCATION,
+      'karachi'
+    );
+    expect(ctxDuringSunrise.nextTransitionAt.getTime()).toBe(
+      waqts.sunrise.getTime() + FORBIDDEN_SUNRISE_MINUTES * 60_000
+    );
   });
 });

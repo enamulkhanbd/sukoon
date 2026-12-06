@@ -84,6 +84,29 @@ export interface WaqtWindow {
   endFormatted: string;
 }
 
+export type ForbiddenPrayerWindowId = 'sunrise' | 'zawal' | 'sunset';
+
+export interface ForbiddenPrayerWindow {
+  id: ForbiddenPrayerWindowId;
+  titleBn: string;
+  start: Date;
+  end: Date;
+  startFormatted: string;
+  endFormatted: string;
+}
+
+export interface ActiveForbiddenPrayerInfo {
+  window: ForbiddenPrayerWindow;
+  remainingMs: number;
+  remainingFormattedBn: string;
+  progressPercent: number;
+}
+
+/** Bangladesh standard forbidden (makruh) prayer window durations in minutes */
+export const FORBIDDEN_SUNRISE_MINUTES = 15;
+export const FORBIDDEN_ZAWAL_MINUTES = 6;
+export const FORBIDDEN_SUNSET_MINUTES = 15;
+
 export interface IslamicDayContext {
   now: Date;
   gregorianDate: Date;
@@ -228,8 +251,19 @@ export function resolveIslamicDayContext(
   const isJummah = islamicWeekday === 5;
   const islamicDayKey = formatDateKey(islamicDate);
 
-  const nextTransitionAt =
-    windowEnd.getTime() <= nextResetAt.getTime() ? windowEnd : nextResetAt;
+  const forbiddenWindows = getDailyForbiddenPrayerWindows(
+    todayWaqts,
+    timeFormat,
+    effectiveTimeZone
+  );
+  const candidateTransitions: Date[] = [windowEnd, nextResetAt];
+  for (const fw of forbiddenWindows) {
+    if (fw.start.getTime() > nowMs) candidateTransitions.push(fw.start);
+    if (fw.end.getTime() > nowMs) candidateTransitions.push(fw.end);
+  }
+  const nextTransitionAt = candidateTransitions.reduce((earliest, candidate) =>
+    candidate.getTime() < earliest.getTime() ? candidate : earliest
+  );
 
   return {
     now,
@@ -279,4 +313,103 @@ export function formatTimeRemainingBn(from: Date, to: Date): string {
   if (hours === 0) return `${toBanglaDigits(mins)} মিনিট`;
   if (mins === 0) return `${toBanglaDigits(hours)} ঘণ্টা`;
   return `${toBanglaDigits(hours)} ঘণ্টা ${toBanglaDigits(mins)} মি.`;
+}
+
+/**
+ * Returns the 3 daily forbidden (makruh) prayer windows using Bangladesh standard durations:
+ * 1. Sunrise: sunrise -> sunrise + 15 min
+ * 2. Zawal (Solar Noon): dhuhr - 6 min -> dhuhr
+ * 3. Sunset: maghrib - 15 min -> maghrib
+ */
+export function getDailyForbiddenPrayerWindows(
+  todayWaqts: DailyWaqtTimes,
+  timeFormat: '12h' | '24h' = '12h',
+  timeZone?: string
+): ForbiddenPrayerWindow[] {
+  const sunriseStart = todayWaqts.sunrise;
+  const sunriseEnd = new Date(
+    sunriseStart.getTime() + FORBIDDEN_SUNRISE_MINUTES * 60_000
+  );
+
+  const zawalEnd = todayWaqts.dhuhr;
+  const zawalStart = new Date(
+    zawalEnd.getTime() - FORBIDDEN_ZAWAL_MINUTES * 60_000
+  );
+
+  const sunsetEnd = todayWaqts.maghrib;
+  const sunsetStart = new Date(
+    sunsetEnd.getTime() - FORBIDDEN_SUNSET_MINUTES * 60_000
+  );
+
+  return [
+    {
+      id: 'sunrise',
+      titleBn: 'সূর্যোদয়ের নিষিদ্ধ সময়',
+      start: sunriseStart,
+      end: sunriseEnd,
+      startFormatted: formatPrayerTimeBn(sunriseStart, timeFormat, timeZone),
+      endFormatted: formatPrayerTimeBn(sunriseEnd, timeFormat, timeZone),
+    },
+    {
+      id: 'zawal',
+      titleBn: 'দ্বিপ্রহরের নিষিদ্ধ সময়',
+      start: zawalStart,
+      end: zawalEnd,
+      startFormatted: formatPrayerTimeBn(zawalStart, timeFormat, timeZone),
+      endFormatted: formatPrayerTimeBn(zawalEnd, timeFormat, timeZone),
+    },
+    {
+      id: 'sunset',
+      titleBn: 'সূর্যাস্তের নিষিদ্ধ সময়',
+      start: sunsetStart,
+      end: sunsetEnd,
+      startFormatted: formatPrayerTimeBn(sunsetStart, timeFormat, timeZone),
+      endFormatted: formatPrayerTimeBn(sunsetEnd, timeFormat, timeZone),
+    },
+  ];
+}
+
+function formatForbiddenCountdownBn(remainingMs: number): string {
+  const totalSeconds = Math.max(0, Math.ceil(remainingMs / 1000));
+  const mins = Math.floor(totalSeconds / 60);
+  const secs = totalSeconds % 60;
+  const mm = toBanglaDigits(mins).padStart(2, '০');
+  const ss = toBanglaDigits(secs).padStart(2, '০');
+  return `${mm}:${ss}`;
+}
+
+/**
+ * Returns the active forbidden prayer window if `now` falls strictly within
+ * `[start, end)`, otherwise `null`.
+ */
+export function getActiveForbiddenPrayerWindow(
+  now: Date,
+  todayWaqts: DailyWaqtTimes,
+  timeFormat: '12h' | '24h' = '12h',
+  timeZone?: string
+): ActiveForbiddenPrayerInfo | null {
+  const nowMs = now.getTime();
+  const windows = getDailyForbiddenPrayerWindows(todayWaqts, timeFormat, timeZone);
+
+  for (const window of windows) {
+    const startMs = window.start.getTime();
+    const endMs = window.end.getTime();
+    if (nowMs >= startMs && nowMs < endMs) {
+      const totalMs = Math.max(1, endMs - startMs);
+      const remainingMs = Math.max(0, endMs - nowMs);
+      const elapsedMs = Math.max(0, nowMs - startMs);
+      const progressPercent = Math.min(
+        100,
+        Math.max(0, Math.round((elapsedMs / totalMs) * 100))
+      );
+      return {
+        window,
+        remainingMs,
+        remainingFormattedBn: formatForbiddenCountdownBn(remainingMs),
+        progressPercent,
+      };
+    }
+  }
+
+  return null;
 }

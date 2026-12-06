@@ -52,6 +52,7 @@ import {
   computeStreaks,
 } from '../utils/stats';
 import { FastingCard } from './FastingCard';
+import { ForbiddenPrayerNotice } from './ForbiddenPrayerNotice';
 import { HeroCalligraphy } from './HeroCalligraphy';
 import { HomeQazaCard } from './HomeQazaCard';
 import { LastReadSurahCard } from './LastReadSurahCard';
@@ -362,6 +363,14 @@ export function HomeView({
           hijriOffsetDays={hijriOffsetDays}
           monthAnchors={hijriMonthAnchors}
           onOpenSchedule={onOpenFastingSchedule}
+        />
+
+        {/* Conditional Forbidden Prayer Time Notice (auto-hides when inactive) */}
+        <ForbiddenPrayerNotice
+          now={now}
+          todayWaqts={clock.todayWaqts}
+          timeFormat={fastingTimeFormat}
+          timeZone={fastingLocation.timeZone}
         />
 
         {/* Admin-Published Home Spotlight Card */}

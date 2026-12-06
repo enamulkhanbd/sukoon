@@ -46,15 +46,15 @@ export function ForbiddenPrayerNotice({
       role="status"
       aria-live="polite"
       aria-label={`এখন নামাজ পড়া যাবে না — ${activeWindow.titleBn}, ${activeWindow.startFormatted} থেকে ${activeWindow.endFormatted}`}
-      className="rounded-xl px-3.5 py-2.5 space-y-2"
+      className="rounded-xl px-4 py-3 sm:px-3.5 sm:py-2.5 space-y-2.5 sm:space-y-2"
       style={{
         backgroundColor: 'var(--danger-soft)',
       }}
     >
       <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 min-w-0">
+        <div className="flex items-center gap-3 sm:gap-2.5 min-w-0">
           <span
-            className="w-7 h-7 rounded-full flex items-center justify-center shrink-0"
+            className="w-9 h-9 sm:w-7 sm:h-7 rounded-full flex items-center justify-center shrink-0"
             style={{
               backgroundColor:
                 'color-mix(in srgb, var(--danger) 14%, transparent)',
@@ -62,17 +62,17 @@ export function ForbiddenPrayerNotice({
             }}
             aria-hidden="true"
           >
-            <Ban className="w-3.5 h-3.5" strokeWidth={2.2} />
+            <Ban className="w-4 h-4 sm:w-3.5 sm:h-3.5" strokeWidth={2.2} />
           </span>
           <div className="min-w-0">
             <p
-              className="text-xs sm:text-[13px] font-semibold leading-snug truncate"
+              className="text-sm sm:text-[13px] font-semibold leading-snug truncate"
               style={{ color: 'var(--danger)' }}
             >
               এখন নামাজ পড়া যাবে না
             </p>
             <p
-              className="text-[11px] leading-snug truncate tabular-nums"
+              className="text-[13px] sm:text-[11px] leading-snug truncate tabular-nums"
               style={{ color: 'var(--text-secondary)' }}
             >
               {activeWindow.titleBn} • {activeWindow.startFormatted} –{' '}
@@ -82,7 +82,7 @@ export function ForbiddenPrayerNotice({
         </div>
 
         <span
-          className="text-xs font-semibold tabular-nums shrink-0 tracking-tight"
+          className="text-sm sm:text-xs font-semibold tabular-nums shrink-0 tracking-tight"
           style={{ color: 'var(--danger)' }}
         >
           {remainingFormattedBn} বাকি

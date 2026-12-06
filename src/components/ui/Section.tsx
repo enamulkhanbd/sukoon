@@ -22,13 +22,13 @@ export function Section({
 }: SectionProps) {
   return (
     <section
-      className={`space-y-2.5 ${divided ? 'pt-5 sukoon-divider-top' : ''} ${className}`.trim()}
+      className={`space-y-3 sm:space-y-2.5 ${divided ? 'pt-6 sm:pt-5 sukoon-divider-top' : ''} ${className}`.trim()}
     >
       {(title || rightAction) && (
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-2.5 sm:gap-2">
           <div className="flex items-center gap-2 min-w-0">
             {typeof title === 'string' ? (
-              <h2 className="text-sm font-semibold truncate">{title}</h2>
+              <h2 className="text-base sm:text-sm font-semibold truncate">{title}</h2>
             ) : (
               title
             )}

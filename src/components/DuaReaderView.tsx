@@ -706,7 +706,7 @@ export function DuaReaderView({
       <main className="max-w-2xl mx-auto px-5 pt-5 space-y-7">
         {/* Editorial Context Row */}
         <div
-          className="pb-3.5 border-b flex items-center justify-between gap-2 flex-wrap text-xs"
+          className="pb-3.5 border-b flex items-center justify-between gap-2 flex-wrap text-[13px] sm:text-xs"
           style={{ borderColor: 'var(--border-subtle)' }}
         >
           <span style={{ color: 'var(--text-secondary)' }}>
@@ -718,7 +718,7 @@ export function DuaReaderView({
                 : chapter?.titleBangla || 'দুআ ও জিকির')}
           </span>
           <span
-            className="text-[11px] font-medium px-2.5 py-0.5 rounded-full shrink-0"
+            className="text-xs sm:text-[11px] font-medium px-2.5 py-0.5 rounded-full shrink-0"
             style={{
               backgroundColor: 'var(--accent-soft)',
               color: 'var(--accent)',
@@ -750,14 +750,14 @@ export function DuaReaderView({
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span
-                        className="text-xs font-medium leading-snug"
+                        className="text-sm sm:text-xs font-medium leading-snug"
                         style={{ color: partDone ? 'var(--accent)' : 'var(--text-secondary)' }}
                       >
                         অংশ {toBanglaDigits(idx + 1)}
                         {part.labelBangla ? ` • ${part.labelBangla}` : ''}
                       </span>
                       <span
-                        className="text-[11px] font-medium px-2.5 py-0.5 rounded-full shrink-0"
+                        className="text-xs sm:text-[11px] font-medium px-2.5 py-0.5 rounded-full shrink-0"
                         style={{
                           backgroundColor: 'var(--bg-surface)',
                           color: 'var(--accent)',
@@ -816,11 +816,11 @@ export function DuaReaderView({
                   }}
                 >
                   <div className="min-w-0">
-                    <div className="text-xs font-medium">
+                    <div className="text-sm sm:text-xs font-medium">
                       {isStandaloneMarkedToday ? 'আজ পড়া হয়েছে' : 'আজকের আমল'}
                     </div>
                     <div
-                      className="text-[11px]"
+                      className="text-[13px] sm:text-[11px]"
                       style={{ color: 'var(--text-secondary)' }}
                     >
                       {isStandaloneMarkedToday
@@ -831,7 +831,7 @@ export function DuaReaderView({
                   <button
                     type="button"
                     onClick={() => void handleToggleStandaloneRead()}
-                    className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-medium transition-opacity active:opacity-85 cursor-pointer"
+                    className="shrink-0 inline-flex items-center gap-1.5 min-h-[42px] sm:min-h-0 px-4 py-2.5 sm:py-2 rounded-full text-sm sm:text-xs font-medium transition-opacity active:opacity-85 cursor-pointer"
                     style={{
                       backgroundColor: isStandaloneMarkedToday
                         ? 'var(--bg-elevated)'
@@ -893,11 +893,11 @@ export function DuaReaderView({
                 }}
               >
                 <div className="min-w-0">
-                  <div className="text-xs font-medium">
+                  <div className="text-sm sm:text-xs font-medium">
                     {isStandaloneMarkedToday ? 'আজ পড়া হয়েছে' : 'আজকের আমল'}
                   </div>
                   <div
-                    className="text-[11px]"
+                    className="text-[13px] sm:text-[11px]"
                     style={{ color: 'var(--text-secondary)' }}
                   >
                     {isStandaloneMarkedToday
@@ -910,7 +910,7 @@ export function DuaReaderView({
                     <button
                       type="button"
                       onClick={() => openCounterSheet({ mode: 'single' })}
-                      className="inline-flex items-center gap-1 px-3 py-2 rounded-full text-xs font-medium border transition-opacity active:opacity-80 cursor-pointer"
+                      className="inline-flex items-center gap-1 min-h-[42px] sm:min-h-0 px-3.5 py-2.5 sm:px-3 sm:py-2 rounded-full text-sm sm:text-xs font-medium border transition-opacity active:opacity-80 cursor-pointer"
                       style={{
                         backgroundColor: 'var(--bg-elevated)',
                         borderColor: 'var(--border-subtle)',
@@ -928,7 +928,7 @@ export function DuaReaderView({
                   <button
                     type="button"
                     onClick={() => void handleToggleStandaloneRead()}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-medium transition-opacity active:opacity-85 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 min-h-[42px] sm:min-h-0 px-4 py-2.5 sm:py-2 rounded-full text-sm sm:text-xs font-medium transition-opacity active:opacity-85 cursor-pointer"
                     style={{
                       backgroundColor: isStandaloneMarkedToday
                         ? 'var(--bg-elevated)'

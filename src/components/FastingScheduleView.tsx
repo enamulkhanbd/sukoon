@@ -181,7 +181,7 @@ export function FastingScheduleView({
         titleBadge={
           schedule.isRamadan ? (
             <span
-              className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full shrink-0"
+              className="inline-flex items-center gap-1 text-xs sm:text-[11px] font-medium px-2.5 py-0.5 sm:px-2 rounded-full shrink-0"
               style={{
                 backgroundColor: 'var(--gold-soft)',
                 color: 'var(--gold)',
@@ -199,7 +199,7 @@ export function FastingScheduleView({
         {/* Elevated Today's At-a-Glance Card (matches Surah suggestion & FastingCard) */}
         {todayEntry && (
           <section
-            className="rounded-2xl px-4 py-3.5 border space-y-3"
+            className="rounded-2xl px-4 py-4 sm:py-3.5 border space-y-3"
             style={{
               backgroundColor: 'var(--bg-elevated)',
               borderColor: 'var(--border-subtle)',
@@ -214,7 +214,7 @@ export function FastingScheduleView({
                   {toBanglaDigits(todayEntry.hijri.day)} {schedule.hijriMonthNameBn}
                 </span>
                 <span
-                  className="text-xs"
+                  className="text-sm sm:text-xs"
                   style={{ color: 'var(--text-secondary)' }}
                 >
                   আজ • {toBanglaDigits(todayEntry.gregorianDate.getDate())}{' '}
@@ -236,12 +236,12 @@ export function FastingScheduleView({
             <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-4">
               <div>
                 <div
-                  className="text-[11px]"
+                  className="text-xs sm:text-[11px]"
                   style={{ color: 'var(--text-muted)' }}
                 >
                   আজকের সাহরি শেষ
                 </div>
-                <div className="text-base font-semibold tabular-nums mt-0.5">
+                <div className="text-lg sm:text-base font-semibold tabular-nums mt-0.5">
                   {todayEntry.sehriFormatted}
                 </div>
               </div>
@@ -257,7 +257,7 @@ export function FastingScheduleView({
 
               <div>
                 <div
-                  className="text-[11px]"
+                  className="text-xs sm:text-[11px]"
                   style={{ color: 'var(--text-muted)' }}
                 >
                   আজকের ইফতার

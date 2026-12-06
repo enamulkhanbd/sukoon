@@ -228,16 +228,16 @@ export function DuasView({
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-2.5 min-w-0">
             <span
-              className="w-6 text-xs font-medium tabular-nums shrink-0 pt-0.5"
+              className="w-6 text-sm sm:text-xs font-medium tabular-nums shrink-0 pt-0.5"
               style={{ color: 'var(--accent)' }}
             >
               {toBanglaDigits(rowNumber)}.
             </span>
             <div className="min-w-0 space-y-1">
-              <h3 className="font-semibold text-sm leading-snug">
+              <h3 className="font-semibold text-[15px] sm:text-sm leading-snug">
                 {dua.titleBangla}
               </h3>
-              <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
+              <div className="flex items-center gap-1.5 flex-wrap text-[13px] sm:text-[11px]">
                 {dua.repeatCount && dua.repeatCount > 1 && (
                   <span
                     className="px-2 py-0.5 rounded-full font-medium"
@@ -269,7 +269,7 @@ export function DuasView({
                 onToggleBookmark(dua.id);
               }}
               aria-label="সংরক্ষণ করুন"
-              className="p-1.5 rounded-full cursor-pointer transition-opacity active:opacity-70"
+              className="w-10 h-10 sm:w-auto sm:h-auto sm:p-1.5 rounded-full flex items-center justify-center cursor-pointer transition-opacity active:opacity-70"
               style={{
                 color: isBookmarked ? 'var(--accent)' : 'var(--text-muted)',
               }}
@@ -324,18 +324,18 @@ export function DuasView({
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-2.5 min-w-0">
             <span
-              className="w-6 text-xs font-medium tabular-nums shrink-0 pt-0.5"
+              className="w-6 text-sm sm:text-xs font-medium tabular-nums shrink-0 pt-0.5"
               style={{ color: 'var(--accent)' }}
             >
               {toBanglaDigits(dua.order)}.
             </span>
             <div className="min-w-0 space-y-1">
-              <h3 className="font-semibold text-sm leading-snug">
+              <h3 className="font-semibold text-[15px] sm:text-sm leading-snug">
                 {dua.titleBangla}
               </h3>
               {(Boolean(dua.repeatCount && dua.repeatCount > 1) ||
                 Boolean(dua.reference)) && (
-                <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
+                <div className="flex items-center gap-1.5 flex-wrap text-[13px] sm:text-[11px]">
                   {dua.repeatCount && dua.repeatCount > 1 && (
                     <span
                       className="px-2 py-0.5 rounded-full font-medium"
@@ -466,11 +466,11 @@ export function DuasView({
                           />
                           <div className="min-w-0 space-y-0.5">
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="font-semibold text-sm leading-snug">
+                              <span className="font-semibold text-[15px] sm:text-sm leading-snug">
                                 {link.labelBangla}
                               </span>
                               <span
-                                className="px-2 py-0.5 rounded-full text-[10px] font-medium"
+                                className="px-2 py-0.5 rounded-full text-xs sm:text-[10px] font-medium"
                                 style={{
                                   backgroundColor: 'var(--accent-soft)',
                                   color: 'var(--accent)',
@@ -480,7 +480,7 @@ export function DuasView({
                               </span>
                             </div>
                             <p
-                              className="text-[11px] leading-snug"
+                              className="text-[13px] sm:text-[11px] leading-snug"
                               style={{ color: 'var(--text-muted)' }}
                             >
                               {link.noteBangla}

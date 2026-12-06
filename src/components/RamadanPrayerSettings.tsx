@@ -147,14 +147,14 @@ function LocationPickerSheet({
                   onSelect(loc);
                   onClose();
                 }}
-                className="w-full px-3 py-3 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer rounded-xl"
+                className="w-full min-h-[48px] sm:min-h-0 px-3 py-3.5 sm:py-3 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer rounded-xl"
                 style={{
                   backgroundColor: active ? 'var(--accent-soft)' : 'transparent',
                 }}
               >
                 <div className="min-w-0">
                   <div
-                    className="text-sm font-medium"
+                    className="text-[15px] sm:text-sm font-medium"
                     style={{
                       color: active ? 'var(--accent)' : 'var(--text-primary)',
                     }}
@@ -162,7 +162,7 @@ function LocationPickerSheet({
                     {loc.nameBn}
                   </div>
                   <div
-                    className="text-[11px] tabular-nums mt-0.5"
+                    className="text-[13px] sm:text-[11px] tabular-nums mt-0.5"
                     style={{ color: 'var(--text-muted)' }}
                   >
                     {toBanglaDigits(Number(loc.latitude.toFixed(2)))}°,{' '}

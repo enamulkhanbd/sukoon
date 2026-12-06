@@ -237,7 +237,7 @@ export function CustomDuaFormSheet({
             <div className="space-y-1.5">
               <label
                 htmlFor="custom-dua-title"
-                className="block text-xs font-semibold"
+                className="block text-sm sm:text-xs font-semibold"
               >
                 শিরোনাম <span style={{ color: 'var(--danger)' }}>*</span>
               </label>
@@ -248,7 +248,7 @@ export function CustomDuaFormSheet({
                 onChange={(e) => setTitleBangla(e.target.value)}
                 placeholder="যেমন: পিতামাতার জন্য দুআ, ব্যক্তিগত মোনাজাত..."
                 maxLength={300}
-                className="w-full px-3.5 py-2.5 rounded-2xl text-sm outline-none border transition-colors"
+                className="w-full min-h-[46px] sm:min-h-0 px-3.5 py-3 sm:py-2.5 rounded-2xl text-base sm:text-sm outline-none border transition-colors"
                 style={{
                   backgroundColor: 'var(--bg-surface)',
                   borderColor: 'var(--border-subtle)',
@@ -258,7 +258,7 @@ export function CustomDuaFormSheet({
             </div>
 
             <p
-              className="text-[11px] px-3 py-2 rounded-xl"
+              className="text-[13px] sm:text-[11px] px-3.5 py-2.5 sm:px-3 sm:py-2 rounded-xl leading-relaxed"
               style={{
                 backgroundColor: 'var(--accent-soft)',
                 color: 'var(--text-secondary)',
@@ -295,7 +295,7 @@ export function CustomDuaFormSheet({
             <div className="space-y-1.5">
               <label
                 htmlFor="custom-dua-translit"
-                className="block text-xs font-medium"
+                className="block text-sm sm:text-xs font-medium"
                 style={{ color: 'var(--text-secondary)' }}
               >
                 বাংলা উচ্চারণ (ঐচ্ছিক)
@@ -306,7 +306,7 @@ export function CustomDuaFormSheet({
                 value={transliteration}
                 onChange={(e) => setTransliteration(e.target.value)}
                 placeholder="রাব্বির হামহুমা কামা রাব্বায়ানি সাগীরা..."
-                className="w-full px-3.5 py-2.5 rounded-2xl text-sm leading-relaxed outline-none border transition-colors resize-y"
+                className="w-full px-3.5 py-3 sm:py-2.5 rounded-2xl text-base sm:text-sm leading-relaxed outline-none border transition-colors resize-y"
                 style={{
                   backgroundColor: 'var(--bg-surface)',
                   borderColor: 'var(--border-subtle)',
@@ -318,7 +318,7 @@ export function CustomDuaFormSheet({
             <div className="space-y-1.5">
               <label
                 htmlFor="custom-dua-meaning"
-                className="block text-xs font-medium"
+                className="block text-sm sm:text-xs font-medium"
                 style={{ color: 'var(--text-secondary)' }}
               >
                 বাংলা অর্থ / ব্যক্তিগত মোনাজাত (ঐচ্ছিক)
@@ -329,7 +329,7 @@ export function CustomDuaFormSheet({
                 value={translationBangla}
                 onChange={(e) => setTranslationBangla(e.target.value)}
                 placeholder="হে আমার রব! তাদের উভয়ের প্রতি রহম করুন..."
-                className="w-full px-3.5 py-2.5 rounded-2xl text-sm leading-relaxed outline-none border transition-colors resize-y"
+                className="w-full px-3.5 py-3 sm:py-2.5 rounded-2xl text-base sm:text-sm leading-relaxed outline-none border transition-colors resize-y"
                 style={{
                   backgroundColor: 'var(--bg-surface)',
                   borderColor: 'var(--border-subtle)',
@@ -342,7 +342,7 @@ export function CustomDuaFormSheet({
               <div className="space-y-1.5">
                 <label
                   htmlFor="custom-dua-repeat"
-                  className="block text-xs font-medium"
+                  className="block text-sm sm:text-xs font-medium"
                   style={{ color: 'var(--text-secondary)' }}
                 >
                   তাসবিহ সংখ্যা (ডিফল্ট ১ বার)
@@ -355,14 +355,14 @@ export function CustomDuaFormSheet({
                     value={repeatText}
                     onChange={(e) => setRepeatText(e.target.value)}
                     placeholder="১"
-                    className="w-full px-3.5 py-2 rounded-2xl text-sm tabular-nums outline-none border transition-colors"
+                    className="w-full min-h-[44px] sm:min-h-0 px-3.5 py-2.5 sm:py-2 rounded-2xl text-base sm:text-sm tabular-nums outline-none border transition-colors"
                     style={{
                       backgroundColor: 'var(--bg-surface)',
                       borderColor: 'var(--border-subtle)',
                       color: 'var(--text-primary)',
                     }}
                   />
-                  <div className="flex items-center gap-1.5 flex-wrap">
+                  <div className="flex items-center gap-2 sm:gap-1.5 flex-wrap">
                     {REPEAT_PRESETS.map((n) => {
                       const active = activeRepeatNum === n;
                       return (
@@ -370,7 +370,7 @@ export function CustomDuaFormSheet({
                           key={n}
                           type="button"
                           onClick={() => setRepeatText(String(n))}
-                          className="px-2.5 py-1 rounded-full text-[11px] font-medium tabular-nums cursor-pointer transition-colors"
+                          className="min-h-[38px] sm:min-h-0 px-3 py-2 sm:px-2.5 sm:py-1 rounded-full text-[13px] sm:text-[11px] font-medium tabular-nums cursor-pointer transition-colors"
                           style={{
                             backgroundColor: active
                               ? 'var(--accent)'
@@ -391,7 +391,7 @@ export function CustomDuaFormSheet({
               <div className="space-y-1.5">
                 <label
                   htmlFor="custom-dua-ref"
-                  className="block text-xs font-medium"
+                  className="block text-sm sm:text-xs font-medium"
                   style={{ color: 'var(--text-secondary)' }}
                 >
                   নোট বা রেফারেন্স (ঐচ্ছিক)
@@ -403,7 +403,7 @@ export function CustomDuaFormSheet({
                   onChange={(e) => setReference(e.target.value)}
                   maxLength={500}
                   placeholder="যেমন: ফজরের পর, সূরা বনী ইসরাঈল ২৪..."
-                  className="w-full px-3.5 py-2 rounded-2xl text-sm outline-none border transition-colors"
+                  className="w-full min-h-[44px] sm:min-h-0 px-3.5 py-2.5 sm:py-2 rounded-2xl text-base sm:text-sm outline-none border transition-colors"
                   style={{
                     backgroundColor: 'var(--bg-surface)',
                     borderColor: 'var(--border-subtle)',

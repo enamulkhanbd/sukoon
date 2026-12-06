@@ -545,11 +545,11 @@ export function SurahListView({
           />
 
           {browseTab === 'surah' && allSurahTags.length > 0 && (
-            <div className="flex items-center gap-1.5 overflow-x-auto pt-3 pb-1 no-scrollbar">
+            <div className="flex items-center gap-2 sm:gap-1.5 overflow-x-auto pt-3 pb-1 no-scrollbar">
               <button
                 type="button"
                 onClick={() => setSelectedTag(null)}
-                className="px-3 py-1 rounded-full text-[11px] font-medium shrink-0 border transition-colors cursor-pointer"
+                className="min-h-[38px] sm:min-h-0 px-3.5 py-2 sm:px-3 sm:py-1 rounded-full text-[13px] sm:text-[11px] font-medium shrink-0 border transition-colors cursor-pointer"
                 style={{
                   backgroundColor:
                     selectedTag === null ? 'var(--accent)' : 'var(--bg-elevated)',
@@ -570,7 +570,7 @@ export function SurahListView({
                     key={tag}
                     type="button"
                     onClick={() => setSelectedTag(active ? null : tag)}
-                    className="px-3 py-1 rounded-full text-[11px] font-medium shrink-0 border transition-colors cursor-pointer"
+                    className="min-h-[38px] sm:min-h-0 px-3.5 py-2 sm:px-3 sm:py-1 rounded-full text-[13px] sm:text-[11px] font-medium shrink-0 border transition-colors cursor-pointer"
                     style={{
                       backgroundColor: active
                         ? 'var(--accent)'
@@ -634,25 +634,25 @@ export function SurahListView({
                       <div className="flex items-center justify-between gap-3">
                         <div className="flex items-center gap-3.5 min-w-0">
                           <span
-                            className="w-7 text-xs font-medium tabular-nums shrink-0"
+                            className="w-7 text-sm sm:text-xs font-medium tabular-nums shrink-0"
                             style={{ color: 'var(--accent)' }}
                           >
                             {toBanglaDigits(surah.id)}.
                           </span>
                           <div className="min-w-0">
                             <div className="flex items-baseline gap-1.5 min-w-0">
-                              <span className="font-semibold text-sm truncate">
+                              <span className="font-semibold text-[15px] sm:text-sm truncate">
                                 {surah.nameBangla}
                               </span>
                               <span
-                                className="text-[11px] truncate"
+                                className="text-[13px] sm:text-[11px] truncate"
                                 style={{ color: 'var(--text-muted)' }}
                               >
                                 ({surah.meaningBangla})
                               </span>
                             </div>
                             <div
-                              className="text-[11px] flex items-center gap-1.5 mt-0.5 tabular-nums"
+                              className="text-[13px] sm:text-[11px] flex items-center gap-1.5 mt-0.5 tabular-nums"
                               style={{ color: 'var(--text-secondary)' }}
                             >
                               <span>{toBanglaDigits(surah.versesCount)} আয়াত</span>
@@ -677,7 +677,7 @@ export function SurahListView({
 
                       {showProgress && (
                         <div className="mt-2 pl-10.5 space-y-1">
-                          <div className="text-[11px]">
+                          <div className="text-[13px] sm:text-[11px]">
                             <span
                               className="font-medium tabular-nums"
                               style={{ color: 'var(--accent)' }}
@@ -733,25 +733,25 @@ export function SurahListView({
                   >
                     <div className="flex items-center gap-3.5 min-w-0">
                       <span
-                        className="w-7 text-xs font-medium tabular-nums shrink-0"
+                        className="w-7 text-sm sm:text-xs font-medium tabular-nums shrink-0"
                         style={{ color: 'var(--accent)' }}
                       >
                         {toBanglaDigits(item.juz)}.
                       </span>
                       <div className="min-w-0">
                         <div className="flex items-baseline gap-1.5 min-w-0">
-                          <span className="font-semibold text-sm truncate">
+                          <span className="font-semibold text-[15px] sm:text-sm truncate">
                             পারা {toBanglaDigits(item.juz)}
                           </span>
                           <span
-                            className="text-[11px] tabular-nums shrink-0"
+                            className="text-[13px] sm:text-[11px] tabular-nums shrink-0"
                             style={{ color: 'var(--text-muted)' }}
                           >
                             • {toBanglaDigits(item.surahIds.size)}টি সূরা
                           </span>
                         </div>
                         <div
-                          className="text-[11px] truncate mt-0.5 tabular-nums"
+                          className="text-[13px] sm:text-[11px] truncate mt-0.5 tabular-nums"
                           style={{ color: 'var(--text-secondary)' }}
                         >
                           {item.rangeLabel}
@@ -761,7 +761,7 @@ export function SurahListView({
 
                     <div className="flex items-center gap-1.5 shrink-0">
                       <span
-                        className="text-[11px] tabular-nums"
+                        className="text-[13px] sm:text-[11px] tabular-nums"
                         style={{ color: 'var(--text-muted)' }}
                       >
                         {toBanglaDigits(item.startSurah.id)}:
@@ -811,17 +811,17 @@ export function SurahListView({
                     >
                       <div className="flex items-center gap-3.5 min-w-0">
                         <span
-                          className="w-8 text-xs font-medium tabular-nums shrink-0"
+                          className="w-8 text-sm sm:text-xs font-medium tabular-nums shrink-0"
                           style={{ color: 'var(--accent)' }}
                         >
                           {toBanglaDigits(item.page)}.
                         </span>
                         <div className="min-w-0">
-                          <div className="font-semibold text-sm truncate">
+                          <div className="font-semibold text-[15px] sm:text-sm truncate">
                             পৃষ্ঠা {toBanglaDigits(item.page)}
                           </div>
                           <div
-                            className="text-[11px] truncate mt-0.5"
+                            className="text-[13px] sm:text-[11px] truncate mt-0.5"
                             style={{ color: 'var(--text-secondary)' }}
                           >
                             {item.surahsLabel}
@@ -849,7 +849,7 @@ export function SurahListView({
                           Math.min(filteredPages.length, prev + PAGE_BATCH_SIZE)
                         )
                       }
-                      className="px-4 py-2 rounded-full text-xs font-medium cursor-pointer transition-opacity active:opacity-80"
+                      className="min-h-[44px] sm:min-h-0 px-5 py-2.5 sm:px-4 sm:py-2 rounded-full text-sm sm:text-xs font-medium cursor-pointer transition-opacity active:opacity-80"
                       style={{
                         backgroundColor: 'var(--bg-surface)',
                         color: 'var(--accent)',

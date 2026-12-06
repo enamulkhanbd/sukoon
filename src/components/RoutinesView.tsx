@@ -1391,7 +1391,7 @@ export function RoutinesView({
                       </h3>
                       {tpl.seasonTag && (
                         <span
-                          className="px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0"
+                          className="px-2.5 py-0.5 sm:px-2 rounded-full text-xs sm:text-[10px] font-semibold shrink-0"
                           style={{
                             backgroundColor: 'var(--gold-soft)',
                             color: 'var(--gold)',
@@ -1685,7 +1685,7 @@ export function RoutinesView({
                                     routineTemplateMap[routine.sourceTemplateId!],
                                 });
                               }}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold cursor-pointer transition-opacity active:opacity-75"
+                              className="inline-flex items-center gap-1 min-h-[32px] sm:min-h-0 px-2.5 py-1 sm:px-2 sm:py-0.5 rounded-full text-xs sm:text-[10px] font-semibold cursor-pointer transition-opacity active:opacity-75"
                               style={{
                                 backgroundColor: 'var(--accent-soft)',
                                 color: 'var(--accent)',
@@ -1855,7 +1855,7 @@ export function RoutinesView({
                   <div className="flex items-center gap-1.5 flex-wrap">
                     {previewTemplate.seasonTag && (
                       <span
-                        className="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                        className="inline-block px-2.5 py-0.5 sm:px-2 rounded-full text-xs sm:text-[10px] font-semibold"
                         style={{
                           backgroundColor: 'var(--gold-soft)',
                           color: 'var(--gold)',
@@ -1866,13 +1866,13 @@ export function RoutinesView({
                     )}
                     {adoptedRoutine && (
                       <span
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                        className="inline-flex items-center gap-1 px-2.5 py-0.5 sm:px-2 rounded-full text-xs sm:text-[10px] font-semibold"
                         style={{
                           backgroundColor: 'var(--accent-soft)',
                           color: 'var(--accent)',
                         }}
                       >
-                        <Check className="w-2.5 h-2.5" />
+                        <Check className="w-3 h-3 sm:w-2.5 sm:h-2.5" />
                         যোগ করা আছে
                       </span>
                     )}
@@ -1883,7 +1883,7 @@ export function RoutinesView({
                 </h3>
                 {previewTemplate.description && (
                   <p
-                    className="text-xs leading-relaxed"
+                    className="text-sm sm:text-xs leading-relaxed"
                     style={{ color: 'var(--text-secondary)' }}
                   >
                     {previewTemplate.description}
@@ -1894,28 +1894,28 @@ export function RoutinesView({
                 type="button"
                 aria-label="বন্ধ করুন"
                 onClick={() => setPreviewTemplate(null)}
-                className="p-1.5 rounded-full cursor-pointer"
+                className="w-10 h-10 sm:w-auto sm:h-auto sm:p-1.5 rounded-full flex items-center justify-center cursor-pointer"
                 style={{ color: 'var(--text-muted)' }}
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="overflow-y-auto space-y-1.5 pr-1">
+            <div className="overflow-y-auto space-y-2 sm:space-y-1.5 pr-1">
               {getRoutineItems({
                 surahIds: [],
                 items: templateToRoutineItems(previewTemplate).items,
               }).map((it, idx) => (
                 <div
                   key={idx}
-                  className="px-3 py-2 rounded-xl text-xs flex items-center justify-between gap-2"
+                  className="px-3.5 py-2.5 sm:px-3 sm:py-2 rounded-xl text-sm sm:text-xs flex items-center justify-between gap-2"
                   style={{ backgroundColor: 'var(--bg-surface)' }}
                 >
                   <span className="font-medium">
                     {toBanglaDigits(idx + 1)}. {formatNormalizedRoutineItemLabel(it)}
                   </span>
                   <span
-                    className="text-[10px] shrink-0"
+                    className="text-xs sm:text-[10px] shrink-0"
                     style={{ color: 'var(--text-muted)' }}
                   >
                     {it.kind === 'checklist'
@@ -2317,13 +2317,13 @@ export function RoutinesView({
                 <div className="px-5 pt-5 pb-4 space-y-5">
                     {/* Title */}
                     <div className="space-y-1.5">
-                      <label className="block text-xs font-medium">রুটিনের নাম</label>
+                      <label className="block text-sm sm:text-xs font-medium">রুটিনের নাম</label>
                       <input
                         type="text"
                         value={title}
                         onChange={(e) => setTitle(e.target.value)}
                         placeholder="যেমন: জুমুআ রুটিন, দৈনিক মাগরিব..."
-                        className="w-full px-3.5 py-2.5 rounded-2xl text-sm outline-none"
+                        className="w-full min-h-[46px] sm:min-h-0 px-3.5 py-3 sm:py-2.5 rounded-2xl text-base sm:text-sm outline-none"
                         style={{
                           backgroundColor: 'var(--bg-surface)',
                           color: 'var(--text-primary)',
@@ -2334,8 +2334,8 @@ export function RoutinesView({
                     {/* Days of week */}
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
-                        <label className="text-xs font-medium">সাপ্তাহিক দিন</label>
-                        <div className="flex gap-2.5 text-[11px] font-medium">
+                        <label className="text-sm sm:text-xs font-medium">সাপ্তাহিক দিন</label>
+                        <div className="flex gap-3 sm:gap-2.5 text-[13px] sm:text-[11px] font-medium">
                           <button
                             type="button"
                             onClick={() => setAssignedDays([0, 1, 2, 3, 4, 5, 6])}
@@ -2801,7 +2801,7 @@ export function RoutinesView({
                                     />
                                     <span>আমার দুআ</span>
                                     <span
-                                      className="text-[10px] font-medium px-1.5 py-0.5 rounded-full"
+                                      className="text-xs sm:text-[10px] font-medium px-2 py-0.5 sm:px-1.5 rounded-full"
                                       style={{
                                         backgroundColor: 'var(--accent-soft)',
                                         color: 'var(--accent)',

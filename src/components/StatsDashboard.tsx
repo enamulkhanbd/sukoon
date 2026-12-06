@@ -878,7 +878,7 @@ export function StatsDashboard({ settings, onOpenQaza }: StatsDashboardProps) {
                       />
                     </div>
                     <span
-                      className="text-[9px] sm:text-[10px] font-medium leading-none px-1 py-0.5 rounded"
+                      className="text-[11px] sm:text-[10px] font-medium leading-none px-1 py-0.5 rounded"
                       style={{
                         backgroundColor: isSelected
                           ? 'var(--accent-soft)'
@@ -907,17 +907,17 @@ export function StatsDashboard({ settings, onOpenQaza }: StatsDashboardProps) {
                 }}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium">
+                  <span className="text-sm sm:text-xs font-medium">
                     {selectedMonth.labelFull}
                   </span>
                   <span
-                    className="text-[11px]"
+                    className="text-[13px] sm:text-[11px]"
                     style={{ color: 'var(--text-muted)' }}
                   >
                     {toBanglaDigits(selectedMonth.activeDays)} সক্রিয় দিন
                   </span>
                 </div>
-                <div className="flex items-center flex-wrap gap-x-5 gap-y-1.5 text-xs">
+                <div className="flex items-center flex-wrap gap-x-5 gap-y-1.5 text-sm sm:text-xs">
                   {[
                     { label: 'জিকির', val: selectedMonth.dhikir },
                     { label: 'দুআ', val: selectedMonth.duas },
@@ -956,13 +956,13 @@ export function StatsDashboard({ settings, onOpenQaza }: StatsDashboardProps) {
           >
             <div>
               <h2
-                className="text-xs font-medium"
+                className="text-sm sm:text-xs font-medium"
                 style={{ color: 'var(--text-secondary)' }}
               >
                 বার্ষিক অ্যাক্টিভিটি গ্রিড ({toBanglaDigits(yearly.year)})
               </h2>
               <p
-                className="text-[11px] mt-0.5"
+                className="text-[13px] sm:text-[11px] mt-0.5"
                 style={{ color: 'var(--text-muted)' }}
               >
                 যেকোনো ঘরে ট্যাপ করে ওই দিনের বিস্তারিত দেখুন
@@ -971,7 +971,7 @@ export function StatsDashboard({ settings, onOpenQaza }: StatsDashboardProps) {
 
             <div className="flex items-start gap-2">
               <div
-                className="grid grid-rows-7 gap-[3px] text-[9px] leading-[11px] w-6 shrink-0 pt-[15px]"
+                className="grid grid-rows-7 gap-[3px] text-[11px] sm:text-[9px] leading-[11px] w-7 sm:w-6 shrink-0 pt-[16px] sm:pt-[15px]"
                 style={{ color: 'var(--text-muted)' }}
               >
                 <span>শনি</span>
@@ -988,11 +988,11 @@ export function StatsDashboard({ settings, onOpenQaza }: StatsDashboardProps) {
                 className="overflow-x-auto pb-1.5 flex-1 min-w-0"
               >
                 <div className="inline-flex flex-col gap-1 min-w-max">
-                  <div className="flex items-center gap-[3px] h-[11px]">
+                  <div className="flex items-center gap-[3px] h-[13px] sm:h-[11px]">
                     {yearly.weeks.map((week) => (
                       <div
                         key={`ml-${week.weekIndex}`}
-                        className="w-[11px] text-[9px] leading-none overflow-visible whitespace-nowrap"
+                        className="w-[11px] text-[11px] sm:text-[9px] leading-none overflow-visible whitespace-nowrap"
                         style={{ color: 'var(--text-muted)' }}
                       >
                         {week.monthLabel ?? ''}

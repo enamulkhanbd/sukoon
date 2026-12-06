@@ -60,21 +60,21 @@ export function BottomSheet({
       >
         {/* Drag Handle Header */}
         <div
-          className="px-5 pt-3 pb-3.5 border-b border-subtle flex items-center justify-between gap-3 touch-none"
+          className="px-5 pt-3.5 pb-4 sm:pt-3 sm:pb-3.5 border-b border-subtle flex items-center justify-between gap-3 touch-none"
           {...sheet.dragHandleProps}
         >
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-3 sm:gap-2.5 min-w-0">
             {icon && (
               <span
-                className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${iconBgClass}`}
+                className={`w-9 h-9 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shrink-0 ${iconBgClass}`}
               >
                 {icon}
               </span>
             )}
             <div className="min-w-0">
-              <h2 className="text-sm font-semibold truncate">{title}</h2>
+              <h2 className="text-base sm:text-sm font-semibold truncate">{title}</h2>
               {subtitle && (
-                <p className="text-[11px] text-muted truncate">{subtitle}</p>
+                <p className="text-[13px] sm:text-[11px] text-muted truncate">{subtitle}</p>
               )}
             </div>
           </div>
@@ -82,9 +82,9 @@ export function BottomSheet({
             type="button"
             onClick={onClose}
             aria-label="বন্ধ করুন"
-            className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer bg-surface text-secondary shrink-0"
+            className="w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center cursor-pointer bg-surface text-secondary shrink-0"
           >
-            <X className="w-4 h-4" />
+            <X className="w-[18px] h-[18px] sm:w-4 sm:h-4" />
           </button>
         </div>
 
@@ -95,7 +95,7 @@ export function BottomSheet({
 
         {/* Optional Sticky Footer */}
         {footer && (
-          <div className="px-5 py-3.5 border-t border-subtle flex items-center gap-2.5 safe-bottom">
+          <div className="px-5 py-4 sm:py-3.5 border-t border-subtle flex items-center gap-3 sm:gap-2.5 safe-bottom">
             {footer}
           </div>
         )}

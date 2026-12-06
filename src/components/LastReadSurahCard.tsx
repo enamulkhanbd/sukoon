@@ -53,7 +53,7 @@ export function LastReadSurahCard({
         </span>
 
         <span
-          className="inline-flex items-center gap-0.5 text-xs font-medium tabular-nums pt-1 shrink-0"
+          className="inline-flex items-center gap-0.5 text-sm sm:text-xs font-medium tabular-nums pt-1 shrink-0"
           style={{ color: 'var(--text-secondary)' }}
         >
           <span>
@@ -61,17 +61,17 @@ export function LastReadSurahCard({
               ? 'সম্পন্ন'
               : `আয়াত ${toBanglaDigits(clampedAyah)}`}
           </span>
-          <ChevronRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
+          <ChevronRight className="w-4 h-4 sm:w-3.5 sm:h-3.5 transition-transform group-hover:translate-x-0.5" />
         </span>
       </div>
 
       {/* Bottom row: Bold Surah title + muted meaning + slim progress bar */}
       <div className="space-y-2.5">
         <div>
-          <h2 className="text-base font-semibold leading-snug">
+          <h2 className="text-[17px] sm:text-base font-semibold leading-snug">
             সূরা {toBanglaDigits(surah.id)} • {surah.nameBangla}
           </h2>
-          <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+          <p className="text-[13px] sm:text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
             {surah.meaningBangla} • {surah.revelationPlace === 'makkah' ? 'মাক্কী' : 'মাদানী'} ({toBanglaDigits(surah.versesCount)} আয়াত)
           </p>
         </div>

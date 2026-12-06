@@ -260,7 +260,7 @@ export function TazkiyahView({
       >
         <div className="flex items-start gap-2.5 min-w-0 flex-1">
           <span
-            className="text-[11px] font-medium tabular-nums shrink-0 mt-1 w-5 text-right"
+            className="text-xs sm:text-[11px] font-medium tabular-nums shrink-0 mt-1 w-5 text-right"
             style={{ color: 'var(--text-muted)' }}
           >
             {toBanglaDigits(index + 1)}.
@@ -271,21 +271,21 @@ export function TazkiyahView({
               <p
                 dir="rtl"
                 lang="ar"
-                className="font-indopak text-right text-[1.08rem] leading-[1.7] opacity-90"
+                className="font-indopak text-right text-[1.15rem] sm:text-[1.08rem] leading-[1.7] opacity-90"
                 style={{ color: 'var(--accent)' }}
               >
                 {normalizeIndoPakText(item.arabic)}
               </p>
             )}
             <p
-              className="text-[13.5px] leading-relaxed"
+              className="text-[15px] sm:text-[13.5px] leading-relaxed"
               style={{ color: 'var(--text-primary)' }}
             >
               {item.textBangla}
             </p>
             {options?.showCategoryBadge && categoryTitle && (
               <p
-                className="text-[11px] truncate"
+                className="text-[13px] sm:text-[11px] truncate"
                 style={{ color: 'var(--text-muted)' }}
               >
                 {categoryTitle}
@@ -299,7 +299,7 @@ export function TazkiyahView({
           onClick={() => void onToggleBookmark(item.id)}
           aria-label={isSaved ? 'সংরক্ষিত তালিকা থেকে সরান' : 'সংরক্ষণ করুন'}
           title={isSaved ? 'সংরক্ষিত আছে' : 'সংরক্ষণ করুন'}
-          className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-opacity active:opacity-60 cursor-pointer -mr-1"
+          className="w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shrink-0 transition-opacity active:opacity-60 cursor-pointer -mr-1.5 sm:-mr-1"
           style={{
             color: isSaved
               ? isSin

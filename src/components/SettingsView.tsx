@@ -139,10 +139,10 @@ export function SettingsView({
       <main className="max-w-2xl mx-auto px-5 py-6 space-y-7 safe-bottom">
         {/* 1. Appearance, Theme & Glass Effect */}
         <section className="space-y-5">
-          <h3 className="text-sm font-semibold">থিম ও দৃশ্যমানতা</h3>
+          <h3 className="text-base sm:text-sm font-semibold">থিম ও দৃশ্যমানতা</h3>
 
           <div className="space-y-2">
-            <span className="text-xs font-medium block">মোড</span>
+            <span className="text-sm sm:text-xs font-medium block">মোড</span>
             <ModePicker
               value={settings.colorMode ?? 'light'}
               onSelect={async (colorMode, label) => {
@@ -154,9 +154,9 @@ export function SettingsView({
 
           <div className="space-y-2">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-xs font-medium">থিম</span>
+              <span className="text-sm sm:text-xs font-medium">থিম</span>
               <span
-                className="text-[11px]"
+                className="text-[13px] sm:text-[11px]"
                 style={{ color: 'var(--text-muted)' }}
               >
                 {(() => {
@@ -182,9 +182,9 @@ export function SettingsView({
 
           <div className="space-y-2.5">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-xs font-medium">গ্লাস ইফেক্ট</span>
+              <span className="text-sm sm:text-xs font-medium">গ্লাস ইফেক্ট</span>
               <span
-                className="text-[11px]"
+                className="text-[13px] sm:text-[11px]"
                 style={{ color: 'var(--text-muted)' }}
               >
                 {
@@ -215,7 +215,7 @@ export function SettingsView({
               'color-mix(in srgb, var(--border-subtle) 70%, transparent)',
           }}
         >
-          <h3 className="text-sm font-semibold">পড়ার পরিবেশ</h3>
+          <h3 className="text-base sm:text-sm font-semibold">পড়ার পরিবেশ</h3>
 
           <FontSizeControl
             value={settings.fontSize}
@@ -224,11 +224,11 @@ export function SettingsView({
 
           <div className="flex items-center justify-between gap-4">
             <div className="min-w-0">
-              <div className="text-xs font-medium">
+              <div className="text-sm sm:text-xs font-medium">
                 তিলাওয়াতের সময় স্ক্রিন চালু রাখুন
               </div>
               <div
-                className="text-[11px] mt-0.5"
+                className="text-[13px] sm:text-[11px] mt-0.5"
                 style={{ color: 'var(--text-muted)' }}
               >
                 Screen Wake Lock ব্যবহার করে স্ক্রিন বন্ধ হওয়া রোধ করে
@@ -247,7 +247,7 @@ export function SettingsView({
                     : 'স্ক্রিন চালু রাখা বন্ধ করা হয়েছে'
                 );
               }}
-              className="w-11 h-6 rounded-full p-0.5 transition-colors cursor-pointer shrink-0"
+              className="w-12 h-7 sm:w-11 sm:h-6 rounded-full p-0.5 transition-colors cursor-pointer shrink-0 flex items-center"
               style={{
                 backgroundColor: settings.keepScreenAwake
                   ? 'var(--accent)'
@@ -255,7 +255,7 @@ export function SettingsView({
               }}
             >
               <span
-                className={`block w-5 h-5 rounded-full transition-transform ${
+                className={`block w-6 h-6 sm:w-5 sm:h-5 rounded-full transition-transform ${
                   settings.keepScreenAwake ? 'translate-x-5' : 'translate-x-0'
                 }`}
                 style={{
@@ -270,9 +270,9 @@ export function SettingsView({
           {/* Auto-Scroll Speed */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium">অটো-স্ক্রল গতি</span>
+              <span className="text-sm sm:text-xs font-medium">অটো-স্ক্রল গতি</span>
               <span
-                className="text-[11px]"
+                className="text-[13px] sm:text-[11px]"
                 style={{ color: 'var(--text-muted)' }}
               >
                 স্পর্শ করলে স্বয়ংক্রিয়ভাবে বিরতি নেয়
@@ -299,7 +299,7 @@ export function SettingsView({
                           : `অটো-স্ক্রল গতি: ${sp.label}`
                       );
                     }}
-                    className="py-1.5 rounded-xl text-xs font-medium transition-colors cursor-pointer"
+                    className="min-h-[40px] sm:min-h-0 py-2 sm:py-1.5 rounded-xl text-[13px] sm:text-xs font-medium transition-colors cursor-pointer"
                     style={{
                       backgroundColor: active ? 'var(--accent)' : 'transparent',
                       color: active

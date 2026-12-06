@@ -178,13 +178,13 @@ export function RoutineDetailView({
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
               <p
-                className="text-xs font-medium"
+                className="text-sm sm:text-xs font-medium"
                 style={{ color: 'var(--text-primary)' }}
               >
                 সামগ্রিক অগ্রগতি ({formatRoutineSummaryBn(summary)})
               </p>
               <p
-                className="text-[11px] mt-0.5 tabular-nums"
+                className="text-[13px] sm:text-[11px] mt-0.5 tabular-nums"
                 style={{ color: 'var(--text-secondary)' }}
               >
                 {toBanglaDigits(completedSet.size)}/{toBanglaDigits(items.length)}টি অংশ সম্পন্ন
@@ -214,8 +214,8 @@ export function RoutineDetailView({
 
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold">রুটিনের তালিকা</h2>
-            <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+            <h2 className="text-base sm:text-sm font-semibold">রুটিনের তালিকা</h2>
+            <span className="text-[13px] sm:text-[11px]" style={{ color: 'var(--text-muted)' }}>
               {items.every((it) => it.kind === 'checklist')
                 ? 'ট্যাপ করে টিক দিন'
                 : 'বামে টিক দিয়ে পড়া মার্ক করুন'}

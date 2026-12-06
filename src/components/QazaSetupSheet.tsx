@@ -314,13 +314,13 @@ export function QazaSetupSheet({
       {!showCalculator ? (
         /* Direct Manual Edit View */
         <div className="space-y-3">
-          <p className="text-[11px] text-muted">
+          <p className="text-[13px] sm:text-[11px] text-muted">
             প্রতিটি ওয়াক্তের বাকি কাজা সংখ্যা সরাসরি পরিবর্তন করুন। আপনার আগের আদায়ের প্রোগ্রেস অক্ষুণ্ণ থাকবে।
           </p>
           <div className="grid grid-cols-2 gap-2.5">
             {activeWaqts.map((w) => (
               <label key={w.key} className="space-y-1">
-                <span className="block text-[11px] font-medium text-secondary">
+                <span className="block text-[13px] sm:text-[11px] font-medium text-secondary">
                   {w.labelBn} ({toBanglaDigits(w.rakat)} রাকাত)
                 </span>
                 <input
@@ -328,7 +328,7 @@ export function QazaSetupSheet({
                   inputMode="numeric"
                   value={String(effectiveCounts[w.key] ?? 0)}
                   onChange={(e) => handleManualChange(w.key, e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl text-sm font-semibold tabular-nums outline-none bg-surface text-primary border border-subtle"
+                  className="w-full min-h-[44px] sm:min-h-0 px-3 py-2.5 sm:py-2 rounded-xl text-base sm:text-sm font-semibold tabular-nums outline-none bg-surface text-primary border border-subtle"
                 />
               </label>
             ))}
@@ -351,7 +351,7 @@ export function QazaSetupSheet({
                     setMode(tab.id);
                     setManualOverrideActive(false);
                   }}
-                  className={`py-2 px-3 rounded-lg text-xs font-medium transition-all cursor-pointer ${
+                  className={`min-h-[42px] sm:min-h-0 py-2.5 sm:py-2 px-3 rounded-lg text-[13px] sm:text-xs font-medium transition-all cursor-pointer ${
                     active ? 'bg-elevated text-accent shadow-xs' : 'text-secondary'
                   }`}
                 >
@@ -369,7 +369,7 @@ export function QazaSetupSheet({
                 { label: 'দিন', value: daysText, set: setDaysText },
               ].map((field) => (
                 <label key={field.label} className="space-y-1">
-                  <span className="block text-[11px] font-medium text-secondary">
+                  <span className="block text-[13px] sm:text-[11px] font-medium text-secondary">
                     {field.label}
                   </span>
                   <input
@@ -380,7 +380,7 @@ export function QazaSetupSheet({
                       field.set(e.target.value);
                       setManualOverrideActive(false);
                     }}
-                    className="w-full px-3 py-2.5 rounded-xl text-sm font-semibold text-center tabular-nums outline-none bg-surface text-primary border border-subtle"
+                    className="w-full min-h-[44px] sm:min-h-0 px-3 py-2.5 rounded-xl text-base sm:text-sm font-semibold text-center tabular-nums outline-none bg-surface text-primary border border-subtle"
                   />
                 </label>
               ))}
@@ -388,7 +388,7 @@ export function QazaSetupSheet({
           ) : (
             <div className="grid grid-cols-2 gap-3">
               <label className="space-y-1">
-                <span className="block text-[11px] font-medium text-secondary">
+                <span className="block text-[13px] sm:text-[11px] font-medium text-secondary">
                   বালেগ হওয়ার বয়স
                 </span>
                 <input
@@ -399,11 +399,11 @@ export function QazaSetupSheet({
                     setPubertyAgeText(e.target.value);
                     setManualOverrideActive(false);
                   }}
-                  className="w-full px-3 py-2.5 rounded-xl text-sm font-semibold text-center tabular-nums outline-none bg-surface text-primary border border-subtle"
+                  className="w-full min-h-[44px] sm:min-h-0 px-3 py-2.5 rounded-xl text-base sm:text-sm font-semibold text-center tabular-nums outline-none bg-surface text-primary border border-subtle"
                 />
               </label>
               <label className="space-y-1">
-                <span className="block text-[11px] font-medium text-secondary">
+                <span className="block text-[13px] sm:text-[11px] font-medium text-secondary">
                   নিয়মিত শুরু করার বয়স
                 </span>
                 <input
@@ -414,7 +414,7 @@ export function QazaSetupSheet({
                     setStartAgeText(e.target.value);
                     setManualOverrideActive(false);
                   }}
-                  className="w-full px-3 py-2.5 rounded-xl text-sm font-semibold text-center tabular-nums outline-none bg-surface text-primary border border-subtle"
+                  className="w-full min-h-[44px] sm:min-h-0 px-3 py-2.5 rounded-xl text-base sm:text-sm font-semibold text-center tabular-nums outline-none bg-surface text-primary border border-subtle"
                 />
               </label>
             </div>
@@ -422,7 +422,7 @@ export function QazaSetupSheet({
 
           {/* Year Basis Toggle */}
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-secondary">বছরের হিসাব</span>
+            <span className="text-sm sm:text-xs font-medium text-secondary">বছরের হিসাব</span>
             <div className="inline-flex p-0.5 rounded-lg gap-0.5 bg-surface">
               {([365, 354] as const).map((basis) => {
                 const active = yearBasis === basis;
@@ -434,7 +434,7 @@ export function QazaSetupSheet({
                       setYearBasis(basis);
                       setManualOverrideActive(false);
                     }}
-                    className={`px-2.5 py-1 rounded-md text-[11px] font-medium cursor-pointer transition-colors ${
+                    className={`min-h-[38px] sm:min-h-0 px-3 py-1.5 sm:px-2.5 sm:py-1 rounded-md text-xs sm:text-[11px] font-medium cursor-pointer transition-colors ${
                       active ? 'bg-accent text-accent-text' : 'text-secondary'
                     }`}
                   >
@@ -447,7 +447,7 @@ export function QazaSetupSheet({
 
           {/* Missed % Slider */}
           <div className="rounded-2xl p-3.5 space-y-2 bg-surface">
-            <div className="flex items-center justify-between text-xs">
+            <div className="flex items-center justify-between text-sm sm:text-xs">
               <span className="font-medium">আনুমানিক কত % নামাজ মিস হয়েছে?</span>
               <span className="font-semibold tabular-nums px-2 py-0.5 rounded-full bg-accent-soft text-accent">
                 {toBanglaDigits(missedPercent)}%
@@ -465,7 +465,7 @@ export function QazaSetupSheet({
               }}
               className="w-full accent-[var(--accent)] cursor-pointer"
             />
-            <div className="flex justify-between text-[10px] text-muted">
+            <div className="flex justify-between text-xs sm:text-[10px] text-muted">
               <span>১০% (খুব কম)</span>
               <span>৫০% (অর্ধেক)</span>
               <span>১০০% (পুরোটাই)</span>
@@ -478,8 +478,8 @@ export function QazaSetupSheet({
       <div className="rounded-2xl overflow-hidden bg-surface">
         <div className="p-3.5 flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <div className="text-xs font-medium">বিতর নামাজ (৩ রাকাত) যুক্ত রাখুন</div>
-            <p className="text-[11px] text-muted">
+            <div className="text-sm sm:text-xs font-medium">বিতর নামাজ (৩ রাকাত) যুক্ত রাখুন</div>
+            <p className="text-[13px] sm:text-[11px] text-muted">
               হানাফি মাজহাবে বিতর ওয়াজিব, তাই কাজা আদায় করতে হয়
             </p>
           </div>
@@ -490,11 +490,11 @@ export function QazaSetupSheet({
 
         <div className="p-3.5 flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <div className="text-xs font-medium">
+            <div className="text-sm sm:text-xs font-medium">
               ফজরের সুন্নত (২ রাকাত) যুক্ত রাখুন{' '}
-              <span className="text-[10px] font-normal text-muted">(ঐচ্ছিক)</span>
+              <span className="text-xs sm:text-[10px] font-normal text-muted">(ঐচ্ছিক)</span>
             </div>
-            <p className="text-[11px] text-muted">
+            <p className="text-[13px] sm:text-[11px] text-muted">
               চাইলে ফজরের ২ রাকাত সুন্নত আলাদাভাবে ট্র্যাক করতে পারেন
             </p>
           </div>
@@ -511,8 +511,8 @@ export function QazaSetupSheet({
             <div className="p-3.5 space-y-2.5">
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="text-xs font-medium">নারীদের ওজর (হায়েয/নেফাস) বাদ দিন</div>
-                  <p className="text-[11px] text-muted">
+                  <div className="text-sm sm:text-xs font-medium">নারীদের ওজর (হায়েয/নেফাস) বাদ দিন</div>
+                  <p className="text-[13px] sm:text-[11px] text-muted">
                     প্রতি মাসে গড়ে নির্দিষ্ট দিন স্বয়ংক্রিয়ভাবে বাদ যাবে
                   </p>
                 </div>
@@ -526,8 +526,8 @@ export function QazaSetupSheet({
                 />
               </div>
               {enableSistersExemption && (
-                <div className="flex items-center justify-between gap-2 pt-1">
-                  <span className="text-[11px] text-secondary">
+                <div className="flex items-center justify-between gap-2 pt-1 flex-wrap">
+                  <span className="text-[13px] sm:text-[11px] text-secondary">
                     মাসে গড়ে বাদ যাওয়া দিন:
                   </span>
                   <div className="flex items-center gap-1.5">
@@ -539,7 +539,7 @@ export function QazaSetupSheet({
                           setMenstruationDays(d);
                           setManualOverrideActive(false);
                         }}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold tabular-nums cursor-pointer ${
+                        className={`min-h-[38px] sm:min-h-0 px-3 py-1.5 sm:px-2.5 sm:py-1 rounded-lg text-xs sm:text-[11px] font-semibold tabular-nums cursor-pointer ${
                           menstruationDays === d
                             ? 'bg-accent text-accent-text'
                             : 'bg-elevated text-primary'
@@ -559,8 +559,8 @@ export function QazaSetupSheet({
       {/* Daily Qaza Goal */}
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-medium">দৈনিক কাজা আদায়ের লক্ষ্য</span>
-          <span className="text-[11px] text-muted">
+          <span className="text-sm sm:text-xs font-medium">দৈনিক কাজা আদায়ের লক্ষ্য</span>
+          <span className="text-[13px] sm:text-[11px] text-muted">
             প্রতিদিন {toBanglaDigits(dailyTargetWaqt)} ওয়াক্ত
           </span>
         </div>
@@ -584,20 +584,20 @@ export function QazaSetupSheet({
                 key={opt.val}
                 type="button"
                 onClick={() => setDailyTargetWaqt(opt.val)}
-                className={`p-2.5 rounded-xl text-left transition-all cursor-pointer border ${
+                className={`min-h-[54px] sm:min-h-0 p-3 sm:p-2.5 rounded-xl text-left transition-all cursor-pointer border ${
                   active
                     ? 'bg-accent-soft border-accent'
                     : 'bg-surface border-transparent'
                 }`}
               >
                 <div
-                  className={`text-xs font-semibold ${
+                  className={`text-[13px] sm:text-xs font-semibold ${
                     active ? 'text-accent' : 'text-primary'
                   }`}
                 >
                   {opt.label}
                 </div>
-                <div className="text-[10px] mt-0.5 text-muted">{opt.sub}</div>
+                <div className="text-xs sm:text-[10px] mt-0.5 text-muted">{opt.sub}</div>
               </button>
             );
           })}
@@ -610,7 +610,7 @@ export function QazaSetupSheet({
           <button
             type="button"
             onClick={() => setManualExpanded((v) => !v)}
-            className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-medium cursor-pointer bg-surface"
+            className="w-full min-h-[44px] sm:min-h-0 px-3.5 py-3 sm:py-2.5 flex items-center justify-between text-sm sm:text-xs font-medium cursor-pointer bg-surface"
           >
             <span>ওয়াক্ত অনুযায়ী আলাদা সংখ্যা এডিট করুন</span>
             {manualExpanded ? (
@@ -622,7 +622,7 @@ export function QazaSetupSheet({
           {manualExpanded && (
             <div className="p-3.5 space-y-2.5">
               {manualOverrideActive && (
-                <div className="flex items-center justify-between text-[11px]">
+                <div className="flex items-center justify-between text-[13px] sm:text-[11px]">
                   <span className="text-muted">ম্যানুয়াল সংখ্যা চালু আছে</span>
                   <button
                     type="button"
@@ -636,7 +636,7 @@ export function QazaSetupSheet({
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {activeWaqts.map((w) => (
                   <label key={w.key} className="space-y-1">
-                    <span className="block text-[11px] text-secondary">
+                    <span className="block text-[13px] sm:text-[11px] text-secondary">
                       {w.labelBn} ({toBanglaDigits(w.rakat)})
                     </span>
                     <input
@@ -644,7 +644,7 @@ export function QazaSetupSheet({
                       inputMode="numeric"
                       value={String(effectiveCounts[w.key] ?? 0)}
                       onChange={(e) => handleManualChange(w.key, e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-lg text-xs font-semibold tabular-nums outline-none bg-surface text-primary border border-subtle"
+                      className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 sm:px-2.5 sm:py-1.5 rounded-lg text-base sm:text-xs font-semibold tabular-nums outline-none bg-surface text-primary border border-subtle"
                     />
                   </label>
                 ))}
@@ -662,12 +662,12 @@ export function QazaSetupSheet({
         }}
       >
         <div className="flex items-center justify-between">
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent">
+          <span className="inline-flex items-center gap-1.5 text-sm sm:text-xs font-semibold text-accent">
             <Sparkles className="w-3.5 h-3.5" />
             হিসাবের সারসংক্ষেপ
           </span>
           {showCalculator && !manualOverrideActive && calcResult.exemptDays > 0 && (
-            <span className="text-[10px] text-secondary">
+            <span className="text-xs sm:text-[10px] text-secondary">
               ওজর বাদ: {toBanglaDigits(calcResult.exemptDays)} দিন
             </span>
           )}
@@ -676,12 +676,12 @@ export function QazaSetupSheet({
           <div className="text-lg font-bold tabular-nums">
             {toBanglaDigits(totalWaqt)} ওয়াক্ত
           </div>
-          <div className="text-xs tabular-nums text-secondary">
+          <div className="text-sm sm:text-xs tabular-nums text-secondary">
             মোট {toBanglaDigits(totalRakat)} রাকাত
           </div>
         </div>
         {etaInfo && (
-          <p className="text-[11px] leading-relaxed text-secondary">
+          <p className="text-[13px] sm:text-[11px] leading-relaxed text-secondary">
             প্রতিদিন {toBanglaDigits(dailyTargetWaqt)} ওয়াক্ত আদায় করলে ইনশাআল্লাহ{' '}
             <strong className="text-primary">{etaInfo.durationLabel}</strong>{' '}
             সময়ে ({etaInfo.monthYearLabel}) সম্পন্ন হবে।

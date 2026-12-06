@@ -117,23 +117,23 @@ export function ProfileView({
                 style={{ color: 'var(--accent)' }}
               />
               <div className="min-w-0">
-                <div className="flex items-center gap-1.5 flex-wrap text-xs font-medium">
+                <div className="flex items-center gap-1.5 flex-wrap text-sm sm:text-xs font-medium">
                   <span>দৈনিক কুরআন তিলাওয়াত লক্ষ্য</span>
                   {goalCompleted && (
                     <span
-                      className="inline-flex items-center gap-0.5 text-[11px] font-medium px-1.5 py-0.5 rounded-full"
+                      className="inline-flex items-center gap-0.5 text-xs sm:text-[11px] font-medium px-2 py-0.5 sm:px-1.5 rounded-full"
                       style={{
                         backgroundColor: 'var(--accent-soft)',
                         color: 'var(--accent)',
                       }}
                     >
-                      <Check className="w-2.5 h-2.5 stroke-[3]" />
+                      <Check className="w-3 h-3 sm:w-2.5 sm:h-2.5 stroke-[3]" />
                       সম্পন্ন
                     </span>
                   )}
                 </div>
                 <p
-                  className="text-[11px] mt-0.5 tabular-nums"
+                  className="text-[13px] sm:text-[11px] mt-0.5 tabular-nums"
                   style={{ color: 'var(--text-secondary)' }}
                 >
                   {dailyGoalMinutes > 0
@@ -147,7 +147,7 @@ export function ProfileView({
             <button
               type="button"
               onClick={() => setGoalSheetOpen(true)}
-              className="shrink-0 text-xs font-medium px-3 py-1.5 rounded-full cursor-pointer transition-opacity active:opacity-75"
+              className="shrink-0 min-h-[40px] sm:min-h-0 text-[13px] sm:text-xs font-medium px-3.5 py-2 sm:px-3 sm:py-1.5 rounded-full cursor-pointer transition-opacity active:opacity-75"
               style={{
                 backgroundColor: 'var(--accent-soft)',
                 color: 'var(--accent)',

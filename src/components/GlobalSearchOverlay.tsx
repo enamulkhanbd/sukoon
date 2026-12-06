@@ -845,7 +845,7 @@ export function GlobalSearchOverlay({
               type="button"
               onClick={dismissOverlay}
               aria-label="ফিরে যান"
-              className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 cursor-pointer transition-colors active:scale-95"
+              className="w-10 h-10 sm:w-9 sm:h-9 rounded-full flex items-center justify-center shrink-0 cursor-pointer transition-colors active:scale-95"
               style={{
                 backgroundColor:
                   'color-mix(in srgb, var(--text-primary) 4.5%, transparent)',
@@ -866,7 +866,7 @@ export function GlobalSearchOverlay({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="সূরা, আয়াত, দুআ, পারা, পৃষ্ঠা বা রুটিন খুঁজুন..."
-                className="w-full pl-11 pr-9 py-2.5 rounded-full text-sm outline-none"
+                className="w-full pl-11 pr-11 sm:pr-9 min-h-[46px] sm:min-h-0 py-3 sm:py-2.5 rounded-full text-base sm:text-sm outline-none"
                 style={{
                   backgroundColor: 'var(--bg-elevated)',
                   color: 'var(--text-primary)',
@@ -884,10 +884,10 @@ export function GlobalSearchOverlay({
                     inputRef.current?.focus();
                   }}
                   aria-label="মুছুন"
-                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-full cursor-pointer"
+                  className="absolute right-1.5 sm:right-3 top-1/2 -translate-y-1/2 w-9 h-9 sm:w-auto sm:h-auto sm:p-1 rounded-full flex items-center justify-center cursor-pointer"
                   style={{ color: 'var(--text-muted)' }}
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <X className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                 </button>
               )}
             </div>
@@ -898,7 +898,7 @@ export function GlobalSearchOverlay({
             <div
               role="tablist"
               aria-label="অনুসন্ধান বিভাগ"
-              className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"
+              className="flex items-center gap-2 sm:gap-1.5 overflow-x-auto no-scrollbar pb-0.5"
             >
               {tabs.map((tab) => {
                 const selected = activeTab === tab.id;
@@ -912,7 +912,7 @@ export function GlobalSearchOverlay({
                       setActiveTab(tab.id);
                       setActiveIndex(-1);
                     }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium shrink-0 cursor-pointer transition-colors"
+                    className="inline-flex items-center gap-1.5 min-h-[38px] sm:min-h-0 px-3.5 py-2 sm:px-3 sm:py-1 rounded-full text-[13px] sm:text-xs font-medium shrink-0 cursor-pointer transition-colors"
                     style={{
                       backgroundColor: selected
                         ? 'var(--accent)'
@@ -927,7 +927,7 @@ export function GlobalSearchOverlay({
                       <Loader2 className="w-3 h-3 animate-spin" />
                     ) : (
                       <span
-                        className="text-[10px] tabular-nums opacity-80"
+                        className="text-xs sm:text-[10px] tabular-nums opacity-80"
                       >
                         {toBanglaDigits(tab.count)}
                       </span>
@@ -1583,7 +1583,7 @@ export function GlobalSearchOverlay({
                                 >
                                   {fieldLabel && matchField !== 'arabic' && (
                                     <span
-                                      className="inline-block text-[10px] font-medium px-1.5 py-0.2 rounded mr-1.5 align-middle"
+                                      className="inline-block text-xs sm:text-[10px] font-medium px-2 py-0.5 sm:px-1.5 sm:py-0.2 rounded mr-1.5 align-middle"
                                       style={{
                                         backgroundColor: 'var(--accent-soft)',
                                         color: 'var(--accent)',

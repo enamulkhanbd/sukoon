@@ -142,8 +142,8 @@ export function FastingCard({
           onOpenSchedule();
         }
       }}
-      className={`rounded-2xl px-4 py-3.5 border transition-opacity active:opacity-80 cursor-pointer group ${
-        isFastingDay ? 'space-y-3' : ''
+      className={`rounded-2xl px-4 py-4 sm:py-3.5 border transition-opacity active:opacity-80 cursor-pointer group ${
+        isFastingDay ? 'space-y-3.5 sm:space-y-3' : ''
       }`}
       style={{
         backgroundColor: 'var(--bg-elevated)',
@@ -152,21 +152,21 @@ export function FastingCard({
     >
       {/* Top Row: Dates on Left, Place Name + Optional Pill & Chevron on Right */}
       <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0 space-y-0.5">
+        <div className="min-w-0 space-y-1 sm:space-y-0.5">
           <div
-            className="text-xs sm:text-[13px] font-medium leading-snug truncate"
+            className="text-sm sm:text-[13px] font-medium leading-snug truncate"
             style={{ color: 'var(--text-primary)' }}
           >
             {gregorianDateLabel}
           </div>
           <div
-            className="text-[11px] leading-snug truncate"
+            className="text-[13px] sm:text-[11px] leading-snug truncate"
             style={{ color: 'var(--text-secondary)' }}
           >
             {formatBanglaCalendarDateBn(liveNow)}
           </div>
           <div
-            className="text-[11px] leading-snug truncate"
+            className="text-[13px] sm:text-[11px] leading-snug truncate"
             style={{ color: 'var(--text-muted)' }}
           >
             {formatHijriDateBn(hijri)}
@@ -174,36 +174,36 @@ export function FastingCard({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <div className="flex flex-col items-end gap-1 min-w-0">
+          <div className="flex flex-col items-end gap-1.5 sm:gap-1 min-w-0">
             {isRamadan ? (
               <span
-                className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full"
+                className="inline-flex items-center gap-1 text-xs sm:text-[11px] font-medium px-2.5 py-1 sm:px-2 sm:py-0.5 rounded-full"
                 style={{
                   backgroundColor: 'var(--gold-soft)',
                   color: 'var(--gold)',
                 }}
               >
-                <Moon className="w-2.5 h-2.5" />
+                <Moon className="w-3 h-3 sm:w-2.5 sm:h-2.5" />
                 রমজান {toBanglaDigits(hijri.day)}
               </span>
             ) : isFastingDay ? (
               <span
-                className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full"
+                className="inline-flex items-center gap-1 text-xs sm:text-[11px] font-medium px-2.5 py-1 sm:px-2 sm:py-0.5 rounded-full"
                 style={{
                   backgroundColor: 'var(--accent-soft)',
                   color: 'var(--accent)',
                 }}
               >
-                <Sparkles className="w-2.5 h-2.5" />
+                <Sparkles className="w-3 h-3 sm:w-2.5 sm:h-2.5" />
                 {isMonthlyToday ? 'আইয়ামে বীজ' : 'সুন্নাহ রোজা'}
               </span>
             ) : null}
             <span
-              className="inline-flex items-center gap-1 text-[11px] font-medium max-w-[140px] sm:max-w-[180px]"
+              className="inline-flex items-center gap-1 text-[13px] sm:text-[11px] font-medium max-w-[150px] sm:max-w-[180px]"
               style={{ color: 'var(--text-secondary)' }}
             >
               <MapPin
-                className="w-3 h-3 shrink-0"
+                className="w-3.5 h-3.5 sm:w-3 sm:h-3 shrink-0"
                 style={{ color: 'var(--accent)' }}
               />
               <span className="truncate">{displayPlaceName}</span>
@@ -226,11 +226,11 @@ export function FastingCard({
 
           <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
             <div className="text-center">
-              <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+              <div className="text-xs sm:text-[11px]" style={{ color: 'var(--text-muted)' }}>
                 সাহরি শেষ
               </div>
               <div
-                className="text-base sm:text-lg font-semibold tabular-nums leading-tight mt-0.5"
+                className="text-lg font-semibold tabular-nums leading-tight mt-0.5"
                 style={{ color: 'var(--text-primary)' }}
               >
                 {dailyTimes.sehriFormatted}
@@ -247,11 +247,11 @@ export function FastingCard({
             />
 
             <div className="text-center">
-              <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+              <div className="text-xs sm:text-[11px]" style={{ color: 'var(--text-muted)' }}>
                 ইফতার
               </div>
               <div
-                className="text-base sm:text-lg font-semibold tabular-nums leading-tight mt-0.5"
+                className="text-lg font-semibold tabular-nums leading-tight mt-0.5"
                 style={{ color: 'var(--text-primary)' }}
               >
                 {dailyTimes.iftarFormatted}
@@ -260,7 +260,7 @@ export function FastingCard({
           </div>
 
           <div className="space-y-1.5 pt-0.5">
-            <div className="flex items-center justify-between gap-2 text-[11px]">
+            <div className="flex items-center justify-between gap-2 text-[13px] sm:text-[11px]">
               <span style={{ color: 'var(--text-secondary)' }}>
                 {countdown.labelBn}
               </span>

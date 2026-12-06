@@ -164,7 +164,7 @@ export function TabHeader({
         </div>
         {subtitle && (
           <p
-            className="text-xs leading-relaxed"
+            className="text-sm sm:text-xs leading-relaxed"
             style={{ color: 'var(--text-secondary)' }}
           >
             {subtitle}
@@ -197,7 +197,7 @@ export function TopBarIconButton({
       onClick={onClick}
       aria-label={label}
       title={label}
-      className="w-9 h-9 rounded-full flex items-center justify-center transition-colors active:scale-95 cursor-pointer shrink-0"
+      className="w-10 h-10 sm:w-9 sm:h-9 rounded-full flex items-center justify-center transition-colors active:scale-95 cursor-pointer shrink-0"
       style={{
         backgroundColor: active
           ? 'var(--accent-soft)'
@@ -233,7 +233,7 @@ export function TwoLineMenuButton({
       aria-label={ariaLabel}
       aria-expanded={open}
       title={ariaLabel}
-      className="w-9 h-9 rounded-full flex items-center justify-center transition-colors active:scale-95 cursor-pointer shrink-0"
+      className="w-10 h-10 sm:w-9 sm:h-9 rounded-full flex items-center justify-center transition-colors active:scale-95 cursor-pointer shrink-0"
       style={{
         backgroundColor: open
           ? 'var(--accent-soft)'
@@ -320,10 +320,10 @@ export function UnderlineTabs<T extends string>({
             role="tab"
             aria-selected={active}
             onClick={() => onChange(tab.id)}
-            className={`relative py-2.5 transition-colors cursor-pointer flex items-center justify-center gap-1 ${
+            className={`relative min-h-[44px] sm:min-h-0 py-3 sm:py-2.5 transition-colors cursor-pointer flex items-center justify-center gap-1.5 sm:gap-1 ${
               isDense
-                ? 'flex-auto px-1.5 text-[11.5px] sm:text-xs font-medium whitespace-nowrap shrink-0'
-                : 'px-1 text-xs font-medium min-w-0'
+                ? 'flex-auto px-2.5 sm:px-1.5 text-[13.5px] sm:text-xs font-medium whitespace-nowrap shrink-0'
+                : 'px-2 sm:px-1 text-sm sm:text-xs font-medium min-w-0'
             }`}
             style={{
               color: active ? accentColor : 'var(--text-muted)',
@@ -331,7 +331,7 @@ export function UnderlineTabs<T extends string>({
           >
             <span className={isDense ? '' : 'truncate'}>{tab.label}</span>
             {tab.count !== undefined && (
-              <span className="text-[11px] font-medium tabular-nums opacity-70 shrink-0">
+              <span className="text-xs sm:text-[11px] font-medium tabular-nums opacity-70 shrink-0">
                 {tab.count}
               </span>
             )}
@@ -394,8 +394,8 @@ export function SoftSearchInput({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className={`w-full pl-11 pr-9 rounded-full outline-none transition-colors ${
-          compact ? 'py-2 text-xs' : 'py-2.5 text-sm'
+        className={`w-full pl-11 pr-11 sm:pr-9 rounded-full outline-none transition-colors ${
+          compact ? 'min-h-[44px] sm:min-h-0 py-2.5 sm:py-2 text-base sm:text-xs' : 'min-h-[46px] sm:min-h-0 py-3 sm:py-2.5 text-base sm:text-sm'
         }`}
         style={{
           backgroundColor: elevated ? 'var(--bg-elevated)' : 'var(--bg-surface)',
@@ -407,10 +407,10 @@ export function SoftSearchInput({
           type="button"
           onClick={() => onChange('')}
           aria-label="অনুসন্ধান মুছুন"
-          className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-full cursor-pointer transition-opacity active:opacity-70"
+          className="absolute right-1.5 sm:right-3 top-1/2 -translate-y-1/2 w-9 h-9 sm:w-auto sm:h-auto sm:p-1 rounded-full flex items-center justify-center cursor-pointer transition-opacity active:opacity-70"
           style={{ color: 'var(--text-muted)' }}
         >
-          <X className="w-3.5 h-3.5" />
+          <X className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
         </button>
       )}
     </div>
@@ -466,7 +466,7 @@ export function TopBar({
           onClick={onBack}
           aria-label={backLabel}
           title={backLabel}
-          className="w-9 h-9 rounded-full flex items-center justify-center transition-colors active:scale-95 cursor-pointer shrink-0"
+          className="w-10 h-10 sm:w-9 sm:h-9 rounded-full flex items-center justify-center transition-colors active:scale-95 cursor-pointer shrink-0"
           style={{
             backgroundColor:
               'color-mix(in srgb, var(--text-primary) 4.5%, transparent)',
@@ -478,12 +478,12 @@ export function TopBar({
 
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1.5 min-w-0">
-            <h1 className="font-semibold text-sm sm:text-base truncate">{title}</h1>
+            <h1 className="font-semibold text-base truncate">{title}</h1>
             {titleBadge}
           </div>
           {subtitle && (
             <p
-              className="text-[11px] truncate"
+              className="text-[13px] sm:text-[11px] truncate"
               style={{ color: 'var(--text-muted)' }}
             >
               {subtitle}
@@ -492,7 +492,7 @@ export function TopBar({
         </div>
 
         {rightActions && (
-          <div className="flex items-center gap-1.5 shrink-0">{rightActions}</div>
+          <div className="flex items-center gap-2 sm:gap-1.5 shrink-0">{rightActions}</div>
         )}
       </div>
       {subRow && (
@@ -534,7 +534,7 @@ export function ModePicker({ value, onSelect }: ModePickerProps) {
             type="button"
             onClick={() => onSelect(m.id, m.label)}
             aria-pressed={active}
-            className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-medium whitespace-nowrap transition-colors cursor-pointer active:scale-[0.98]"
+            className="flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-0 py-2.5 sm:py-2 px-3 rounded-xl text-sm sm:text-xs font-medium whitespace-nowrap transition-colors cursor-pointer active:scale-[0.98]"
             style={{
               backgroundColor: active ? 'var(--accent)' : 'transparent',
               color: active ? 'var(--accent-text)' : 'var(--text-secondary)',
@@ -609,7 +609,7 @@ export function ThemePicker({
             type="button"
             onClick={() => onSelect(t.id, t.label)}
             aria-pressed={active}
-            className="flex items-center justify-center gap-2 py-2 px-2.5 rounded-xl text-xs font-medium whitespace-nowrap transition-colors cursor-pointer active:scale-[0.98]"
+            className="flex items-center justify-center gap-2 min-h-[44px] sm:min-h-0 py-2.5 sm:py-2 px-2.5 rounded-xl text-sm sm:text-xs font-medium whitespace-nowrap transition-colors cursor-pointer active:scale-[0.98]"
             style={{
               backgroundColor: active ? 'var(--accent)' : 'transparent',
               color: active ? 'var(--accent-text)' : 'var(--text-secondary)',
@@ -672,7 +672,7 @@ export function GlassPicker({ value, onSelect }: GlassPickerProps) {
             type="button"
             onClick={() => onSelect(opt.id, opt.label)}
             aria-pressed={active}
-            className="flex items-center justify-center gap-1.5 sm:gap-2 py-2 px-2 rounded-xl text-xs font-medium whitespace-nowrap transition-colors cursor-pointer active:scale-[0.98]"
+            className="flex items-center justify-center gap-1.5 sm:gap-2 min-h-[44px] sm:min-h-0 py-2.5 sm:py-2 px-2 rounded-xl text-sm sm:text-xs font-medium whitespace-nowrap transition-colors cursor-pointer active:scale-[0.98]"
             style={{
               backgroundColor: active ? 'var(--accent)' : 'transparent',
               color: active ? 'var(--accent-text)' : 'var(--text-secondary)',
@@ -784,7 +784,7 @@ export function FontSizeControl({
 
   return (
     <div className="space-y-2.5">
-      <div className="flex items-center justify-between text-xs">
+      <div className="flex items-center justify-between text-sm sm:text-xs">
         <span className="font-medium">{label}</span>
         <span
           className="font-medium tabular-nums"
@@ -795,7 +795,7 @@ export function FontSizeControl({
       </div>
 
       {/* Custom Track + Elevated Thumb with Snapping Native Range Overlay */}
-      <div className="relative h-7 flex items-center select-none">
+      <div className="relative h-10 sm:h-7 flex items-center select-none">
         <div className="relative w-full mx-2.5 h-1.5 rounded-full overflow-visible">
           {/* Base Track */}
           <div
@@ -854,7 +854,7 @@ export function FontSizeControl({
               type="button"
               onClick={() => onChange(stop.size)}
               aria-pressed={active}
-              className="absolute top-0 -translate-x-1/2 px-0.5 py-0.5 text-[11px] tabular-nums transition-colors cursor-pointer"
+              className="absolute top-0 -translate-x-1/2 px-1 py-1 sm:px-0.5 sm:py-0.5 text-xs sm:text-[11px] tabular-nums transition-colors cursor-pointer"
               style={{
                 left: `${stop.pos}%`,
                 color: active ? 'var(--text-primary)' : 'var(--text-muted)',
@@ -942,13 +942,13 @@ export function ReaderQuickSettingsSheet({
               type="button"
               onClick={onClose}
               aria-label="বন্ধ করুন"
-              className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer transition-colors active:scale-95"
+              className="w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center cursor-pointer transition-colors active:scale-95"
               style={{
                 backgroundColor: 'var(--bg-surface)',
                 color: 'var(--text-secondary)',
               }}
             >
-              <X className="w-4 h-4" />
+              <X className="w-[18px] h-[18px] sm:w-4 sm:h-4" />
             </button>
           </div>
         </div>
@@ -957,7 +957,7 @@ export function ReaderQuickSettingsSheet({
 
         {/* Light / Dark Mode Selection */}
         <div className="space-y-2">
-          <label className="block text-xs font-medium">মোড</label>
+          <label className="block text-sm sm:text-xs font-medium">মোড</label>
           <ModePicker
             value={settings.colorMode ?? 'light'}
             onSelect={(colorMode) => onUpdateSettings({ colorMode })}
@@ -966,7 +966,7 @@ export function ReaderQuickSettingsSheet({
 
         {/* Theme Selection */}
         <div className="space-y-2">
-          <label className="block text-xs font-medium">পড়ার থিম</label>
+          <label className="block text-sm sm:text-xs font-medium">পড়ার থিম</label>
           <ThemePicker
             value={settings.theme}
             mode={settings.colorMode ?? 'light'}
@@ -982,18 +982,18 @@ export function ReaderQuickSettingsSheet({
 
         {/* Keep Screen Awake */}
         <div
-          className="flex items-center justify-between gap-4 px-4 py-3 rounded-2xl"
+          className="flex items-center justify-between gap-4 px-4 py-3.5 sm:py-3 rounded-2xl"
           style={{ backgroundColor: 'var(--bg-surface)' }}
         >
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-3 sm:gap-2.5 min-w-0">
             {settings.keepScreenAwake ? (
               <Eye className="w-4 h-4 shrink-0" style={{ color: 'var(--accent)' }} />
             ) : (
               <EyeOff className="w-4 h-4 shrink-0" style={{ color: 'var(--text-muted)' }} />
             )}
             <div className="min-w-0">
-              <div className="text-xs font-medium">স্ক্রিন চালু রাখুন</div>
-              <div className="text-[11px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
+              <div className="text-sm sm:text-xs font-medium">স্ক্রিন চালু রাখুন</div>
+              <div className="text-[13px] sm:text-[11px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
                 {wakeLockSubtitle}
               </div>
             </div>
@@ -1061,7 +1061,7 @@ export function ReaderFreePager({
         type="button"
         disabled={!onPrev}
         onClick={onPrev}
-        className="flex items-center gap-2 px-3.5 py-3 rounded-2xl text-left transition-opacity active:opacity-80 disabled:opacity-35 cursor-pointer disabled:cursor-default min-w-0"
+        className="flex items-center gap-2.5 sm:gap-2 min-h-[56px] sm:min-h-0 px-4 py-3.5 sm:px-3.5 sm:py-3 rounded-2xl text-left transition-opacity active:opacity-80 disabled:opacity-35 cursor-pointer disabled:cursor-default min-w-0"
         style={{
           backgroundColor: neutralBg,
           color: 'var(--text-secondary)',
@@ -1069,11 +1069,11 @@ export function ReaderFreePager({
       >
         <ArrowLeft className="w-4 h-4 shrink-0" />
         <div className="min-w-0">
-          <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+          <div className="text-xs sm:text-[11px]" style={{ color: 'var(--text-muted)' }}>
             {prevLabel}
           </div>
           {prevTitle && (
-            <div className="text-xs font-medium truncate" style={{ color: 'var(--text-primary)' }}>
+            <div className="text-sm sm:text-xs font-medium truncate" style={{ color: 'var(--text-primary)' }}>
               {prevTitle}
             </div>
           )}
@@ -1084,16 +1084,16 @@ export function ReaderFreePager({
         type="button"
         disabled={!onNext}
         onClick={onNext}
-        className="flex items-center justify-end gap-2 px-3.5 py-3 rounded-2xl text-right transition-opacity active:opacity-80 disabled:opacity-35 cursor-pointer disabled:cursor-default min-w-0"
+        className="flex items-center justify-end gap-2.5 sm:gap-2 min-h-[56px] sm:min-h-0 px-4 py-3.5 sm:px-3.5 sm:py-3 rounded-2xl text-right transition-opacity active:opacity-80 disabled:opacity-35 cursor-pointer disabled:cursor-default min-w-0"
         style={{
           backgroundColor: onNext ? 'var(--accent-soft)' : neutralBg,
           color: onNext ? 'var(--accent)' : 'var(--text-secondary)',
         }}
       >
         <div className="min-w-0">
-          <div className="text-[11px] opacity-80">{nextLabel}</div>
+          <div className="text-xs sm:text-[11px] opacity-80">{nextLabel}</div>
           {nextTitle && (
-            <div className="text-xs font-medium truncate">{nextTitle}</div>
+            <div className="text-sm sm:text-xs font-medium truncate">{nextTitle}</div>
           )}
         </div>
         <ArrowRight className="w-4 h-4 shrink-0" />
@@ -1139,7 +1139,7 @@ export function ReaderRoutinePager({
           <button
             type="button"
             onClick={onPrev}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl text-xs font-medium transition-opacity active:opacity-80 cursor-pointer"
+            className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 px-4 py-3 sm:py-2.5 rounded-2xl text-sm sm:text-xs font-medium transition-opacity active:opacity-80 cursor-pointer"
             style={{
               backgroundColor: 'var(--bg-elevated)',
               color: 'var(--text-secondary)',
@@ -1154,7 +1154,7 @@ export function ReaderRoutinePager({
           <button
             type="button"
             onClick={onNext}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl text-sm font-semibold transition-opacity active:opacity-85 cursor-pointer"
+            className="inline-flex items-center gap-2 min-h-[46px] sm:min-h-0 px-5 py-3 sm:py-2.5 rounded-2xl text-[15px] sm:text-sm font-semibold transition-opacity active:opacity-85 cursor-pointer"
             style={{
               backgroundColor: 'var(--accent)',
               color: 'var(--accent-text)',
@@ -1167,7 +1167,7 @@ export function ReaderRoutinePager({
           <button
             type="button"
             onClick={onComplete}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl text-sm font-semibold transition-opacity active:opacity-85 cursor-pointer"
+            className="inline-flex items-center gap-2 min-h-[46px] sm:min-h-0 px-5 py-3 sm:py-2.5 rounded-2xl text-[15px] sm:text-sm font-semibold transition-opacity active:opacity-85 cursor-pointer"
             style={{
               backgroundColor: 'var(--accent)',
               color: 'var(--accent-text)',

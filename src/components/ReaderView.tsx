@@ -539,14 +539,14 @@ export function ReaderView({
                 ফযীলত
               </p>
               <p
-                className="text-xs leading-relaxed"
+                className="text-sm sm:text-xs leading-relaxed"
                 style={{ color: 'var(--text-secondary)' }}
               >
                 {surahInfo.fazilatBangla}
               </p>
               {surahInfo.fazilatRef && (
                 <p
-                  className="text-[11px]"
+                  className="text-xs sm:text-[11px]"
                   style={{ color: 'var(--text-muted)' }}
                 >
                   — {surahInfo.fazilatRef}
@@ -555,11 +555,11 @@ export function ReaderView({
             </div>
           )}
           {surahInfo && surahInfo.occasionTags.length > 0 && (
-            <div className="flex flex-wrap items-center justify-center gap-1.5">
+            <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-1.5">
               {surahInfo.occasionTags.map((tag) => (
                 <span
                   key={tag}
-                  className="px-2.5 py-0.5 rounded-full text-[11px] font-medium"
+                  className="px-3 py-1 sm:px-2.5 sm:py-0.5 rounded-full text-xs sm:text-[11px] font-medium"
                   style={{
                     backgroundColor: 'var(--accent-soft)',
                     color: 'var(--accent)',
@@ -571,7 +571,7 @@ export function ReaderView({
             </div>
           )}
           <div
-            className="text-xs leading-relaxed tabular-nums"
+            className="text-[13px] sm:text-xs leading-relaxed tabular-nums"
             style={{ color: 'var(--text-muted)' }}
           >
             {meta.revelationPlace === 'makkah' ? 'মক্কায় অবতীর্ণ' : 'মদীনায় অবতীর্ণ'} •{' '}
@@ -712,7 +712,7 @@ export function ReaderView({
               >
                 صَدَقَ اللّٰهُ الْعَظِیْمُ
               </div>
-              <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+              <p className="text-sm sm:text-xs" style={{ color: 'var(--text-secondary)' }}>
                 {activeRoutineItem &&
                   (activeRoutineItem.startAyah > 1 ||
                     activeRoutineItem.endAyah < meta.versesCount)
@@ -827,7 +827,7 @@ export function ReaderView({
       >
         {/* Auto-Scroll Speed */}
         <div className="space-y-2.5">
-          <label className="block text-xs font-medium">অটো-স্ক্রল গতি</label>
+          <label className="block text-sm sm:text-xs font-medium">অটো-স্ক্রল গতি</label>
           <div
             className="grid grid-cols-5 gap-1 p-1 rounded-2xl"
             style={{ backgroundColor: 'var(--bg-surface)' }}
@@ -842,7 +842,7 @@ export function ReaderView({
                     setAutoScrollPaused(false);
                     onUpdateSettings({ autoScrollSpeed: sp.value });
                   }}
-                  className="py-1.5 rounded-xl text-xs font-medium transition-colors cursor-pointer"
+                  className="min-h-[40px] sm:min-h-0 py-2 sm:py-1.5 rounded-xl text-[13px] sm:text-xs font-medium transition-colors cursor-pointer"
                   style={{
                     backgroundColor: active ? 'var(--accent)' : 'transparent',
                     color: active ? 'var(--accent-text)' : 'var(--text-secondary)',
@@ -858,7 +858,7 @@ export function ReaderView({
         {/* Jump to Ayah */}
         {surahData && (
           <form onSubmit={handleJumpToAyah} className="space-y-2">
-            <label className="block text-xs font-medium">
+            <label className="block text-sm sm:text-xs font-medium">
               নির্দিষ্ট আয়াতে যান ({toBanglaDigits(activeRoutineItem?.startAyah ?? 1)} –{' '}
               {toBanglaDigits(activeRoutineItem?.endAyah ?? surahData.totalVerses)})
             </label>
@@ -870,7 +870,7 @@ export function ReaderView({
                 value={jumpAyahInput}
                 onChange={(e) => setJumpAyahInput(e.target.value)}
                 placeholder={`আয়াত নম্বর (বর্তমান: ${activeAyah})`}
-                className="flex-1 px-3.5 py-2 rounded-xl text-xs outline-none"
+                className="flex-1 min-h-[44px] sm:min-h-0 px-3.5 py-2.5 sm:py-2 rounded-xl text-base sm:text-xs outline-none"
                 style={{
                   backgroundColor: 'var(--bg-surface)',
                   color: 'var(--text-primary)',
@@ -878,7 +878,7 @@ export function ReaderView({
               />
               <button
                 type="submit"
-                className="px-4 py-2 rounded-xl text-xs font-medium cursor-pointer transition-opacity active:opacity-85"
+                className="min-h-[44px] sm:min-h-0 px-5 py-2.5 sm:px-4 sm:py-2 rounded-xl text-sm sm:text-xs font-medium cursor-pointer transition-opacity active:opacity-85"
                 style={{
                   backgroundColor: 'var(--accent)',
                   color: 'var(--accent-text)',

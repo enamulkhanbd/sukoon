@@ -245,7 +245,7 @@ export function QazaView({ settings, onBack, onOpenQazaRoutine }: QazaViewProps)
               divided
               title="ওয়াক্ত অনুযায়ী বাকি হিসাব"
               rightAction={
-                <span className="text-[11px] text-muted">
+                <span className="text-[13px] sm:text-[11px] text-muted">
                   মোট {toBanglaDigits(summary.totalRemainingRakat)} রাকাত
                 </span>
               }
@@ -258,23 +258,23 @@ export function QazaView({ settings, onBack, onOpenQazaRoutine }: QazaViewProps)
                   return (
                     <div
                       key={w.key}
-                      className={`py-2.5 flex items-center justify-between gap-3 ${
+                      className={`py-3.5 sm:py-2.5 flex items-center justify-between gap-3 ${
                         idx > 0 ? 'sukoon-divider-soft-top' : ''
                       }`}
                     >
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="text-sm font-medium">{w.labelBn}</span>
-                        <span className="text-[11px] text-muted">
+                        <span className="text-[15px] sm:text-sm font-medium">{w.labelBn}</span>
+                        <span className="text-[13px] sm:text-[11px] text-muted">
                           {toBanglaDigits(w.rakat)} রাকাত
                         </span>
                         {doneToday > 0 && (
-                          <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold tabular-nums text-accent">
-                            <Check className="w-2.5 h-2.5 stroke-[3]" />
+                          <span className="inline-flex items-center gap-0.5 text-xs sm:text-[10px] font-semibold tabular-nums text-accent">
+                            <Check className="w-3 h-3 sm:w-2.5 sm:h-2.5 stroke-[3]" />
                             আজ +{toBanglaDigits(doneToday)}
                           </span>
                         )}
                       </div>
-                      <span className="text-sm font-semibold tabular-nums">
+                      <span className="text-[15px] sm:text-sm font-semibold tabular-nums">
                         {toBanglaDigits(rem)}
                       </span>
                     </div>
@@ -289,12 +289,12 @@ export function QazaView({ settings, onBack, onOpenQazaRoutine }: QazaViewProps)
               title={
                 <div className="flex items-center gap-2">
                   <History className="w-4 h-4 text-secondary" />
-                  <h2 className="text-sm font-semibold">সাম্প্রতিক আদায়ের লগ</h2>
+                  <h2 className="text-base sm:text-sm font-semibold">সাম্প্রতিক আদায়ের লগ</h2>
                 </div>
               }
             >
               {recentQazaLogs.length === 0 ? (
-                <p className="py-2 text-xs text-muted">
+                <p className="py-2 text-sm sm:text-xs text-muted">
                   কাজা আদায় শুরু করলে এখানে প্রতিদিনের লগ দেখা যাবে।
                 </p>
               ) : (

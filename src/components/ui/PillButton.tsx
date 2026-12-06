@@ -17,8 +17,8 @@ const VARIANT_CLASSES: Record<PillButtonVariant, string> = {
 };
 
 const SIZE_CLASSES: Record<PillButtonSize, string> = {
-  sm: 'px-3.5 py-1.5 text-xs',
-  md: 'px-4 py-2 text-xs',
+  sm: 'min-h-[40px] sm:min-h-0 px-4 sm:px-3.5 py-2 sm:py-1.5 text-[13px] sm:text-xs',
+  md: 'min-h-[44px] sm:min-h-0 px-5 sm:px-4 py-2.5 sm:py-2 text-sm sm:text-xs',
 };
 
 export function PillButton({

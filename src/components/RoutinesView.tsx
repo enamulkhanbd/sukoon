@@ -2888,10 +2888,10 @@ export function RoutinesView({
                                             type="button"
                                             onClick={() => addDuaItem(dua.id)}
                                             aria-label={`${dua.titleBangla} যুক্ত করুন`}
-                                            className="p-1 cursor-pointer shrink-0"
+                                            className="w-9 h-9 sm:w-auto sm:h-auto sm:p-1 flex items-center justify-center cursor-pointer shrink-0"
                                             style={{ color: 'var(--text-muted)' }}
                                           >
-                                            <Plus className="w-3.5 h-3.5" />
+                                            <Plus className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                                           </button>
                                         )}
                                       </div>
@@ -2967,7 +2967,7 @@ export function RoutinesView({
                                           'সব রুকইয়া আয়াত ইতিমধ্যে তালিকায় রয়েছে'
                                         )
                                       }
-                                      className="w-full py-2 px-3 rounded-xl text-[11px] font-medium flex items-center justify-center gap-1.5 cursor-pointer"
+                                      className="w-full min-h-[42px] sm:min-h-0 py-2.5 sm:py-2 px-3 rounded-xl text-[13px] sm:text-[11px] font-medium flex items-center justify-center gap-1.5 cursor-pointer"
                                       style={{
                                         backgroundColor: 'var(--accent-soft)',
                                         color: 'var(--accent)',
@@ -2989,7 +2989,7 @@ export function RoutinesView({
                                             'সব সাধারণ আমল ইতিমধ্যে তালিকায় রয়েছে'
                                           )
                                         }
-                                        className="flex-1 min-w-[140px] py-2 px-2.5 rounded-xl text-[11px] font-medium flex items-center justify-center gap-1 cursor-pointer"
+                                        className="flex-1 min-w-[140px] min-h-[42px] sm:min-h-0 py-2.5 sm:py-2 px-2.5 rounded-xl text-[13px] sm:text-[11px] font-medium flex items-center justify-center gap-1 cursor-pointer"
                                         style={{
                                           backgroundColor: 'var(--accent-soft)',
                                           color: 'var(--accent)',
@@ -3007,7 +3007,7 @@ export function RoutinesView({
                                             'ফজরের বিশেষ আমলগুলো ইতিমধ্যে তালিকায় রয়েছে'
                                           )
                                         }
-                                        className="py-2 px-2.5 rounded-xl text-[11px] font-medium flex items-center justify-center gap-1 cursor-pointer"
+                                        className="min-h-[42px] sm:min-h-0 py-2.5 sm:py-2 px-3 sm:px-2.5 rounded-xl text-[13px] sm:text-[11px] font-medium flex items-center justify-center gap-1 cursor-pointer"
                                         style={{
                                           backgroundColor: 'var(--bg-elevated)',
                                           color: 'var(--accent)',
@@ -3025,7 +3025,7 @@ export function RoutinesView({
                                             'মাগরিবের বিশেষ আমলগুলো ইতিমধ্যে তালিকায় রয়েছে'
                                           )
                                         }
-                                        className="py-2 px-2.5 rounded-xl text-[11px] font-medium flex items-center justify-center gap-1 cursor-pointer"
+                                        className="min-h-[42px] sm:min-h-0 py-2.5 sm:py-2 px-3 sm:px-2.5 rounded-xl text-[13px] sm:text-[11px] font-medium flex items-center justify-center gap-1 cursor-pointer"
                                         style={{
                                           backgroundColor: 'var(--bg-elevated)',
                                           color: 'var(--accent)',
@@ -3088,10 +3088,10 @@ export function RoutinesView({
                                             type="button"
                                             onClick={() => addDuaItem(dua.id)}
                                             aria-label={`${dua.titleBangla} যুক্ত করুন`}
-                                            className="p-1 cursor-pointer shrink-0"
+                                            className="w-9 h-9 sm:w-auto sm:h-auto sm:p-1 flex items-center justify-center cursor-pointer shrink-0"
                                             style={{ color: 'var(--text-muted)' }}
                                           >
-                                            <Plus className="w-3.5 h-3.5" />
+                                            <Plus className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                                           </button>
                                         )}
                                       </div>
@@ -3134,7 +3134,7 @@ export function RoutinesView({
                   <button
                     type="button"
                     onClick={closeEditorModal}
-                    className="flex-1 py-2.5 rounded-2xl text-xs font-medium transition-opacity active:opacity-80 cursor-pointer"
+                    className="flex-1 min-h-[46px] sm:min-h-0 py-3 sm:py-2.5 rounded-2xl text-sm sm:text-xs font-medium transition-opacity active:opacity-80 cursor-pointer"
                     style={{
                       backgroundColor: 'var(--bg-surface)',
                       color: 'var(--text-secondary)',
@@ -3144,7 +3144,7 @@ export function RoutinesView({
                   </button>
                   <button
                     type="submit"
-                    className="flex-1 py-2.5 rounded-2xl text-xs font-medium transition-opacity active:opacity-85 cursor-pointer"
+                    className="flex-1 min-h-[46px] sm:min-h-0 py-3 sm:py-2.5 rounded-2xl text-sm sm:text-xs font-medium transition-opacity active:opacity-85 cursor-pointer"
                     style={{
                       backgroundColor: 'var(--accent)',
                       color: 'var(--accent-text)',

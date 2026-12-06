@@ -124,11 +124,11 @@ export function AccountSwitchModal() {
               />
             )}
             <div className="space-y-0.5 min-w-0">
-              <div className="text-xs font-semibold">
+              <div className="text-sm sm:text-xs font-semibold">
                 লোকাল ডেটা নতুন অ্যাকাউন্টে একত্রিত (Merge) করুন
               </div>
               <div
-                className="text-[11px] leading-snug"
+                className="text-[13px] sm:text-[11px] leading-snug"
                 style={{ color: 'var(--text-secondary)' }}
               >
                 ডিভাইসে থাকা বর্তমান দুআ, রুটিন ও ইতিহাস {nextLabel}-এর সাথে যুক্ত হবে।
@@ -140,7 +140,7 @@ export function AccountSwitchModal() {
             type="button"
             disabled={disabled}
             onClick={() => void handleChoose('cancel')}
-            className="w-full py-2.5 rounded-xl text-xs font-medium text-center cursor-pointer disabled:opacity-60 transition-opacity active:opacity-75"
+            className="w-full min-h-[44px] sm:min-h-0 py-3 sm:py-2.5 rounded-xl text-sm sm:text-xs font-medium text-center cursor-pointer disabled:opacity-60 transition-opacity active:opacity-75"
             style={{ color: 'var(--text-secondary)' }}
           >
             বাতিল করুন (সাইন-আউট)

@@ -470,7 +470,7 @@ export function StatsDashboard({ settings, onOpenQaza }: StatsDashboardProps) {
                 role="tab"
                 aria-selected={active}
                 onClick={() => setPeriod(t.id)}
-                className="py-1.5 px-2 rounded-xl text-xs font-medium transition-colors cursor-pointer active:scale-[0.98]"
+                className="min-h-[44px] sm:min-h-0 py-2.5 sm:py-1.5 px-2 rounded-xl text-sm sm:text-xs font-medium transition-colors cursor-pointer active:scale-[0.98]"
                 style={{
                   backgroundColor: active ? 'var(--accent)' : 'transparent',
                   color: active ? 'var(--accent-text)' : 'var(--text-secondary)',
@@ -487,7 +487,7 @@ export function StatsDashboard({ settings, onOpenQaza }: StatsDashboardProps) {
             type="button"
             onClick={handlePrevPeriod}
             aria-label="পূর্ববর্তী সময়কাল"
-            className="w-8 h-8 rounded-full flex items-center justify-center transition-colors active:scale-95 cursor-pointer"
+            className="w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center transition-colors active:scale-95 cursor-pointer"
             style={{
               color: 'var(--text-secondary)',
               backgroundColor: 'color-mix(in srgb, var(--text-primary) 5%, transparent)',
@@ -505,7 +505,7 @@ export function StatsDashboard({ settings, onOpenQaza }: StatsDashboardProps) {
                 <button
                   type="button"
                   onClick={handleJumpCurrent}
-                  className="text-[11px] font-medium px-2 py-0.5 rounded-full cursor-pointer"
+                  className="min-h-[32px] sm:min-h-0 text-xs sm:text-[11px] font-medium px-2.5 py-1 sm:px-2 sm:py-0.5 rounded-full cursor-pointer"
                   style={{
                     backgroundColor: 'var(--accent-soft)',
                     color: 'var(--accent)',
@@ -515,7 +515,7 @@ export function StatsDashboard({ settings, onOpenQaza }: StatsDashboardProps) {
                 </button>
               )}
             </div>
-            <p className="text-[11px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
+            <p className="text-[13px] sm:text-[11px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
               {activeSublabel}
             </p>
           </div>
@@ -525,7 +525,7 @@ export function StatsDashboard({ settings, onOpenQaza }: StatsDashboardProps) {
             onClick={handleNextPeriod}
             disabled={isCurrentPeriod}
             aria-label="পরবর্তী সময়কাল"
-            className="w-8 h-8 rounded-full flex items-center justify-center transition-colors active:scale-95 cursor-pointer disabled:opacity-25 disabled:cursor-default"
+            className="w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center transition-colors active:scale-95 cursor-pointer disabled:opacity-25 disabled:cursor-default"
             style={{
               color: 'var(--text-secondary)',
               backgroundColor: 'color-mix(in srgb, var(--text-primary) 5%, transparent)',
@@ -547,7 +547,7 @@ export function StatsDashboard({ settings, onOpenQaza }: StatsDashboardProps) {
                 type="button"
                 onClick={() => toggleMetric(item.id)}
                 aria-pressed={active}
-                className="group py-2 px-1 rounded-xl text-center transition-colors cursor-pointer relative"
+                className="group min-h-[56px] sm:min-h-0 py-2.5 sm:py-2 px-1 rounded-xl text-center transition-colors cursor-pointer relative"
                 style={{
                   backgroundColor: active ? 'var(--accent-soft)' : 'transparent',
                 }}

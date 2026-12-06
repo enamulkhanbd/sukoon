@@ -217,7 +217,7 @@ export function CustomDuaFormSheet({
               type="button"
               onClick={onClose}
               aria-label="বন্ধ করুন"
-              className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer transition-colors active:scale-95 shrink-0"
+              className="w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center cursor-pointer transition-colors active:scale-95 shrink-0"
               style={{
                 backgroundColor: 'var(--bg-surface)',
                 color: 'var(--text-secondary)',
@@ -439,7 +439,7 @@ export function CustomDuaFormSheet({
               type="button"
               onClick={onClose}
               disabled={saving}
-              className="flex-1 py-2.5 rounded-2xl text-xs font-medium cursor-pointer transition-opacity active:opacity-80"
+              className="flex-1 min-h-[46px] sm:min-h-0 py-3 sm:py-2.5 rounded-2xl text-sm sm:text-xs font-medium cursor-pointer transition-opacity active:opacity-80"
               style={{
                 backgroundColor: 'var(--bg-surface)',
                 color: 'var(--text-secondary)',
@@ -450,7 +450,7 @@ export function CustomDuaFormSheet({
             <button
               type="submit"
               disabled={saving}
-              className="flex-1 py-2.5 rounded-2xl text-xs font-semibold cursor-pointer transition-opacity active:opacity-85 disabled:opacity-60"
+              className="flex-1 min-h-[46px] sm:min-h-0 py-3 sm:py-2.5 rounded-2xl text-sm sm:text-xs font-semibold cursor-pointer transition-opacity active:opacity-85 disabled:opacity-60"
               style={{
                 backgroundColor: 'var(--accent)',
                 color: 'var(--accent-text)',

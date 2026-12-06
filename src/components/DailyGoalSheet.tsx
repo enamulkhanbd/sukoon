@@ -247,7 +247,7 @@ export function DailyGoalSheet({
             <button
               type="button"
               onClick={handleConfirm}
-              className="flex-1 py-2.5 px-4 rounded-2xl text-xs font-medium cursor-pointer transition-opacity active:opacity-85"
+              className="flex-1 min-h-[46px] sm:min-h-0 py-3 sm:py-2.5 px-4 rounded-2xl text-sm sm:text-xs font-medium cursor-pointer transition-opacity active:opacity-85"
               style={{
                 backgroundColor: 'var(--accent)',
                 color: 'var(--accent-text)',

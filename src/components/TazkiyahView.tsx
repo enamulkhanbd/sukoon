@@ -333,7 +333,7 @@ export function TazkiyahView({
                 onClick={onBack}
                 aria-label="ফিরে যান"
                 title="ফিরে যান"
-                className="w-9 h-9 rounded-full flex items-center justify-center transition-colors active:scale-95 cursor-pointer shrink-0 -ml-1"
+                className="w-10 h-10 sm:w-9 sm:h-9 rounded-full flex items-center justify-center transition-colors active:scale-95 cursor-pointer shrink-0 -ml-1"
                 style={{
                   backgroundColor:
                     'color-mix(in srgb, var(--text-primary) 5%, transparent)',

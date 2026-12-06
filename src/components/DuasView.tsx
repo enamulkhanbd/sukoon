@@ -838,7 +838,7 @@ export function DuasView({
             {customDuaItems.length > 0 && (
               <div className="flex items-center justify-between gap-3 pt-1">
                 <p
-                  className="text-xs"
+                  className="text-sm sm:text-xs"
                   style={{ color: 'var(--text-secondary)' }}
                 >
                   ব্যক্তিগত দুআ ও মোনাজাত ({toBanglaDigits(customDuaItems.length)}টি)
@@ -846,7 +846,7 @@ export function DuasView({
                 <button
                   type="button"
                   onClick={() => setCreateSheetOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium cursor-pointer transition-opacity active:opacity-85 shrink-0"
+                  className="inline-flex items-center gap-1.5 min-h-[42px] sm:min-h-0 px-4 py-2 sm:px-3.5 sm:py-1.5 rounded-full text-sm sm:text-xs font-medium cursor-pointer transition-opacity active:opacity-85 shrink-0"
                   style={{
                     backgroundColor: 'var(--accent)',
                     color: 'var(--accent-text)',
@@ -870,11 +870,11 @@ export function DuasView({
                   <HeartHandshake className="w-5 h-5" />
                 </span>
                 <div className="space-y-1.5 max-w-xs mx-auto">
-                  <h2 className="text-sm font-semibold">
+                  <h2 className="text-base sm:text-sm font-semibold">
                     এখনো কোনো ব্যক্তিগত দুআ যুক্ত করা হয়নি
                   </h2>
                   <p
-                    className="text-xs leading-relaxed"
+                    className="text-sm sm:text-xs leading-relaxed"
                     style={{ color: 'var(--text-muted)' }}
                   >
                     আপনার নিজস্ব দুআ বা বাংলা মোনাজাত এখানে আলাদাভাবে সংরক্ষণ করুন। এগুলো কখনোই সিস্টেম দুআর সাথে মিশবে না।
@@ -884,7 +884,7 @@ export function DuasView({
                   <button
                     type="button"
                     onClick={() => setCreateSheetOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-semibold cursor-pointer transition-opacity active:opacity-85"
+                    className="inline-flex items-center gap-1.5 min-h-[46px] sm:min-h-0 px-5 py-3 sm:px-4 sm:py-2.5 rounded-full text-sm sm:text-xs font-semibold cursor-pointer transition-opacity active:opacity-85"
                     style={{
                       backgroundColor: 'var(--accent)',
                       color: 'var(--accent-text)',

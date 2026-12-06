@@ -171,22 +171,22 @@ export function TasbihCounterSheet({
             style={{ backgroundColor: 'var(--text-muted)' }}
           />
           <div className="flex items-center justify-between gap-2">
-            <h2 className="font-semibold text-sm truncate min-w-0">{title}</h2>
+            <h2 className="font-semibold text-base sm:text-sm truncate min-w-0">{title}</h2>
 
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-2 sm:gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={onDecrement}
                 disabled={count === 0}
                 aria-label="একটি কমান"
                 title="একটি কমান (-১)"
-                className="h-8 px-2.5 rounded-full flex items-center justify-center gap-0.5 text-xs font-medium transition-colors active:scale-95 cursor-pointer disabled:opacity-35 disabled:cursor-default"
+                className="h-10 sm:h-8 px-3 sm:px-2.5 rounded-full flex items-center justify-center gap-0.5 text-sm sm:text-xs font-medium transition-colors active:scale-95 cursor-pointer disabled:opacity-35 disabled:cursor-default"
                 style={{
                   backgroundColor: 'var(--bg-surface)',
                   color: 'var(--text-secondary)',
                 }}
               >
-                <Minus className="w-3 h-3" />
+                <Minus className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
                 <span>১</span>
               </button>
 
@@ -196,13 +196,13 @@ export function TasbihCounterSheet({
                 disabled={count === 0}
                 aria-label="গণনা রিসেট"
                 title="রিসেট"
-                className="w-8 h-8 rounded-full flex items-center justify-center transition-colors active:scale-95 cursor-pointer disabled:opacity-35 disabled:cursor-default"
+                className="w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center transition-colors active:scale-95 cursor-pointer disabled:opacity-35 disabled:cursor-default"
                 style={{
                   backgroundColor: 'var(--bg-surface)',
                   color: 'var(--text-secondary)',
                 }}
               >
-                <RotateCcw className="w-3.5 h-3.5" />
+                <RotateCcw className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
               </button>
 
               <button
@@ -210,7 +210,7 @@ export function TasbihCounterSheet({
                 onClick={onClose}
                 aria-label="বন্ধ করুন"
                 title="বন্ধ করুন"
-                className="w-8 h-8 rounded-full flex items-center justify-center transition-colors active:scale-95 cursor-pointer"
+                className="w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center transition-colors active:scale-95 cursor-pointer"
                 style={{
                   backgroundColor: 'var(--bg-surface)',
                   color: 'var(--text-secondary)',
@@ -341,7 +341,7 @@ export function TasbihCounterSheet({
             <button
               type="button"
               onClick={onNextAction}
-              className="w-full py-2.5 px-4 rounded-2xl text-xs font-medium flex items-center justify-center gap-1.5 shadow-sm transition-transform active:scale-[0.99] cursor-pointer shrink-0"
+              className="w-full min-h-[46px] sm:min-h-0 py-3 sm:py-2.5 px-4 rounded-2xl text-sm sm:text-xs font-medium flex items-center justify-center gap-1.5 shadow-sm transition-transform active:scale-[0.99] cursor-pointer shrink-0"
               style={{
                 backgroundColor: 'var(--accent)',
                 color: 'var(--accent-text)',

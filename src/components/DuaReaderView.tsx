@@ -552,7 +552,7 @@ export function DuaReaderView({
           onClick={() =>
             onOpenQuranRef(dua.quranRef!.surahId, dua.quranRef!.startAyah)
           }
-          className="inline-flex items-center gap-1 font-semibold cursor-pointer"
+          className="inline-flex items-center gap-1 min-h-[38px] sm:min-h-0 py-1 sm:py-0 text-sm sm:text-xs font-semibold cursor-pointer"
           style={{ color: 'var(--accent)' }}
         >
           <BookOpen className="w-3.5 h-3.5" />
@@ -1137,7 +1137,7 @@ export function DuaReaderView({
                 দুআটি মুছে ফেলবেন?
               </h2>
               <p
-                className="text-xs leading-relaxed"
+                className="text-sm sm:text-xs leading-relaxed"
                 style={{ color: 'var(--text-secondary)' }}
               >
                 “{dua.titleBangla}” আপনার “আমার দুআ” তালিকা থেকে স্থায়ীভাবে মুছে যাবে।
@@ -1148,7 +1148,7 @@ export function DuaReaderView({
                 type="button"
                 disabled={deletingCustom}
                 onClick={() => setConfirmDeleteOpen(false)}
-                className="flex-1 py-2.5 rounded-2xl text-xs font-medium cursor-pointer transition-opacity active:opacity-80"
+                className="flex-1 min-h-[46px] sm:min-h-0 py-3 sm:py-2.5 rounded-2xl text-sm sm:text-xs font-medium cursor-pointer transition-opacity active:opacity-80"
                 style={{
                   backgroundColor: 'var(--bg-surface)',
                   color: 'var(--text-secondary)',
@@ -1160,7 +1160,7 @@ export function DuaReaderView({
                 type="button"
                 disabled={deletingCustom}
                 onClick={() => void handleConfirmDeleteCustomDua()}
-                className="flex-1 py-2.5 rounded-2xl text-xs font-semibold cursor-pointer transition-opacity active:opacity-85 disabled:opacity-60"
+                className="flex-1 min-h-[46px] sm:min-h-0 py-3 sm:py-2.5 rounded-2xl text-sm sm:text-xs font-semibold cursor-pointer transition-opacity active:opacity-85 disabled:opacity-60"
                 style={{
                   backgroundColor: 'var(--danger)',
                   color: '#ffffff',

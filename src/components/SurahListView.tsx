@@ -20,7 +20,7 @@ import {
   TwoLineMenuButton,
   UnderlineTabs,
 } from './NavigationChrome';
-import { Chip } from './ui';
+import { Chip, PillButton } from './ui';
 
 interface SurahListViewProps {
   settings: Settings;
@@ -826,22 +826,18 @@ export function SurahListView({
                     ref={pageSentinelRef}
                     className="pt-4 pb-2 flex justify-center"
                   >
-                    <button
-                      type="button"
+                    <PillButton
+                      variant="subtle"
+                      className="text-accent"
                       onClick={() =>
                         setVisiblePageCount((prev) =>
                           Math.min(filteredPages.length, prev + PAGE_BATCH_SIZE)
                         )
                       }
-                      className="min-h-[44px] sm:min-h-0 px-5 py-2.5 sm:px-4 sm:py-2 rounded-full text-sm sm:text-xs font-medium cursor-pointer transition-opacity active:opacity-80"
-                      style={{
-                        backgroundColor: 'var(--bg-surface)',
-                        color: 'var(--accent)',
-                      }}
                     >
                       আরও পৃষ্ঠা দেখুন ({toBanglaDigits(visiblePageCount)}/
                       {toBanglaDigits(filteredPages.length)})
-                    </button>
+                    </PillButton>
                   </div>
                 )}
               </div>

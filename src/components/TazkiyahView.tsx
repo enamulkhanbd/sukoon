@@ -295,12 +295,12 @@ export function TazkiyahView({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => void onToggleBookmark(item.id)}
-          aria-label={isSaved ? 'সংরক্ষিত তালিকা থেকে সরান' : 'সংরক্ষণ করুন'}
+        <IconButton
+          variant="ghost"
+          label={isSaved ? 'সংরক্ষিত তালিকা থেকে সরান' : 'সংরক্ষণ করুন'}
           title={isSaved ? 'সংরক্ষিত আছে' : 'সংরক্ষণ করুন'}
-          className="w-10 h-10 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shrink-0 transition-opacity active:opacity-60 cursor-pointer -mr-1.5 sm:-mr-1"
+          onClick={() => void onToggleBookmark(item.id)}
+          className="-mr-1.5 sm:-mr-1"
           style={{
             color: isSaved
               ? isSin
@@ -314,7 +314,7 @@ export function TazkiyahView({
             fill={isSaved ? 'currentColor' : 'none'}
             strokeWidth={1.85}
           />
-        </button>
+        </IconButton>
       </div>
     );
   };

@@ -16,7 +16,7 @@ import {
   type QazaYearBasis,
 } from '../utils/qaza';
 import { useToast } from './ToastProvider';
-import { Accordion, BottomSheet, Switch } from './ui';
+import { Accordion, BottomSheet, Button, SegmentedControl, Switch } from './ui';
 
 interface QazaSetupSheetProps {
   open: boolean;
@@ -262,53 +262,47 @@ export function QazaSetupSheet({
       icon={isEditing ? <Edit3 className="w-4 h-4" /> : <Calculator className="w-4 h-4" />}
       footer={
         <>
-          <button
-            type="button"
+          <Button
+            variant="subtle"
+            size="lg"
+            shape="compact"
             onClick={onClose}
-            className="flex-1 py-2.5 rounded-xl text-xs font-semibold cursor-pointer bg-surface text-secondary"
+            className="flex-1 font-semibold"
           >
             বাতিল
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="primary"
+            size="lg"
+            shape="compact"
             disabled={saving || totalWaqt <= 0}
             onClick={() => void handleSave()}
-            className="flex-[2] py-2.5 rounded-xl text-xs font-semibold cursor-pointer transition-opacity disabled:opacity-50 bg-accent text-accent-text"
+            className="flex-[2]"
           >
             {saving
               ? 'সংরক্ষণ হচ্ছে...'
               : isEditing
                 ? 'পরিবর্তন সংরক্ষণ করুন'
                 : 'কাজা হিসাব শুরু করুন'}
-          </button>
+          </Button>
         </>
       }
     >
       {/* Edit Mode Switcher */}
       {isEditing && (
-        <div className="grid grid-cols-2 p-1 rounded-xl gap-1 bg-surface">
-          {[
-            { id: 'manual' as const, label: 'বর্তমান হিসাব এডিট' },
-            { id: 'recalculate' as const, label: 'নতুন করে ক্যালকুলেট' },
-          ].map((tab) => {
-            const active = editView === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => {
-                  setEditView(tab.id);
-                  setManualOverrideActive(tab.id === 'manual');
-                }}
-                className={`py-2 px-3 rounded-lg text-xs font-medium transition-all cursor-pointer ${
-                  active ? 'bg-elevated text-accent shadow-xs' : 'text-secondary'
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
+        <SegmentedControl
+          surface="surface"
+          ariaLabel="এডিট মোড"
+          value={editView}
+          options={[
+            { value: 'manual' as const, label: 'বর্তমান হিসাব এডিট' },
+            { value: 'recalculate' as const, label: 'নতুন করে ক্যালকুলেট' },
+          ]}
+          onChange={(next) => {
+            setEditView(next);
+            setManualOverrideActive(next === 'manual');
+          }}
+        />
       )}
 
       {!showCalculator ? (

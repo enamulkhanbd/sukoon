@@ -63,7 +63,7 @@ import {
 } from '../utils/formatters';
 import { searchDuas, searchSurahs } from '../utils/searchEngine';
 import { QazaRoutineTab } from './QazaRoutineTab';
-import { Button, Callout } from './ui';
+import { Button, Callout, EmptyState, IconButton, PillButton } from './ui';
 import {
   SoftSearchInput,
   TabHeader,
@@ -1429,98 +1429,65 @@ export function RoutinesView({
                       />
                     </div>
                   ) : (
-                    <button
-                      type="button"
+                    <PillButton
+                      variant="soft"
+                      size="sm"
                       onClick={(e) => {
                         e.stopPropagation();
                         void handleAdoptTemplate(tpl, false);
                       }}
                       aria-label={`${tpl.title} যোগ করুন`}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-medium shrink-0 cursor-pointer transition-opacity active:opacity-80"
-                      style={{
-                        backgroundColor: 'var(--accent-soft)',
-                        color: 'var(--accent)',
-                      }}
+                      className="shrink-0"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       যোগ
-                    </button>
+                    </PillButton>
                   )}
                 </div>
               );
             })}
           </section>
         ) : (routines ?? []).length === 0 ? (
-          <div className="py-12 text-center space-y-4">
-            <div className="space-y-1">
-              <p className="text-sm font-semibold">এখনো কোনো রুটিন তৈরি করা হয়নি</p>
-              <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                যেমন: জুমুআ রুটিন (সূরা কাহফ), বা দৈনিক রাতের আমল (সাজদাহ ও মুলক)।
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center justify-center gap-2.5">
-              <button
-                type="button"
-                onClick={openCreateModal}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-medium cursor-pointer transition-opacity active:opacity-85"
-                style={{
-                  backgroundColor: 'var(--accent)',
-                  color: 'var(--accent-text)',
-                }}
-              >
-                <Plus className="w-4 h-4" />
-                প্রথম রুটিন তৈরি করুন
-              </button>
-              {routineTemplates.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('suggested')}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-medium border cursor-pointer transition-opacity active:opacity-80"
-                  style={{
-                    backgroundColor: 'var(--bg-surface)',
-                    borderColor: 'var(--border-subtle)',
-                    color: 'var(--text-primary)',
-                  }}
-                >
-                  <Sparkles className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
-                  সাজেস্টেড দেখুন ({toBanglaDigits(routineTemplates.length)}টি)
-                </button>
-              )}
-            </div>
-          </div>
+          <EmptyState
+            title="এখনো কোনো রুটিন তৈরি করা হয়নি"
+            description="যেমন: জুমুআ রুটিন (সূরা কাহফ), বা দৈনিক রাতের আমল (সাজদাহ ও মুলক)।"
+            action={
+              <div className="flex flex-wrap items-center justify-center gap-2.5">
+                <PillButton variant="primary" onClick={openCreateModal}>
+                  <Plus className="w-4 h-4" />
+                  প্রথম রুটিন তৈরি করুন
+                </PillButton>
+                {routineTemplates.length > 0 && (
+                  <Button
+                    variant="outline"
+                    shape="pill"
+                    onClick={() => setActiveTab('suggested')}
+                    className="bg-surface"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-accent" />
+                    সাজেস্টেড দেখুন ({toBanglaDigits(routineTemplates.length)}টি)
+                  </Button>
+                )}
+              </div>
+            }
+          />
         ) : isReordering ? (
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
               <p
-                className="text-xs font-medium"
+                className="text-sm sm:text-xs font-medium"
                 style={{ color: 'var(--text-secondary)' }}
               >
                 টেনে উপরে-নিচে ক্রম সাজান
               </p>
               <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={cancelReorderMode}
-                  className="px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer transition-opacity active:opacity-80"
-                  style={{
-                    backgroundColor: 'var(--bg-surface)',
-                    color: 'var(--text-secondary)',
-                  }}
-                >
+                <PillButton variant="subtle" size="sm" onClick={cancelReorderMode}>
                   বাতিল
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleSaveReorder()}
-                  className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full text-xs font-medium cursor-pointer transition-opacity active:opacity-85"
-                  style={{
-                    backgroundColor: 'var(--accent)',
-                    color: 'var(--accent-text)',
-                  }}
-                >
+                </PillButton>
+                <PillButton variant="primary" size="sm" onClick={() => void handleSaveReorder()}>
                   <Check className="w-3.5 h-3.5" />
                   সংরক্ষণ
-                </button>
+                </PillButton>
               </div>
             </div>
 
@@ -1891,15 +1858,13 @@ export function RoutinesView({
                   </p>
                 )}
               </div>
-              <button
-                type="button"
-                aria-label="বন্ধ করুন"
+              <IconButton
+                variant="ghost"
+                label="বন্ধ করুন"
                 onClick={() => setPreviewTemplate(null)}
-                className="w-10 h-10 sm:w-auto sm:h-auto sm:p-1.5 rounded-full flex items-center justify-center cursor-pointer"
-                style={{ color: 'var(--text-muted)' }}
               >
                 <X className="w-4 h-4" />
-              </button>
+              </IconButton>
             </div>
 
             <div className="overflow-y-auto space-y-2 sm:space-y-1.5 pr-1">
@@ -1934,60 +1899,42 @@ export function RoutinesView({
             >
               {adoptedRoutine ? (
                 <>
-                  <button
-                    type="button"
+                  <Button
+                    variant="outline"
+                    shape="pill"
+                    className="bg-surface"
                     onClick={() => void handleAdoptTemplate(previewTemplate, false)}
-                    className="px-4 py-2 rounded-full text-xs font-medium border cursor-pointer transition-opacity active:opacity-80"
-                    style={{
-                      backgroundColor: 'var(--bg-surface)',
-                      borderColor: 'var(--border-subtle)',
-                      color: 'var(--text-primary)',
-                    }}
                   >
                     আরেকটি কপি যোগ করুন
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <PillButton
+                    variant="primary"
                     onClick={() => {
                       setPreviewTemplate(null);
                       onOpenRoutineDetails(adoptedRoutine);
                     }}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-medium cursor-pointer transition-opacity active:opacity-85"
-                    style={{
-                      backgroundColor: 'var(--accent)',
-                      color: 'var(--accent-text)',
-                    }}
                   >
                     আমার রুটিনে খুলুন
                     <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
+                  </PillButton>
                 </>
               ) : (
                 <>
-                  <button
-                    type="button"
+                  <Button
+                    variant="outline"
+                    shape="pill"
+                    className="bg-surface"
                     onClick={() => void handleAdoptTemplate(previewTemplate, true)}
-                    className="px-4 py-2 rounded-full text-xs font-medium border cursor-pointer transition-opacity active:opacity-80"
-                    style={{
-                      backgroundColor: 'var(--bg-surface)',
-                      borderColor: 'var(--border-subtle)',
-                      color: 'var(--text-primary)',
-                    }}
                   >
                     যোগ করে এডিট করুন
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <PillButton
+                    variant="primary"
                     onClick={() => void handleAdoptTemplate(previewTemplate, false)}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-medium cursor-pointer transition-opacity active:opacity-85"
-                    style={{
-                      backgroundColor: 'var(--accent)',
-                      color: 'var(--accent-text)',
-                    }}
                   >
                     <Plus className="w-3.5 h-3.5" />
                     আমার রুটিনে যোগ করুন
-                  </button>
+                  </PillButton>
                 </>
               )}
             </div>
@@ -2057,18 +2004,9 @@ export function RoutinesView({
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setUpdateCandidate(null)}
-                aria-label="বন্ধ করুন"
-                className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer transition-colors active:scale-95 shrink-0"
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  color: 'var(--text-secondary)',
-                }}
-              >
+              <IconButton label="বন্ধ করুন" onClick={() => setUpdateCandidate(null)}>
                 <X className="w-4 h-4" />
-              </button>
+              </IconButton>
             </div>
 
             {/* Body: Change Preview & Reassurance */}
@@ -2249,39 +2187,32 @@ export function RoutinesView({
               className="px-5 py-3.5 border-t flex items-center gap-2.5 shrink-0"
               style={{ borderColor: 'var(--border-subtle)' }}
             >
-              <button
-                type="button"
+              <Button
+                variant="outline"
+                size="lg"
+                className="flex-1 bg-surface"
                 onClick={() =>
                   void handleDismissTemplateUpdate(
                     updateCandidate.routine,
                     updateCandidate.template
                   )
                 }
-                className="flex-1 py-2.5 px-3 rounded-2xl text-xs font-medium border cursor-pointer transition-opacity active:opacity-80"
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  borderColor: 'var(--border-subtle)',
-                  color: 'var(--text-primary)',
-                }}
               >
                 নিজেরটা রাখুন
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="primary"
+                size="lg"
+                className="flex-1"
                 onClick={() =>
                   void handleApplyTemplateUpdate(
                     updateCandidate.routine,
                     updateCandidate.template
                   )
                 }
-                className="flex-1 py-2.5 px-3 rounded-2xl text-xs font-semibold cursor-pointer transition-opacity active:opacity-85"
-                style={{
-                  backgroundColor: 'var(--accent)',
-                  color: 'var(--accent-text)',
-                }}
               >
                 নতুন ভার্সনে আপডেট
-              </button>
+              </Button>
             </div>
           </div>
         </div>

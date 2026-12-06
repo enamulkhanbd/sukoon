@@ -31,6 +31,7 @@ import {
   type VerseSearchResult,
 } from '../services/quranSearch';
 import { normalizeIndoPakText, toBanglaDigits } from '../utils/formatters';
+import { Chip, IconButton, PillButton } from './ui';
 import {
   buildOnlineQuranQuery,
   getHighlightSegments,
@@ -841,19 +842,14 @@ export function GlobalSearchOverlay({
       >
         <div className="max-w-2xl mx-auto px-5 pt-3 pb-3 space-y-2.5">
           <div className="flex items-center gap-2.5">
-            <button
-              type="button"
+            <IconButton
+              variant="tint"
+              size="lg"
+              label="ফিরে যান"
               onClick={dismissOverlay}
-              aria-label="ফিরে যান"
-              className="w-10 h-10 sm:w-9 sm:h-9 rounded-full flex items-center justify-center shrink-0 cursor-pointer transition-colors active:scale-95"
-              style={{
-                backgroundColor:
-                  'color-mix(in srgb, var(--text-primary) 4.5%, transparent)',
-                color: 'var(--text-secondary)',
-              }}
             >
               <ArrowLeft className="w-4 h-4" />
-            </button>
+            </IconButton>
 
             <div className="relative flex-1 min-w-0">
               <Search
@@ -1014,21 +1010,17 @@ export function GlobalSearchOverlay({
                 </h2>
                 <div className="flex flex-wrap gap-2">
                   {QUICK_SUGGESTIONS.map((chip) => (
-                    <button
+                    <Chip
                       key={chip}
-                      type="button"
+                      surface="surface"
+                      className="text-primary"
                       onClick={() => {
                         setQuery(chip);
                         inputRef.current?.focus();
                       }}
-                      className="min-h-[40px] sm:min-h-0 px-3.5 py-2 sm:px-3 sm:py-1.5 rounded-full text-[13px] sm:text-xs font-medium cursor-pointer transition-opacity active:opacity-75"
-                      style={{
-                        backgroundColor: 'var(--bg-surface)',
-                        color: 'var(--text-primary)',
-                      }}
                     >
                       {chip}
-                    </button>
+                    </Chip>
                   ))}
                 </div>
               </section>
@@ -1462,15 +1454,11 @@ export function GlobalSearchOverlay({
 
                   {activeTab === 'verses' && onlineHasMore && (
                     <div className="pt-2 flex justify-center">
-                      <button
-                        type="button"
+                      <PillButton
+                        variant="subtle"
                         onClick={handleLoadMoreOnlineVerses}
                         disabled={onlineLoadingMore}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-medium cursor-pointer transition-opacity active:opacity-80 disabled:opacity-60"
-                        style={{
-                          backgroundColor: 'var(--bg-surface)',
-                          color: 'var(--accent)',
-                        }}
+                        className="text-accent"
                       >
                         {onlineLoadingMore ? (
                           <>
@@ -1483,7 +1471,7 @@ export function GlobalSearchOverlay({
                             {toBanglaDigits(verseDisplayTotal)})
                           </span>
                         )}
-                      </button>
+                      </PillButton>
                     </div>
                   )}
                 </section>

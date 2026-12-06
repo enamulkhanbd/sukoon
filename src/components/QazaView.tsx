@@ -34,7 +34,7 @@ import { TopBar } from './NavigationChrome';
 import { QazaAddMissedSheet } from './QazaAddMissedSheet';
 import { QazaSetupSheet } from './QazaSetupSheet';
 import { useToast } from './ToastProvider';
-import { ListRow, PillButton, ProgressBar, Section } from './ui';
+import { Button, ConfirmDialog, IconButton, ListRow, PillButton, ProgressBar, Section } from './ui';
 
 interface QazaViewProps {
   settings: Settings;
@@ -431,16 +431,12 @@ export function QazaView({ settings, onBack, onOpenQazaRoutine }: QazaViewProps)
             className="w-full max-w-md rounded-3xl p-5 space-y-3.5 shadow-2xl border border-subtle bg-elevated"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold">কাজা নামাজের জরুরি মাসআলা</h3>
-              <button
-                type="button"
-                onClick={() => setFiqhInfoOpen(false)}
-                className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer bg-surface"
-              >
+              <h3 className="text-base sm:text-sm font-bold">কাজা নামাজের জরুরি মাসআলা</h3>
+              <IconButton label="বন্ধ করুন" onClick={() => setFiqhInfoOpen(false)}>
                 <X className="w-4 h-4" />
-              </button>
+              </IconButton>
             </div>
-            <ul className="space-y-2.5 text-xs leading-relaxed list-disc pl-4 text-secondary">
+            <ul className="space-y-2.5 text-sm sm:text-xs leading-relaxed list-disc pl-4 text-secondary">
               <li>
                 <strong className="text-primary">কোন নামাজের কাজা হয়:</strong>{' '}
                 শুধু ৫ ওয়াক্ত ফরজ (ফজর ২, জোহর ৪, আসর ৪, মাগরিব ৩, এশা ৪) এবং হানাফি মাজহাব অনুযায়ী ওয়াজিব বিতর (৩ রাকাত) নামাজের কাজা আদায় করতে হয়। সুন্নত ও নফলের কাজা নেই।
@@ -458,55 +454,28 @@ export function QazaView({ settings, onBack, onOpenQazaRoutine }: QazaViewProps)
                 অতীতের অবহেলার জন্য আন্তরিক তাওবা করে প্রতিদিন অল্প অল্প করে আদায় চালিয়ে যান—ইনশাআল্লাহ আল্লাহ সহজ করে দেবেন।
               </li>
             </ul>
-            <button
-              type="button"
+            <Button
+              variant="primary"
+              size="lg"
+              shape="compact"
+              fullWidth
               onClick={() => setFiqhInfoOpen(false)}
-              className="w-full py-2.5 rounded-xl text-xs font-semibold cursor-pointer bg-accent text-accent-text"
             >
               বুঝেছি
-            </button>
+            </Button>
           </div>
         </div>
       )}
 
       {/* Delete Confirmation Modal */}
-      {confirmResetOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setConfirmResetOpen(false);
-          }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            className="w-full max-w-sm rounded-3xl p-5 space-y-4 shadow-2xl border border-subtle bg-elevated"
-          >
-            <div className="space-y-1.5">
-              <h3 className="text-sm font-bold">কাজা হিসাব মুছে ফেলবেন?</h3>
-              <p className="text-xs leading-relaxed text-secondary">
-                এতে আপনার বর্তমান বাকি কাজা নামাজের হিসাব ও সেটআপ মুছে যাবে এবং চাইলে আবার নতুন করে সেটআপ করতে পারবেন।
-              </p>
-            </div>
-            <div className="flex items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => setConfirmResetOpen(false)}
-                className="flex-1 py-2.5 rounded-xl text-xs font-semibold cursor-pointer bg-surface text-secondary"
-              >
-                বাতিল
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleReset()}
-                className="flex-1 py-2.5 rounded-xl text-xs font-semibold cursor-pointer bg-danger text-white"
-              >
-                হ্যাঁ, মুছে ফেলুন
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmDialog
+        open={confirmResetOpen}
+        title="কাজা হিসাব মুছে ফেলবেন?"
+        description="এতে আপনার বর্তমান বাকি কাজা নামাজের হিসাব ও সেটআপ মুছে যাবে এবং চাইলে আবার নতুন করে সেটআপ করতে পারবেন।"
+        confirmLabel="হ্যাঁ, মুছে ফেলুন"
+        onConfirm={handleReset}
+        onCancel={() => setConfirmResetOpen(false)}
+      />
     </div>
   );
 }

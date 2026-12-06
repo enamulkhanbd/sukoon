@@ -44,7 +44,7 @@ import {
 } from './NavigationChrome';
 import { TasbihCounterSheet } from './TasbihCounterSheet';
 import { useToast } from './ToastProvider';
-import { ConfirmDialog } from './ui';
+import { ConfirmDialog, PillButton } from './ui';
 
 type ActiveCounterTarget =
   | { mode: 'single' }
@@ -829,24 +829,17 @@ export function DuaReaderView({
                         : 'দুআটি পড়া শেষ হলে চিহ্নিত করুন'}
                     </div>
                   </div>
-                  <button
-                    type="button"
+                  <PillButton
+                    variant={isStandaloneMarkedToday ? 'soft' : 'primary'}
+                    size="sm"
                     onClick={() => void handleToggleStandaloneRead()}
-                    className="shrink-0 inline-flex items-center gap-1.5 min-h-[42px] sm:min-h-0 px-4 py-2.5 sm:py-2 rounded-full text-sm sm:text-xs font-medium transition-opacity active:opacity-85 cursor-pointer"
-                    style={{
-                      backgroundColor: isStandaloneMarkedToday
-                        ? 'var(--bg-elevated)'
-                        : 'var(--accent)',
-                      color: isStandaloneMarkedToday
-                        ? 'var(--accent)'
-                        : 'var(--accent-text)',
-                    }}
+                    className={`shrink-0 ${isStandaloneMarkedToday ? 'bg-elevated' : ''}`}
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     <span>
                       {isStandaloneMarkedToday ? 'চিহ্নিত' : 'পড়া হয়েছে'}
                     </span>
-                  </button>
+                  </PillButton>
                 </div>
               )}
 
@@ -908,15 +901,11 @@ export function DuaReaderView({
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   {isCustomDua && (
-                    <button
-                      type="button"
+                    <PillButton
+                      variant="subtle"
+                      size="sm"
                       onClick={() => openCounterSheet({ mode: 'single' })}
-                      className="inline-flex items-center gap-1 min-h-[42px] sm:min-h-0 px-3.5 py-2.5 sm:px-3 sm:py-2 rounded-full text-sm sm:text-xs font-medium border transition-opacity active:opacity-80 cursor-pointer"
-                      style={{
-                        backgroundColor: 'var(--bg-elevated)',
-                        borderColor: 'var(--border-subtle)',
-                        color: 'var(--text-primary)',
-                      }}
+                      className="bg-elevated border border-subtle text-primary"
                     >
                       <span>
                         {tapCount > 0
@@ -924,24 +913,17 @@ export function DuaReaderView({
                           : 'তাসবিহ'}
                       </span>
                       <ChevronUp className="w-3.5 h-3.5" />
-                    </button>
+                    </PillButton>
                   )}
-                  <button
-                    type="button"
+                  <PillButton
+                    variant={isStandaloneMarkedToday ? 'soft' : 'primary'}
+                    size="sm"
                     onClick={() => void handleToggleStandaloneRead()}
-                    className="inline-flex items-center gap-1.5 min-h-[42px] sm:min-h-0 px-4 py-2.5 sm:py-2 rounded-full text-sm sm:text-xs font-medium transition-opacity active:opacity-85 cursor-pointer"
-                    style={{
-                      backgroundColor: isStandaloneMarkedToday
-                        ? 'var(--bg-elevated)'
-                        : 'var(--accent)',
-                      color: isStandaloneMarkedToday
-                        ? 'var(--accent)'
-                        : 'var(--accent-text)',
-                    }}
+                    className={isStandaloneMarkedToday ? 'bg-elevated' : ''}
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     <span>{isStandaloneMarkedToday ? 'চিহ্নিত' : 'পড়া হয়েছে'}</span>
-                  </button>
+                  </PillButton>
                 </div>
               </div>
             )}

@@ -137,8 +137,8 @@ function LocationPickerSheet({
           </div>
         </div>
 
-        <div className="overflow-y-auto px-3 py-2 divide-y divide-[var(--border-subtle)]">
-          {PRESET_FASTING_LOCATIONS.map((loc) => {
+        <div className="overflow-y-auto px-3 py-2">
+          {PRESET_FASTING_LOCATIONS.map((loc, idx) => {
             const active = loc.id === selectedId;
             return (
               <button
@@ -148,7 +148,9 @@ function LocationPickerSheet({
                   onSelect(loc);
                   onClose();
                 }}
-                className="w-full min-h-[48px] sm:min-h-0 px-3 py-3.5 sm:py-3 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer rounded-xl"
+                className={`w-full min-h-[48px] sm:min-h-0 px-3 py-3.5 sm:py-3 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer rounded-xl ${
+                  idx > 0 ? 'sukoon-divider-soft-top' : ''
+                }`}
                 style={{
                   backgroundColor: active ? 'var(--accent-soft)' : 'transparent',
                 }}

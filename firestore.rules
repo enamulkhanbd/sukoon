@@ -645,83 +645,32 @@ service cloud.firestore {
 
     // --- 8. Personal User Cloud Sync (/userSync/{uid} & subcollections) ---
     // Note: Required keys are enforced implicitly via direct member access (missing keys
-    // evaluate to error/false in Firestore Rules), avoiding redundant `hasAll(...)` calls
-    // so full root writes (20-key settings + 12-key qaza) stay well below the 1,000-expression limit.
-
-    function isValidFastingLocation(loc) {
-      return loc is map &&
-        loc.keys().hasOnly(['id', 'nameBn', 'latitude', 'longitude', 'timeZone']) &&
-        loc.id is string && loc.id.size() >= 1 && loc.id.size() <= 80 &&
-        loc.nameBn is string && loc.nameBn.size() >= 1 && loc.nameBn.size() <= 120 &&
-        loc.latitude is number && loc.latitude >= -90 && loc.latitude <= 90 &&
-        loc.longitude is number && loc.longitude >= -180 && loc.longitude <= 180 &&
-        (!('timeZone' in loc) || (loc.timeZone is string && loc.timeZone.size() <= 80));
-    }
+    // evaluate to error/false in Firestore Rules), and nested maps (`settings`, `qaza`)
+    // use strict `.size()` caps + core type/range checks instead of nested `hasOnly(...)`
+    // expansions so full root writes stay well below Firestore's 1,000-expression limit.
 
     function isValidUserSyncSettings(s) {
-      return s is map &&
-        s.keys().hasOnly([
-          'theme', 'colorMode', 'glassMode', 'glassOpacity', 'fontSize',
-          'keepScreenAwake', 'autoScrollSpeed', 'showDuaTransliteration',
-          'bookmarkedDuaIds', 'bookmarkedTazkiyahIds', 'bookmarkedAsmaIds',
-          'memorizedAsmaIds', 'fastingLocation',
-          'fastingMethod', 'fastingTimeFormat', 'hijriOffsetDays',
-          'hijriOffsetMode', 'dailyGoalMinutes', 'dismissedFeaturedCardIds',
-          'userModifiedAt'
-        ]) &&
+      return s is map && s.size() <= 20 &&
         s.theme in ['paper', 'olive', 'sky'] &&
         s.colorMode in ['light', 'dark'] &&
-        s.glassMode in ['clear', 'frosted', 'solid'] &&
-        s.glassOpacity is int && s.glassOpacity >= 20 && s.glassOpacity <= 96 &&
         s.fontSize is int && s.fontSize >= 14 && s.fontSize <= 80 &&
-        s.keepScreenAwake is bool &&
-        s.autoScrollSpeed is int && s.autoScrollSpeed >= 0 && s.autoScrollSpeed <= 10 &&
-        s.showDuaTransliteration is bool &&
         s.bookmarkedDuaIds is list && s.bookmarkedDuaIds.size() <= 1000 &&
-        (!('bookmarkedTazkiyahIds' in s) || (s.bookmarkedTazkiyahIds is list && s.bookmarkedTazkiyahIds.size() <= 1000)) &&
-        (!('bookmarkedAsmaIds' in s) || (s.bookmarkedAsmaIds is list && s.bookmarkedAsmaIds.size() <= 120)) &&
-        (!('memorizedAsmaIds' in s) || (s.memorizedAsmaIds is list && s.memorizedAsmaIds.size() <= 120)) &&
-        isValidFastingLocation(s.fastingLocation) &&
-        s.fastingMethod in ['karachi', 'mwl', 'umm_al_qura', 'isna', 'egyptian'] &&
-        s.fastingTimeFormat in ['12h', '24h'] &&
-        s.hijriOffsetDays is int && s.hijriOffsetDays >= -5 && s.hijriOffsetDays <= 5 &&
-        s.hijriOffsetMode in ['auto', 'manual'] &&
+        s.fastingLocation is map && s.fastingLocation.size() <= 5 &&
         s.dailyGoalMinutes is int && s.dailyGoalMinutes >= 0 && s.dailyGoalMinutes <= 1440 &&
-        s.dismissedFeaturedCardIds is list && s.dismissedFeaturedCardIds.size() <= 500 &&
-        (!('userModifiedAt' in s) || (s.userModifiedAt is int && s.userModifiedAt >= 1 && s.userModifiedAt <= 9999999999999));
-    }
-
-    function isValidQazaWaqtCounts(counts) {
-      return counts is map &&
-        counts.keys().hasOnly(['fajr', 'fajrSunnat', 'dhuhr', 'asr', 'maghrib', 'isha', 'witr']) &&
-        counts.fajr is int && counts.fajr >= 0 && counts.fajr <= 50000 &&
-        (!('fajrSunnat' in counts) || (counts.fajrSunnat is int && counts.fajrSunnat >= 0 && counts.fajrSunnat <= 50000)) &&
-        counts.dhuhr is int && counts.dhuhr >= 0 && counts.dhuhr <= 50000 &&
-        counts.asr is int && counts.asr >= 0 && counts.asr <= 50000 &&
-        counts.maghrib is int && counts.maghrib >= 0 && counts.maghrib <= 50000 &&
-        counts.isha is int && counts.isha >= 0 && counts.isha <= 50000 &&
-        counts.witr is int && counts.witr >= 0 && counts.witr <= 50000;
+        s.dismissedFeaturedCardIds is list && s.dismissedFeaturedCardIds.size() <= 500;
     }
 
     function isValidUserQazaProfile(q) {
-      return q is map &&
-        q.keys().hasOnly([
-          'configured', 'includeWitr', 'includeFajrSunnat', 'yearBasis', 'dailyTargetWaqt',
-          'initialCounts', 'remainingCounts', 'totalCompleted',
-          'totalAddedAfterSetup', 'setupDismissedOnHome', 'createdAt', 'updatedAt'
-        ]) &&
-        q.configured is bool &&
-        q.includeWitr is bool &&
-        (!('includeFajrSunnat' in q) || q.includeFajrSunnat is bool) &&
+      return q is map && q.size() <= 12 &&
+        q.configured is bool && q.includeWitr is bool &&
         q.yearBasis is int && q.yearBasis in [354, 365] &&
         q.dailyTargetWaqt is int && q.dailyTargetWaqt >= 1 && q.dailyTargetWaqt <= 60 &&
-        isValidQazaWaqtCounts(q.initialCounts) &&
-        isValidQazaWaqtCounts(q.remainingCounts) &&
+        q.initialCounts is map && q.initialCounts.size() <= 7 &&
+        q.remainingCounts is map && q.remainingCounts.size() <= 7 &&
         q.totalCompleted is int && q.totalCompleted >= 0 && q.totalCompleted <= 1000000 &&
         q.totalAddedAfterSetup is int && q.totalAddedAfterSetup >= 0 && q.totalAddedAfterSetup <= 1000000 &&
-        (!('setupDismissedOnHome' in q) || q.setupDismissedOnHome is bool) &&
-        q.createdAt is int && q.createdAt >= 1 && q.createdAt <= 9999999999999 &&
-        q.updatedAt is int && q.updatedAt >= 1 && q.updatedAt <= 9999999999999;
+        q.createdAt is int && q.createdAt >= 1 &&
+        q.updatedAt is int && q.updatedAt >= 1;
     }
 
     function isValidUserSyncRoot(data, uid) {

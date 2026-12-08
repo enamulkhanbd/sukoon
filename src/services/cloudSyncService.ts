@@ -637,125 +637,6 @@ interface PerformCloudSyncOptions {
   _retriedAuth?: boolean;
 }
 
-function diagnoseRootPayloadForRules(
-  payload: Record<string, unknown>,
-  uid: string
-): string {
-  const issues: string[] = [];
-  const allowedRoot = new Set([
-    'uid',
-    'schemaVersion',
-    'settings',
-    'globalLastRead',
-    'routineProgress',
-    'qaza',
-    'updatedAt',
-  ]);
-  for (const k of Object.keys(payload)) {
-    if (!allowedRoot.has(k)) issues.push(`root.extra:${k}`);
-  }
-  if (payload.uid !== uid) issues.push('root.uid');
-  if (payload.schemaVersion !== 1) issues.push('root.schemaVersion');
-  if (!Array.isArray(payload.globalLastRead) || payload.globalLastRead.length > 120) {
-    issues.push('root.globalLastRead');
-  }
-  if (!Array.isArray(payload.routineProgress) || payload.routineProgress.length > 200) {
-    issues.push('root.routineProgress');
-  }
-  const s = payload.settings as Record<string, unknown> | undefined;
-  if (!s || typeof s !== 'object') {
-    issues.push('settings.missing');
-  } else {
-    const allowedSettings = new Set([
-      'theme',
-      'colorMode',
-      'glassMode',
-      'glassOpacity',
-      'fontSize',
-      'keepScreenAwake',
-      'autoScrollSpeed',
-      'showDuaTransliteration',
-      'bookmarkedDuaIds',
-      'bookmarkedTazkiyahIds',
-      'bookmarkedAsmaIds',
-      'memorizedAsmaIds',
-      'fastingLocation',
-      'fastingMethod',
-      'fastingTimeFormat',
-      'hijriOffsetDays',
-      'hijriOffsetMode',
-      'dailyGoalMinutes',
-      'dismissedFeaturedCardIds',
-      'userModifiedAt',
-    ]);
-    for (const k of Object.keys(s)) {
-      if (!allowedSettings.has(k)) issues.push(`s.extra:${k}`);
-    }
-    const intCheck = (name: string, val: unknown, min: number, max: number) => {
-      if (
-        typeof val !== 'number' ||
-        !Number.isInteger(val) ||
-        Object.is(val, -0) ||
-        val < min ||
-        val > max
-      ) {
-        issues.push(`${name}=${String(val)}`);
-      }
-    };
-    intCheck('s.glassOpacity', s.glassOpacity, 20, 96);
-    intCheck('s.fontSize', s.fontSize, 14, 80);
-    intCheck('s.autoScrollSpeed', s.autoScrollSpeed, 0, 10);
-    intCheck('s.hijriOffsetDays', s.hijriOffsetDays, -5, 5);
-    intCheck('s.dailyGoalMinutes', s.dailyGoalMinutes, 0, 1440);
-    if ('userModifiedAt' in s) {
-      intCheck('s.userModifiedAt', s.userModifiedAt, 1, 9999999999999);
-    }
-    const loc = s.fastingLocation as Record<string, unknown> | undefined;
-    if (!loc || typeof loc !== 'object') {
-      issues.push('s.loc.missing');
-    } else {
-      for (const k of Object.keys(loc)) {
-        if (!['id', 'nameBn', 'latitude', 'longitude', 'timeZone'].includes(k)) {
-          issues.push(`s.loc.extra:${k}`);
-        }
-      }
-      if (typeof loc.id !== 'string' || loc.id.length < 1 || loc.id.length > 80) {
-        issues.push('s.loc.id');
-      }
-      if (typeof loc.nameBn !== 'string' || loc.nameBn.length < 1 || loc.nameBn.length > 120) {
-        issues.push('s.loc.nameBn');
-      }
-      if (typeof loc.latitude !== 'number' || !Number.isFinite(loc.latitude)) {
-        issues.push('s.loc.lat');
-      }
-      if (typeof loc.longitude !== 'number' || !Number.isFinite(loc.longitude)) {
-        issues.push('s.loc.lng');
-      }
-    }
-  }
-  if ('qaza' in payload && payload.qaza !== undefined) {
-    const q = payload.qaza as Record<string, unknown>;
-    const allowedQaza = new Set([
-      'configured',
-      'includeWitr',
-      'includeFajrSunnat',
-      'yearBasis',
-      'dailyTargetWaqt',
-      'initialCounts',
-      'remainingCounts',
-      'totalCompleted',
-      'totalAddedAfterSetup',
-      'setupDismissedOnHome',
-      'createdAt',
-      'updatedAt',
-    ]);
-    for (const k of Object.keys(q)) {
-      if (!allowedQaza.has(k)) issues.push(`q.extra:${k}`);
-    }
-  }
-  return issues.length > 0 ? issues.slice(0, 3).join(',') : 'js-ok';
-}
-
 async function performCloudSync(
   mode: 'merge' | 'replace-from-cloud',
   options?: PerformCloudSyncOptions
@@ -786,7 +667,6 @@ async function performCloudSync(
   let retryAfterAuthRefresh = false;
   let syncSucceeded = false;
   let syncStage = 'init';
-  let lastRootPayload: Record<string, unknown> | null = null;
   let failureBackoff: { pauseMs: number; scheduleAutoRetry: boolean } | null =
     null;
 
@@ -1201,7 +1081,6 @@ async function performCloudSync(
         updatedAt: serverTimestamp(),
       });
       syncStage = 'root-write';
-      lastRootPayload = rootPayload as Record<string, unknown>;
       await withSyncTimeout(
         setDoc(doc(firestore, 'userSync', activeUser.uid), rootPayload),
         'root-setDoc'
@@ -1298,11 +1177,7 @@ async function performCloudSync(
       message =
         'আজকের ক্লাউড সার্ভার লিমিট পূর্ণ হয়েছে। আপনার সব ডেটা ডিভাইসে সুরক্ষিত আছে; কিছুক্ষণ পর আবার চেষ্টা করুন।';
     } else if (code === 'permission-denied') {
-      const detail =
-        syncStage === 'root-write' && lastRootPayload
-          ? `${syncStage}:${diagnoseRootPayloadForRules(lastRootPayload, activeUser.uid)}`
-          : syncStage;
-      message = `ক্লাউড সিংক অনুমোদন পাওয়া যায়নি (${detail})। অনুগ্রহ করে পুনরায় লগইন করে চেষ্টা করুন।`;
+      message = 'ক্লাউড সিংক অনুমোদন পাওয়া যায়নি। অনুগ্রহ করে পুনরায় লগইন করে চেষ্টা করুন।';
     } else if (code === 'unauthenticated') {
       message = 'আপনার সেশনের মেয়াদ শেষ হয়েছে। অনুগ্রহ করে পুনরায় Gmail দিয়ে লগইন করুন।';
     }

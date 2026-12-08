@@ -644,32 +644,23 @@ service cloud.firestore {
     }
 
     // --- 8. Personal User Cloud Sync (/userSync/{uid} & subcollections) ---
+    // Note: Required keys are enforced implicitly via direct member access (missing keys
+    // evaluate to error/false in Firestore Rules), avoiding redundant `hasAll(...)` calls
+    // so full root writes (20-key settings + 12-key qaza) stay well below the 1,000-expression limit.
 
     function isValidFastingLocation(loc) {
       return loc is map &&
-        hasRequiredFields(loc, ['id', 'nameBn', 'latitude', 'longitude']) &&
-        hasOnlyAllowedFields(loc, ['id', 'nameBn', 'latitude', 'longitude', 'timeZone']) &&
-        isStringInRange(loc.id, 1, 80) &&
-        isStringInRange(loc.nameBn, 1, 120) &&
-        loc.latitude is number &&
-        loc.latitude >= -90 &&
-        loc.latitude <= 90 &&
-        loc.longitude is number &&
-        loc.longitude >= -180 &&
-        loc.longitude <= 180 &&
-        isOptionalStringInRange(loc, 'timeZone', 0, 80);
+        loc.keys().hasOnly(['id', 'nameBn', 'latitude', 'longitude', 'timeZone']) &&
+        loc.id is string && loc.id.size() >= 1 && loc.id.size() <= 80 &&
+        loc.nameBn is string && loc.nameBn.size() >= 1 && loc.nameBn.size() <= 120 &&
+        loc.latitude is number && loc.latitude >= -90 && loc.latitude <= 90 &&
+        loc.longitude is number && loc.longitude >= -180 && loc.longitude <= 180 &&
+        (!('timeZone' in loc) || (loc.timeZone is string && loc.timeZone.size() <= 80));
     }
 
     function isValidUserSyncSettings(s) {
       return s is map &&
-        hasRequiredFields(s, [
-          'theme', 'colorMode', 'glassMode', 'glassOpacity', 'fontSize',
-          'keepScreenAwake', 'autoScrollSpeed', 'showDuaTransliteration',
-          'bookmarkedDuaIds', 'fastingLocation', 'fastingMethod',
-          'fastingTimeFormat', 'hijriOffsetDays', 'hijriOffsetMode',
-          'dailyGoalMinutes', 'dismissedFeaturedCardIds'
-        ]) &&
-        hasOnlyAllowedFields(s, [
+        s.keys().hasOnly([
           'theme', 'colorMode', 'glassMode', 'glassOpacity', 'fontSize',
           'keepScreenAwake', 'autoScrollSpeed', 'showDuaTransliteration',
           'bookmarkedDuaIds', 'bookmarkedTazkiyahIds', 'bookmarkedAsmaIds',
@@ -681,83 +672,71 @@ service cloud.firestore {
         s.theme in ['paper', 'olive', 'sky'] &&
         s.colorMode in ['light', 'dark'] &&
         s.glassMode in ['clear', 'frosted', 'solid'] &&
-        isIntInRange(s.glassOpacity, 20, 96) &&
-        isIntInRange(s.fontSize, 14, 80) &&
+        s.glassOpacity is int && s.glassOpacity >= 20 && s.glassOpacity <= 96 &&
+        s.fontSize is int && s.fontSize >= 14 && s.fontSize <= 80 &&
         s.keepScreenAwake is bool &&
-        isIntInRange(s.autoScrollSpeed, 0, 10) &&
+        s.autoScrollSpeed is int && s.autoScrollSpeed >= 0 && s.autoScrollSpeed <= 10 &&
         s.showDuaTransliteration is bool &&
-        isListInRange(s.bookmarkedDuaIds, 0, 1000) &&
-        isOptionalListInRange(s, 'bookmarkedTazkiyahIds', 0, 1000) &&
-        isOptionalListInRange(s, 'bookmarkedAsmaIds', 0, 120) &&
-        isOptionalListInRange(s, 'memorizedAsmaIds', 0, 120) &&
+        s.bookmarkedDuaIds is list && s.bookmarkedDuaIds.size() <= 1000 &&
+        (!('bookmarkedTazkiyahIds' in s) || (s.bookmarkedTazkiyahIds is list && s.bookmarkedTazkiyahIds.size() <= 1000)) &&
+        (!('bookmarkedAsmaIds' in s) || (s.bookmarkedAsmaIds is list && s.bookmarkedAsmaIds.size() <= 120)) &&
+        (!('memorizedAsmaIds' in s) || (s.memorizedAsmaIds is list && s.memorizedAsmaIds.size() <= 120)) &&
         isValidFastingLocation(s.fastingLocation) &&
         s.fastingMethod in ['karachi', 'mwl', 'umm_al_qura', 'isna', 'egyptian'] &&
         s.fastingTimeFormat in ['12h', '24h'] &&
-        isIntInRange(s.hijriOffsetDays, -5, 5) &&
+        s.hijriOffsetDays is int && s.hijriOffsetDays >= -5 && s.hijriOffsetDays <= 5 &&
         s.hijriOffsetMode in ['auto', 'manual'] &&
-        isIntInRange(s.dailyGoalMinutes, 0, 1440) &&
-        isListInRange(s.dismissedFeaturedCardIds, 0, 500) &&
-        isOptionalIntInRange(s, 'userModifiedAt', 1, 9999999999999);
+        s.dailyGoalMinutes is int && s.dailyGoalMinutes >= 0 && s.dailyGoalMinutes <= 1440 &&
+        s.dismissedFeaturedCardIds is list && s.dismissedFeaturedCardIds.size() <= 500 &&
+        (!('userModifiedAt' in s) || (s.userModifiedAt is int && s.userModifiedAt >= 1 && s.userModifiedAt <= 9999999999999));
     }
 
     function isValidQazaWaqtCounts(counts) {
       return counts is map &&
-        hasRequiredFields(counts, ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha', 'witr']) &&
-        hasOnlyAllowedFields(counts, ['fajr', 'fajrSunnat', 'dhuhr', 'asr', 'maghrib', 'isha', 'witr']) &&
-        isIntInRange(counts.fajr, 0, 50000) &&
-        isOptionalIntInRange(counts, 'fajrSunnat', 0, 50000) &&
-        isIntInRange(counts.dhuhr, 0, 50000) &&
-        isIntInRange(counts.asr, 0, 50000) &&
-        isIntInRange(counts.maghrib, 0, 50000) &&
-        isIntInRange(counts.isha, 0, 50000) &&
-        isIntInRange(counts.witr, 0, 50000);
+        counts.keys().hasOnly(['fajr', 'fajrSunnat', 'dhuhr', 'asr', 'maghrib', 'isha', 'witr']) &&
+        counts.fajr is int && counts.fajr >= 0 && counts.fajr <= 50000 &&
+        (!('fajrSunnat' in counts) || (counts.fajrSunnat is int && counts.fajrSunnat >= 0 && counts.fajrSunnat <= 50000)) &&
+        counts.dhuhr is int && counts.dhuhr >= 0 && counts.dhuhr <= 50000 &&
+        counts.asr is int && counts.asr >= 0 && counts.asr <= 50000 &&
+        counts.maghrib is int && counts.maghrib >= 0 && counts.maghrib <= 50000 &&
+        counts.isha is int && counts.isha >= 0 && counts.isha <= 50000 &&
+        counts.witr is int && counts.witr >= 0 && counts.witr <= 50000;
     }
 
     function isValidUserQazaProfile(q) {
       return q is map &&
-        hasRequiredFields(q, [
-          'configured', 'includeWitr', 'yearBasis', 'dailyTargetWaqt',
-          'initialCounts', 'remainingCounts', 'totalCompleted',
-          'totalAddedAfterSetup', 'createdAt', 'updatedAt'
-        ]) &&
-        hasOnlyAllowedFields(q, [
+        q.keys().hasOnly([
           'configured', 'includeWitr', 'includeFajrSunnat', 'yearBasis', 'dailyTargetWaqt',
           'initialCounts', 'remainingCounts', 'totalCompleted',
           'totalAddedAfterSetup', 'setupDismissedOnHome', 'createdAt', 'updatedAt'
         ]) &&
         q.configured is bool &&
         q.includeWitr is bool &&
-        isOptionalBool(q, 'includeFajrSunnat') &&
-        q.yearBasis is int &&
-        q.yearBasis in [354, 365] &&
-        isIntInRange(q.dailyTargetWaqt, 1, 60) &&
+        (!('includeFajrSunnat' in q) || q.includeFajrSunnat is bool) &&
+        q.yearBasis is int && q.yearBasis in [354, 365] &&
+        q.dailyTargetWaqt is int && q.dailyTargetWaqt >= 1 && q.dailyTargetWaqt <= 60 &&
         isValidQazaWaqtCounts(q.initialCounts) &&
         isValidQazaWaqtCounts(q.remainingCounts) &&
-        isIntInRange(q.totalCompleted, 0, 1000000) &&
-        isIntInRange(q.totalAddedAfterSetup, 0, 1000000) &&
-        isOptionalBool(q, 'setupDismissedOnHome') &&
-        isIntInRange(q.createdAt, 1, 9999999999999) &&
-        isIntInRange(q.updatedAt, 1, 9999999999999);
+        q.totalCompleted is int && q.totalCompleted >= 0 && q.totalCompleted <= 1000000 &&
+        q.totalAddedAfterSetup is int && q.totalAddedAfterSetup >= 0 && q.totalAddedAfterSetup <= 1000000 &&
+        (!('setupDismissedOnHome' in q) || q.setupDismissedOnHome is bool) &&
+        q.createdAt is int && q.createdAt >= 1 && q.createdAt <= 9999999999999 &&
+        q.updatedAt is int && q.updatedAt >= 1 && q.updatedAt <= 9999999999999;
     }
 
     function isValidUserSyncRoot(data, uid) {
-      return isStringInRange(uid, 1, 128) &&
-        hasRequiredFields(data, [
-          'uid', 'schemaVersion', 'settings', 'globalLastRead', 'routineProgress', 'updatedAt'
-        ]) &&
-        hasOnlyAllowedFields(data, [
+      return uid is string && uid.size() >= 1 && uid.size() <= 128 &&
+        data.keys().hasOnly([
           'uid', 'schemaVersion', 'settings', 'globalLastRead', 'routineProgress', 'qaza', 'updatedAt'
         ]) &&
-        isStringInRange(data.uid, 1, 128) &&
         data.uid == uid &&
         uidUnchanged(data) &&
-        data.schemaVersion is int &&
-        data.schemaVersion == 1 &&
+        data.schemaVersion is int && data.schemaVersion == 1 &&
         isValidUserSyncSettings(data.settings) &&
-        isListInRange(data.globalLastRead, 0, 120) &&
-        isListInRange(data.routineProgress, 0, 200) &&
+        data.globalLastRead is list && data.globalLastRead.size() <= 120 &&
+        data.routineProgress is list && data.routineProgress.size() <= 200 &&
         (!('qaza' in data) || isValidUserQazaProfile(data.qaza)) &&
-        isValidUpdatedAt(data);
+        data.updatedAt is timestamp && data.updatedAt == request.time;
     }
 
     function isValidUserCustomDuaTombstone(data) {

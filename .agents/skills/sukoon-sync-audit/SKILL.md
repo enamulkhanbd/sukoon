@@ -20,7 +20,7 @@ Before guessing client code bugs, verify the live Firestore backend state:
    - **HTTP 429 `RESOURCE_EXHAUSTED`**: Spark daily quota (50k reads / 20k writes) is exhausted. Audit all client services immediately for retry loops or unthrottled reads.
    - **HTTP 403 `PERMISSION_DENIED`**: Compare deployed rules (`firebase_get_security_rules`) with local `firestore.rules` and check payload fields against allowlists/range bounds.
    - **HTTP 200**: Backend is healthy; inspect client auth token refresh, timeout handling, or local merge/payload sanitization.
-2. **Check Rules Parity**: Confirm local `firestore.rules` matches deployed rules via Firebase MCP (`firebase_get_security_rules`).
+2. **Check Rules Parity & Expression Budget**: Confirm local `firestore.rules` matches deployed rules via Firebase MCP (`firebase_get_security_rules`), and follow `.agents/skills/sukoon-firestore-rules/SKILL.md` if `root-write` returns `permission-denied` on valid payloads (watch for Firestore's 1,000-expression evaluation limit).
 
 ## 2. Mandatory Quota & Retry-Storm Audit Checklist
 

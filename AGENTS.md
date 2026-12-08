@@ -31,7 +31,7 @@ Sukoon is a calm, offline-first, Bangla-first Islamic PWA (Quran, Duas, Routines
      1. Dexie schema (`src/db/database.ts`) + `PersonalDataTableName` + `attachPersonalSyncHooks()`
      2. Local JSON backup (`exportUserData()` & `importUserData()` in `src/db/database.ts`)
      3. Cloud Sync (`src/services/cloudSyncMerge.ts` + `src/services/cloudSyncService.ts`, including `replace-from-cloud` & `hasMeaningfulLocalPersonalData`)
-     4. `firestore.rules` (via `firestore-rules-author` subagent) + validate/deploy via Firebase MCP.
+     4. `firestore.rules` (via `firestore-rules-author` subagent, following `.agents/skills/sukoon-firestore-rules/SKILL.md` so `/userSync/{uid}` stays well under Firestore's 1,000-expression evaluation limit) + validate/deploy via Firebase MCP.
 5. **Firestore Quota Safety, Backoff & Accurate Sync Errors (Spark-Tier Safe):**
    - Never add `onSnapshot` realtime listeners or unconditional retry loops in `catch`/`finally` blocks (e.g., never reschedule `dirty-flush` after a failed sync without bounded backoff).
    - Every automatic Firestore reader/writer (`cloudSyncService.ts`, `cmsSync.ts`, `hijriCalendarService.ts`, `userTelemetry.ts`) MUST enforce cooldowns, calm debouncing (≥60s for dirty-flush), and **persisted failure/quota backoff** (≥30m pause with zero auto-retries on `resource-exhausted`, pause on `permission-denied`/`unauthenticated`, capped exponential backoff on transient failures). Manual sync buttons must still allow explicit user retry.

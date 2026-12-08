@@ -25,7 +25,7 @@ Follow this exact sequence so new features stay consistent across UI, offline DB
 1. Add sanitizer, cloud payload builder, and deterministic merge logic in `src/services/cloudSyncMerge.ts`.
 2. Wire `replace-from-cloud`, smart-merge, and `hasMeaningfulLocalPersonalData` in `src/services/cloudSyncService.ts`.
 3. Add merge tests in `src/services/__tests__/cloudSyncMerge.test.ts`.
-4. Delegate `firestore.rules` updates to the `firestore-rules-author` subagent (strict allowlists, range bounds, backward-compatible optional fields).
+4. Delegate `firestore.rules` updates to the `firestore-rules-author` subagent following `.agents/skills/sukoon-firestore-rules/SKILL.md` (strict owner-only allowlists, range bounds, backward-compatible optional fields, and staying well under Firestore's 1,000-expression evaluation limit).
 
 ## 4. Routing & Plain Editorial UI
 1. Add route(s) in `src/router.ts` (`AppRoute`, `parseRoute`, `buildPath`, `hidesBottomNav`) and test in `src/utils/__tests__/router.test.ts`.

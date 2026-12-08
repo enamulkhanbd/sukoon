@@ -7,6 +7,21 @@ import {
 
 export { getThemeVariantKey, type ThemeVariantKey } from './themeRegistry';
 
+/**
+ * Returns the static PWA Web App Manifest URL matching the active theme & mode.
+ * Default `paper-light` uses `/manifest.webmanifest` for backwards compatibility
+ * with existing installs; other variants use `/manifests/<theme>-<mode>.webmanifest`.
+ */
+export function getThemeManifestHref(
+  theme: ThemeMode,
+  mode: ColorMode = 'light'
+): string {
+  const key = getThemeVariantKey(theme, mode);
+  return key === 'paper-light'
+    ? '/manifest.webmanifest'
+    : `/manifests/${key}.webmanifest`;
+}
+
 export function buildThemeIconSvg(
   theme: ThemeMode,
   mode: ColorMode = 'light',
@@ -66,8 +81,8 @@ function renderSquarePngDataUrl(svg: string, size: number): Promise<string | nul
 }
 
 /**
- * Dynamically updates the browser tab SVG favicon and iOS apple-touch-icon PNG
- * to match the active Sukoon theme & light/dark mode combination.
+ * Dynamically updates the browser tab SVG favicon, iOS apple-touch-icon PNG,
+ * and pre-install Web App Manifest link to match the active Sukoon theme & mode.
  */
 export function applyThemeIcons(
   theme: ThemeMode,
@@ -88,7 +103,21 @@ export function applyThemeIcons(
   }
   faviconLink.href = faviconHref;
 
-  // 2. Live 180x180 PNG apple-touch-icon for iOS Add to Home Screen
+  // 2. Per-theme static Web App Manifest for Android & Desktop pre-install icon
+  const manifestHref = getThemeManifestHref(theme, mode);
+  let manifestLink = document.querySelector<HTMLLinkElement>(
+    'link[rel="manifest"]'
+  );
+  if (!manifestLink) {
+    manifestLink = document.createElement('link');
+    manifestLink.rel = 'manifest';
+    document.head.appendChild(manifestLink);
+  }
+  if (manifestLink.getAttribute('href') !== manifestHref) {
+    manifestLink.setAttribute('href', manifestHref);
+  }
+
+  // 3. Live 180x180 PNG apple-touch-icon for iOS Add to Home Screen
   const updateAppleTouchIcon = (pngUrl: string) => {
     let appleLink = document.querySelector<HTMLLinkElement>(
       'link[rel="apple-touch-icon"]'

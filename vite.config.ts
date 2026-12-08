@@ -51,7 +51,9 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
+      manifest: false,
       includeAssets: [
+        'manifest.webmanifest',
         'favicon.svg',
         'apple-touch-icon.png',
         'pwa-192x192.png',
@@ -59,41 +61,11 @@ export default defineConfig({
         'fonts/indopak-nastaleeq.woff2',
         'fonts/sura_names.woff2',
       ],
-      manifest: {
-        name: 'সুকূন — হৃদয়ের প্রশান্তিতে কুরআন ও দুআর নিত্যসঙ্গী',
-        short_name: 'সুকূন',
-        description:
-          'সুকূন — হৃদয়ের প্রশান্তিতে কুরআন ও দুআর নিত্যসঙ্গী। অফলাইন-ফার্স্ট কুরআন তিলাওয়াত ও দৈনন্দিন রুটিন অ্যাপ।',
-        theme_color: '#FAF6EE',
-        background_color: '#FAF6EE',
-        display: 'standalone',
-        orientation: 'portrait',
-        start_url: '/',
-        scope: '/',
-        lang: 'bn',
-        icons: [
-          {
-            src: 'pwa-192x192.png',
-            sizes: '192x192',
-            type: 'image/png',
-          },
-          {
-            src: 'pwa-512x512.png',
-            sizes: '512x512',
-            type: 'image/png',
-          },
-          {
-            src: 'pwa-512x512.png',
-            sizes: '512x512',
-            type: 'image/png',
-            purpose: 'maskable',
-          },
-        ],
-      },
       workbox: {
         cleanupOutdatedCaches: true,
         navigateFallback: '/index.html',
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+        globIgnores: ['icons/**', 'manifests/**'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         runtimeCaching: [
           {

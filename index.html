@@ -16,6 +16,7 @@
     />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <link
       rel="preload"
       href="/fonts/indopak-nastaleeq.woff2"
@@ -79,6 +80,14 @@
                 '<line x1="292" y1="273" x2="336" y2="276" stroke="' + c.l + '" stroke-opacity="0.45" stroke-width="6" stroke-linecap="round"/>' +
                 '</svg>';
               icon.setAttribute('href', 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg));
+            }
+            var mf = document.querySelector('link[rel="manifest"]');
+            if (mf) {
+              var vk = t + '-' + mode;
+              mf.setAttribute(
+                'href',
+                vk === 'paper-light' ? '/manifest.webmanifest' : '/manifests/' + vk + '.webmanifest'
+              );
             }
           }
           var g = localStorage.getItem('sukoon-glass');

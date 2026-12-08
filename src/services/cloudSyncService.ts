@@ -666,6 +666,7 @@ async function performCloudSync(
   const isSameSyncedUser = syncMeta.lastSyncedUid === activeUser.uid;
   let retryAfterAuthRefresh = false;
   let syncSucceeded = false;
+  let syncStage = 'init';
   let failureBackoff: { pauseMs: number; scheduleAutoRetry: boolean } | null =
     null;
 
@@ -675,10 +676,12 @@ async function performCloudSync(
 
     // Proactively refresh the Firebase Auth ID token on manual syncs so stale
     // tokens (e.g. after 18+ hours or browser sleep) don't trigger permission-denied.
+    syncStage = 'auth-refresh';
     if (!options?.silent) {
       await refreshAuthTokenSilently();
     }
 
+    syncStage = 'fetch-snapshot';
     const cloud = await fetchCloudSnapshot(
       activeUser.uid,
       options?.preloadedRoot
@@ -1077,11 +1080,14 @@ async function performCloudSync(
         qaza: mergedQaza ? toCloudQazaPayload(mergedQaza) : undefined,
         updatedAt: serverTimestamp(),
       });
+      syncStage = 'root-write';
       await withSyncTimeout(
         setDoc(doc(firestore, 'userSync', activeUser.uid), rootPayload),
         'root-setDoc'
       );
+      syncStage = 'batch-write';
       await commitBatchedWrites(writeOps);
+      syncStage = 'root-verify';
       try {
         const freshRoot = await fetchCloudRootDoc(activeUser.uid);
         nextCloudUpdatedAtMs = freshRoot.rootUpdatedAtMs;
@@ -1145,9 +1151,9 @@ async function performCloudSync(
   } catch (err) {
     const code = getFirebaseErrorCode(err);
     if (import.meta.env.DEV) {
-      console.error('[CloudSync]', err);
-    } else if (code) {
-      console.warn(`[CloudSync] failed (${code})`);
+      console.error(`[CloudSync:${syncStage}]`, err);
+    } else {
+      console.warn(`[CloudSync] failed at ${syncStage} (${code || 'unknown'})`);
     }
     // On silent auto-sync, retry once after forcing an Auth token refresh when a stale token causes auth/permission errors.
     if (
@@ -1171,7 +1177,7 @@ async function performCloudSync(
       message =
         'আজকের ক্লাউড সার্ভার লিমিট পূর্ণ হয়েছে। আপনার সব ডেটা ডিভাইসে সুরক্ষিত আছে; কিছুক্ষণ পর আবার চেষ্টা করুন।';
     } else if (code === 'permission-denied') {
-      message = 'ক্লাউড সিংক অনুমোদন পাওয়া যায়নি। অনুগ্রহ করে পুনরায় লগইন করে চেষ্টা করুন।';
+      message = `ক্লাউড সিংক অনুমোদন পাওয়া যায়নি (${syncStage})। অনুগ্রহ করে পুনরায় লগইন করে চেষ্টা করুন।`;
     } else if (code === 'unauthenticated') {
       message = 'আপনার সেশনের মেয়াদ শেষ হয়েছে। অনুগ্রহ করে পুনরায় Gmail দিয়ে লগইন করুন।';
     }

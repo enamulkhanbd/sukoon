@@ -34,6 +34,7 @@ import {
   normalizeIndoPakText,
   toBanglaDigits,
 } from '../utils/formatters';
+import { formatDuaQuranLabel, isQuranicDua } from '../utils/duaQuran';
 import { CustomDuaFormSheet } from './CustomDuaFormSheet';
 import {
   ReaderFreePager,
@@ -44,7 +45,7 @@ import {
 } from './NavigationChrome';
 import { TasbihCounterSheet } from './TasbihCounterSheet';
 import { useToast } from './ToastProvider';
-import { ConfirmDialog, PillButton } from './ui';
+import { Button, ConfirmDialog, PillButton } from './ui';
 
 type ActiveCounterTarget =
   | { mode: 'single' }
@@ -62,6 +63,7 @@ interface DuaReaderViewProps {
   onSelectDuaInChapter?: (nextDua: DuaItem) => void;
   onAdvanceRoutineItem?: (nextIndex: number) => void;
   onOpenQuranRef?: (surahId: number, startAyah: number) => void;
+  onOpenDuaQuran?: (duaId: string) => void;
 }
 
 export function DuaReaderView({
@@ -76,9 +78,12 @@ export function DuaReaderView({
   onSelectDuaInChapter,
   onAdvanceRoutineItem,
   onOpenQuranRef,
+  onOpenDuaQuran,
 }: DuaReaderViewProps) {
   const toast = useToast();
   const isCustomDua = isCustomDuaId(dua.id);
+  const quranicFreeMode = !routine && isQuranicDua(dua) && Boolean(onOpenDuaQuran);
+  const quranLabel = quranicFreeMode ? formatDuaQuranLabel(dua) : '';
   const { customDuaItems, customDuasRawMap } = useCustomDuas();
   const targetCount = Math.max(1, routineTargetCount ?? dua.repeatCount ?? 1);
   const [tapCount, setTapCount] = useState(0);
@@ -730,7 +735,55 @@ export function DuaReaderView({
               : `${toBanglaDigits(targetCount)} বার`}
           </span>
         </div>
-        {parts ? (
+        {quranicFreeMode ? (
+          <>
+            <section className="space-y-2.5">
+              <Button
+                type="button"
+                variant="primary"
+                fullWidth
+                onClick={() => onOpenDuaQuran?.(dua.id)}
+              >
+                <BookOpen className="w-4 h-4 shrink-0" />
+                <span>
+                  সূরা থেকে পড়ুন{quranLabel ? ` • ${quranLabel}` : ''}
+                </span>
+              </Button>
+              <p
+                className="text-xs text-center leading-relaxed"
+                style={{ color: 'var(--text-muted)' }}
+              >
+                সূরা ভিউ থেকে পড়লে আয়াতগুলো আপনার দৈনিক তিলাওয়াতেও যুক্ত হবে
+              </p>
+            </section>
+
+            {(Boolean(dua.translationBangla.trim()) || Boolean(dua.reference)) && (
+              <section className="space-y-5">
+                {dua.translationBangla.trim().length > 0 && (
+                  <div className="space-y-1">
+                    <div
+                      className="text-xs font-medium"
+                      style={{ color: 'var(--gold)' }}
+                    >
+                      বাংলা অর্থ ও ফজিলত
+                    </div>
+                    <p className="text-sm leading-relaxed whitespace-pre-line">
+                      {dua.translationBangla.trim()}
+                    </p>
+                  </div>
+                )}
+
+                {dua.reference && (
+                  <div className="flex items-center justify-between gap-3 flex-wrap text-xs pt-1">
+                    <span style={{ color: 'var(--text-muted)' }}>
+                      সূত্র: {dua.reference}
+                    </span>
+                  </div>
+                )}
+              </section>
+            )}
+          </>
+        ) : parts ? (
           <>
             <div className="space-y-10">
               {parts.map((part, idx) => {

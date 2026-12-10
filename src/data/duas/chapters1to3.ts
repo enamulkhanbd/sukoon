@@ -152,6 +152,11 @@ export const DUAS_CHAPTERS_1_TO_3: DuaItem[] = [
       'সকাল ও সন্ধ্যায় সূরা ইখলাস, সূরা ফালাক ও সূরা নাস তিনবার করে পাঠ করলে সবকিছুর থেকে নিরাপত্তার জন্য যথেষ্ট হবে।',
     reference: 'সুনানু আবী দাউদ ৫০৮২, তিরমিযী ৩৫৭৫',
     quranRef: { surahId: 112, startAyah: 1, endAyah: 4 },
+    quranSegments: [
+      { surahId: 112, startAyah: 1, endAyah: 4 },
+      { surahId: 113, startAyah: 1, endAyah: 5 },
+      { surahId: 114, startAyah: 1, endAyah: 6 },
+    ],
   },
   {
     id: 'ch1-raditu-billahi',

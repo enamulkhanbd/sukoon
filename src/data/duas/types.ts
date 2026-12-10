@@ -33,5 +33,7 @@ export interface DuaItem {
   translationBangla: string;
   reference?: string;
   quranRef?: QuranRef;
+  /** Multi-surah passages (e.g. Three Quls). When set, overrides quranRef for reading in the Surah view. */
+  quranSegments?: QuranRef[];
   parts?: DuaPart[];
 }

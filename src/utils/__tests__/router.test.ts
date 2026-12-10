@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildPath, hidesBottomNav, parseRoute } from '../../router';
+import { setCatalogRemoteData } from '../../services/catalogSnapshot';
 import { setCustomDuasSnapshot } from '../../services/customDuaSnapshot';
 
 afterEach(() => {
@@ -107,5 +108,57 @@ describe('router profile & legacy URL handling', () => {
       buildPath({ type: 'asma', tab: 'saved', focusId: 'asma-1' })
     ).toBe('/asma?tab=saved&item=asma-1');
     expect(hidesBottomNav({ type: 'asma' })).toBe(true);
+  });
+
+  it('parses and builds /dua/:id/quran with segment param and falls back for non-Quranic duas', () => {
+    expect(parseRoute('/dua/ch3-baqarah-last-2/quran', '')).toEqual({
+      type: 'duaQuran',
+      duaId: 'ch3-baqarah-last-2',
+      segment: 0,
+    });
+    expect(parseRoute('/dua/ch1-three-quls/quran', '?seg=2')).toEqual({
+      type: 'duaQuran',
+      duaId: 'ch1-three-quls',
+      segment: 1,
+    });
+    expect(buildPath({ type: 'duaQuran', duaId: 'ch1-three-quls', segment: 0 })).toBe(
+      '/dua/ch1-three-quls/quran'
+    );
+    expect(buildPath({ type: 'duaQuran', duaId: 'ch1-three-quls', segment: 2 })).toBe(
+      '/dua/ch1-three-quls/quran?seg=3'
+    );
+    expect(hidesBottomNav({ type: 'duaQuran', duaId: 'ch3-baqarah-last-2', segment: 0 })).toBe(
+      true
+    );
+
+    // Non-Quranic dua falls back to /dua/:id once catalog is hydrated
+    setCatalogRemoteData({
+      remoteDuas: [],
+      remoteChapters: [],
+      remoteSurahOverrides: [],
+      remoteTemplates: [],
+      remoteFeaturedCards: [],
+    });
+    expect(parseRoute('/dua/ch3-bismika-allahumma/quran', '')).toEqual({
+      type: 'dua',
+      duaId: 'ch3-bismika-allahumma',
+    });
+
+    // routineRead preserves ?seg= for multi-surah Quranic duas
+    expect(parseRoute('/routines/r-1/read/2', '?seg=2')).toEqual({
+      type: 'routineRead',
+      routineId: 'r-1',
+      itemIndex: 2,
+      ayah: undefined,
+      segment: 1,
+    });
+    expect(
+      buildPath({
+        type: 'routineRead',
+        routineId: 'r-1',
+        itemIndex: 2,
+        segment: 1,
+      })
+    ).toBe('/routines/r-1/read/2?seg=2');
   });
 });

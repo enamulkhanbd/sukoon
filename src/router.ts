@@ -7,6 +7,7 @@ import {
   getCustomDuasSnapshot,
   isCustomDuaId,
 } from './services/customDuaSnapshot';
+import { getDuaQuranSegments } from './utils/duaQuran';
 
 export type AdminSection =
   | 'overview'
@@ -33,6 +34,8 @@ export type AppRoute =
     }
   | { type: 'surah'; surahId: number; initialAyah: number; initialPage?: number }
   | { type: 'dua'; duaId: string }
+  /** Quranic dua read inside the Surah reader (0-based segment index). */
+  | { type: 'duaQuran'; duaId: string; segment: number }
   | { type: 'ramadan' }
   | { type: 'qaza' }
   | { type: 'tazkiyah'; tab?: TazkiyahTabRoute; focusItemId?: string }
@@ -45,6 +48,8 @@ export type AppRoute =
       routineId: string;
       itemIndex: number;
       ayah?: number;
+      /** 0-based segment for multi-surah Quranic dua items (e.g. Three Quls). */
+      segment?: number;
     };
 
 const ADMIN_SLUG_TO_SECTION: Record<string, AdminSection> = {
@@ -79,6 +84,12 @@ function parsePositiveInt(raw: string | null | undefined): number | undefined {
   if (!raw || !/^\d+$/.test(raw)) return undefined;
   const parsed = Number.parseInt(raw, 10);
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : undefined;
+}
+
+/** URL `seg` is 1-based (omitted for the first segment); routes store it 0-based. */
+function parseSegmentParam(raw: string | null | undefined): number | undefined {
+  const seg = parsePositiveInt(raw);
+  return seg && seg > 1 ? seg - 1 : undefined;
 }
 
 export function parseRoute(
@@ -203,6 +214,32 @@ export function parseRoute(
     return { type: 'tab', tab: 'surahs' };
   }
 
+  const duaQuranMatch = /^\/dua\/([^/]+)\/quran$/.exec(path);
+  if (duaQuranMatch) {
+    let duaId = duaQuranMatch[1];
+    try {
+      duaId = decodeURIComponent(duaId);
+    } catch {
+      return { type: 'tab', tab: 'duas', duaChapterId: null };
+    }
+    if (!duaId || isCustomDuaId(duaId)) {
+      return { type: 'tab', tab: 'duas', duaChapterId: null };
+    }
+    if (!catalog.hydrated) {
+      return { type: 'duaQuran', duaId, segment: parseSegmentParam(params.get('seg')) ?? 0 };
+    }
+    const dua = catalog.duaMap[duaId];
+    if (!dua) {
+      return { type: 'tab', tab: 'duas', duaChapterId: null };
+    }
+    const segments = getDuaQuranSegments(dua);
+    if (segments.length === 0) {
+      return { type: 'dua', duaId };
+    }
+    const segment = Math.min(parseSegmentParam(params.get('seg')) ?? 0, segments.length - 1);
+    return { type: 'duaQuran', duaId, segment };
+  }
+
   const duaMatch = /^\/dua\/([^/]+)$/.exec(path);
   if (duaMatch) {
     let duaId = duaMatch[1];
@@ -244,6 +281,9 @@ export function parseRoute(
         routineId,
         itemIndex,
         ayah: parsePositiveInt(params.get('ayah')),
+        ...(parseSegmentParam(params.get('seg')) !== undefined
+          ? { segment: parseSegmentParam(params.get('seg')) }
+          : {}),
       };
     }
     return { type: 'tab', tab: 'routines' };
@@ -301,6 +341,10 @@ export function buildPath(route: AppRoute): string {
       return `/surah/${route.surahId}`;
     case 'dua':
       return `/dua/${encodeURIComponent(route.duaId)}`;
+    case 'duaQuran':
+      return route.segment > 0
+        ? `/dua/${encodeURIComponent(route.duaId)}/quran?seg=${route.segment + 1}`
+        : `/dua/${encodeURIComponent(route.duaId)}/quran`;
     case 'ramadan':
       return '/ramadan';
     case 'qaza':
@@ -335,10 +379,14 @@ export function buildPath(route: AppRoute): string {
     }
     case 'routineDetail':
       return `/routines/${encodeURIComponent(route.routineId)}`;
-    case 'routineRead':
-      return route.ayah && route.ayah > 1
-        ? `/routines/${encodeURIComponent(route.routineId)}/read/${route.itemIndex}?ayah=${route.ayah}`
-        : `/routines/${encodeURIComponent(route.routineId)}/read/${route.itemIndex}`;
+    case 'routineRead': {
+      const qs = new URLSearchParams();
+      if (route.segment && route.segment > 0) qs.set('seg', String(route.segment + 1));
+      if (route.ayah && route.ayah > 1) qs.set('ayah', String(route.ayah));
+      const queryStr = qs.toString();
+      const base = `/routines/${encodeURIComponent(route.routineId)}/read/${route.itemIndex}`;
+      return queryStr ? `${base}?${queryStr}` : base;
+    }
   }
 }
 
@@ -346,6 +394,7 @@ export function isReaderRoute(route: AppRoute): boolean {
   return (
     route.type === 'surah' ||
     route.type === 'dua' ||
+    route.type === 'duaQuran' ||
     route.type === 'routineRead'
   );
 }

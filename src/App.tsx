@@ -61,6 +61,7 @@ import {
   type AsmaTabRoute,
   type TazkiyahTabRoute,
 } from './router';
+import { getDuaQuranSegments } from './utils/duaQuran';
 import { applyThemeIcons } from './utils/themeIcons';
 import { getThemeVariantMeta } from './utils/themeRegistry';
 
@@ -565,6 +566,13 @@ export function App() {
       );
       return;
     }
+    if (route.type === 'duaQuran') {
+      navigate(
+        { type: 'dua', duaId: route.duaId },
+        { replace: true, restoreScroll: true }
+      );
+      return;
+    }
     if (route.type === 'dua' && isCustomDuaId(route.duaId)) {
       navigate(
         {
@@ -903,6 +911,52 @@ export function App() {
             onOpenQuranRef={(surahId, startAyah) =>
               navigate({ type: 'surah', surahId, initialAyah: startAyah })
             }
+            onOpenDuaQuran={(duaId) =>
+              navigate({ type: 'duaQuran', duaId, segment: 0 })
+            }
+          />
+          {globalOverlays}
+        </>
+      );
+    }
+  }
+
+  if (route.type === 'duaQuran') {
+    const dua = DUA_MAP[route.duaId];
+    const segments = getDuaQuranSegments(dua);
+    if (dua && segments.length > 0) {
+      const segIdx = Math.min(Math.max(route.segment, 0), segments.length - 1);
+      const activeSeg = segments[segIdx];
+      return (
+        <>
+          <ReaderView
+            key={`dua-quran-${dua.id}`}
+            surahId={activeSeg.surahId}
+            initialAyah={activeSeg.startAyah}
+            settings={settings}
+            onClose={closeReader}
+            onSelectSurah={(surahId, initialAyah = 1) =>
+              navigate({ type: 'surah', surahId, initialAyah })
+            }
+            onUpdateSettings={handleUpdateSettings}
+            duaPassage={{
+              dua,
+              segments,
+              segmentIndex: segIdx,
+              targetCount: Math.max(1, dua.repeatCount ?? 1),
+              onSelectSegment: (nextSeg) =>
+                navigate(
+                  { type: 'duaQuran', duaId: dua.id, segment: nextSeg },
+                  { replace: true }
+                ),
+              onOpenFullSurah: () =>
+                navigate({
+                  type: 'surah',
+                  surahId: activeSeg.surahId,
+                  initialAyah: activeSeg.startAyah,
+                }),
+              onFinished: closeReader,
+            }}
           />
           {globalOverlays}
         </>
@@ -939,6 +993,55 @@ export function App() {
           ? CUSTOM_DUA_MAP[activeItem.duaId]
           : DUA_MAP[activeItem.duaId];
         if (dua) {
+          const segments = getDuaQuranSegments(dua);
+          if (segments.length > 0) {
+            const segIdx = Math.min(
+              Math.max(route.segment ?? 0, 0),
+              segments.length - 1
+            );
+            const activeSeg = segments[segIdx];
+            return (
+              <>
+                <ReaderView
+                  key={`dua-quran-${dua.id}-${activeRouteRoutine.id}-${route.itemIndex}`}
+                  surahId={activeSeg.surahId}
+                  initialAyah={activeSeg.startAyah}
+                  routine={activeRouteRoutine}
+                  routineItemIndex={route.itemIndex}
+                  settings={settings}
+                  onClose={closeReader}
+                  onSelectSurah={(surahId, initialAyah = 1) =>
+                    navigate({ type: 'surah', surahId, initialAyah })
+                  }
+                  onAdvanceRoutineItem={(nextIdx) =>
+                    handleAdvanceRoutineItem(activeRouteRoutine, nextIdx)
+                  }
+                  onUpdateSettings={handleUpdateSettings}
+                  duaPassage={{
+                    dua,
+                    segments,
+                    segmentIndex: segIdx,
+                    targetCount: Math.max(
+                      1,
+                      activeItem.targetCount ?? dua.repeatCount ?? 1
+                    ),
+                    onSelectSegment: (nextSeg) =>
+                      navigate(
+                        {
+                          type: 'routineRead',
+                          routineId: activeRouteRoutine.id,
+                          itemIndex: route.itemIndex,
+                          segment: nextSeg > 0 ? nextSeg : undefined,
+                        },
+                        { replace: true }
+                      ),
+                    onFinished: closeReader,
+                  }}
+                />
+                {globalOverlays}
+              </>
+            );
+          }
           return (
             <>
               <DuaReaderView

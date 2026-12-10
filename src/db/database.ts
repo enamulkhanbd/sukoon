@@ -25,6 +25,7 @@ import {
   type FastingLocation,
   type HijriOffsetMode,
 } from '../utils/fasting';
+import { getDuaQuranAyahSpan } from '../utils/duaQuran';
 import { getIslamicDayKeyForInstant } from '../utils/islamicTime';
 import {
   QAZA_WAQT_KEYS,
@@ -903,6 +904,20 @@ export function computeItemGrantOnComplete(params: {
   }
 
   if (item.kind === 'dua') {
+    const quranSpan = getDuaQuranAyahSpan(resolveDuaById(item.duaId));
+    if (quranSpan > 0) {
+      // Quranic duas are read in the Surah view: grant tilawat ayahs + 1 dua,
+      // never auto-dhikir (dhikir only comes from explicit tasbih taps).
+      const earnedAyahs =
+        (existingProgress?.itemEarnedAyahs?.[key] ?? 0) + Math.max(0, extraEarnedAyahs);
+      const earnedDuas = existingProgress?.itemEarnedDuas?.[key] ?? 0;
+      const ayahs = Math.max(0, quranSpan - earnedAyahs);
+      const duas = skipDuaHistoryLog || earnedDuas > 0 ? 0 : 1;
+      const grant: RoutineItemManualGrant = {};
+      if (ayahs > 0) grant.ayahs = ayahs;
+      if (duas > 0) grant.duas = duas;
+      return { grant, hasAnyGrant: ayahs > 0 || duas > 0 };
+    }
     const targetDhikir = getRoutineItemTargetDhikirCount(item);
     const earnedDhikir = existingProgress?.itemEarnedDhikir?.[key] ?? 0;
     const earnedDuas = existingProgress?.itemEarnedDuas?.[key] ?? 0;
@@ -1046,6 +1061,73 @@ export async function recordDhikirDelta(params: {
             lastUpdated: Date.now(),
           });
         }
+      }
+    }
+  );
+}
+
+/**
+ * Records tilawat ayahs read from a Quranic dua inside the Surah view.
+ * Intentionally does NOT touch `globalLastRead` (so nightly Baqarah 285–286
+ * never overwrites the user's khatm resume point). Inside a routine it also
+ * tracks `itemEarnedAyahs` for the dua item so completion never double-counts.
+ */
+export async function recordDuaPassageAyahs(params: {
+  duaId: string;
+  delta: number;
+  routineId?: string;
+  routineItemIndex?: number;
+}): Promise<void> {
+  const { duaId, delta, routineId, routineItemIndex } = params;
+  if (!duaId || !Number.isFinite(delta) || delta <= 0) return;
+  const dateKey = getTodayDateKey();
+
+  await db.transaction(
+    'rw',
+    [db.readingHistory, db.routineProgress, db.routines],
+    async () => {
+      const existing = await db.readingHistory.get(dateKey);
+      const record = normalizeHistoryRecord(dateKey, existing);
+      await db.readingHistory.put(applyAyahsDeltaToRecord(record, delta));
+
+      if (!routineId) return;
+      const routine = await db.routines.get(routineId);
+      if (!routine) return;
+      const items = getRoutineItems(routine);
+      const resolvedIdx = resolveDuaItemIndex(items, duaId, routineItemIndex);
+      if (resolvedIdx === -1) return;
+
+      const rawProgress = await db.routineProgress.get(routineId);
+      const existingProgress = isRoutineProgressCurrent(rawProgress, dateKey)
+        ? rawProgress
+        : undefined;
+      const idxKey = String(resolvedIdx);
+      const nextEarnedMap = { ...(existingProgress?.itemEarnedAyahs ?? {}) };
+      nextEarnedMap[idxKey] = (nextEarnedMap[idxKey] ?? 0) + delta;
+
+      if (existingProgress) {
+        await db.routineProgress.put({
+          ...existingProgress,
+          itemEarnedAyahs: nextEarnedMap,
+          lastUpdated: Date.now(),
+        });
+      } else {
+        const { totalUnits } = computeRoutineProgressMetrics(routine, []);
+        await db.routineProgress.put({
+          routineId,
+          dayKey: dateKey,
+          lastReadSurah: 0,
+          lastReadAyah: 0,
+          lastReadDuaId: duaId,
+          lastReadItemIndex: resolvedIdx,
+          lastItemCompleted: false,
+          completedItemIndexes: [],
+          itemEarnedAyahs: nextEarnedMap,
+          completedAyahsCount: 0,
+          totalAyahsCount: totalUnits,
+          percentage: 0,
+          lastUpdated: Date.now(),
+        });
       }
     }
   );
@@ -1734,6 +1816,10 @@ export async function toggleRoutineItemCompleted(params: {
               duaDelta
             );
           }
+          // Quranic duas also grant/reverse tilawat ayahs
+          if (ayahsDelta !== 0) {
+            nextRecord = applyAyahsDeltaToRecord(nextRecord, ayahsDelta);
+          }
         } else if (ayahsDelta !== 0) {
           nextRecord = applyAyahsDeltaToRecord(nextRecord, ayahsDelta);
         }
@@ -2057,6 +2143,7 @@ export async function updateDuaRoutineProgress(params: {
       const nextManualGranted = { ...(existingProgress?.manualGrantedByItem ?? {}) };
       let dhikirGrant = 0;
       let duaGrant = 0;
+      let ayahsGrant = 0;
 
       if (completed && !wasAlreadyCompleted) {
         const { grant, hasAnyGrant } = computeItemGrantOnComplete({
@@ -2069,6 +2156,7 @@ export async function updateDuaRoutineProgress(params: {
           nextManualGranted[idxKey] = grant;
           dhikirGrant = grant.dhikir ?? 0;
           duaGrant = grant.duas ?? 0;
+          ayahsGrant = grant.ayahs ?? 0;
         }
       }
 
@@ -2094,9 +2182,12 @@ export async function updateDuaRoutineProgress(params: {
         lastUpdated: now,
       });
 
-      if (dhikirGrant > 0 || duaGrant > 0 || percentage >= 100) {
+      if (dhikirGrant > 0 || duaGrant > 0 || ayahsGrant > 0 || percentage >= 100) {
         const existingHistory = await db.readingHistory.get(todayKey);
         let todayRecord = normalizeHistoryRecord(todayKey, existingHistory);
+        if (ayahsGrant > 0) {
+          todayRecord = applyAyahsDeltaToRecord(todayRecord, ayahsGrant);
+        }
         if (dhikirGrant > 0) {
           todayRecord = applyDhikirDeltaToRecord(
             todayRecord,

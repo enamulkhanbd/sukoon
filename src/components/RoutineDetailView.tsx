@@ -24,6 +24,7 @@ import {
   type Settings,
 } from '../db/database';
 import { useIslamicClock } from '../hooks/useIslamicClock';
+import { formatDuaQuranLabel } from '../utils/duaQuran';
 import {
   DAY_SHORT_BN,
   formatNormalizedRoutineItemLabel,
@@ -430,9 +431,10 @@ export function RoutineDetailView({
                           </span>
                         ) : (
                           <span>
-                            {isCustomDua
-                              ? 'আমার দুআ'
-                              : duaChapter?.titleBangla ?? 'দুআ'}{' '}
+                            {formatDuaQuranLabel(dua) ||
+                              (isCustomDua
+                                ? 'আমার দুআ'
+                                : duaChapter?.titleBangla ?? 'দুআ')}{' '}
                             •{' '}
                             {toBanglaDigits(item.targetCount ?? dua?.repeatCount ?? 1)} বার
                           </span>

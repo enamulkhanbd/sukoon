@@ -227,6 +227,48 @@ describe('routine completion count granting & reversal', () => {
     expect(reversal).toEqual({ duas: 1 });
   });
 
+  it('grants tilawat ayahs + 1 dua (and zero auto-dhikir) for Quranic duas and reverses cleanly on uncheck', () => {
+    const baqarahItem: NormalizedDuaRoutineItem = {
+      kind: 'dua',
+      duaId: 'ch3-baqarah-last-2',
+      targetCount: 1,
+    };
+
+    const { grant, hasAnyGrant } = computeItemGrantOnComplete({
+      item: baqarahItem,
+      itemIndex: 2,
+      existingProgress: makeProgress({ itemEarnedAyahs: { '2': 1 } }),
+    });
+    expect(hasAnyGrant).toBe(true);
+    expect(grant).toEqual({ ayahs: 1, duas: 1 });
+    expect(grant.dhikir).toBeUndefined();
+
+    const reversal = computeItemReversalOnUncheck({
+      item: baqarahItem,
+      itemIndex: 2,
+      wasCompleted: true,
+      existingProgress: makeProgress({
+        completedItemIndexes: [2],
+        itemEarnedAyahs: { '2': 1 },
+        manualGrantedByItem: { '2': grant },
+      }),
+    });
+    expect(reversal).toEqual({ ayahs: 1, duas: 1 });
+
+    // Multi-surah Three Quls (repeatCount: 3) grants 15 ayahs + 1 dua and zero auto-dhikir
+    const threeQulsItem: NormalizedDuaRoutineItem = {
+      kind: 'dua',
+      duaId: 'ch1-three-quls',
+      targetCount: 3,
+    };
+    const { grant: qulsGrant } = computeItemGrantOnComplete({
+      item: threeQulsItem,
+      itemIndex: 0,
+    });
+    expect(qulsGrant).toEqual({ ayahs: 15, duas: 1 });
+    expect(qulsGrant.dhikir).toBeUndefined();
+  });
+
   it('remaps completed indexes, earned counts, and manual grants when a template update inserts a new item', () => {
     const prevRoutine = {
       id: 'r-1',

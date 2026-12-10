@@ -155,6 +155,16 @@ export function mergeDuas(
           : builtIn.reference,
       quranRef:
         remote.quranRef !== undefined ? remote.quranRef : builtIn.quranRef,
+      // Built-in multi-surah segments survive only while the CMS keeps the same quranRef.
+      quranSegments:
+        remote.quranRef === undefined ||
+        (remote.quranRef &&
+          builtIn.quranRef &&
+          remote.quranRef.surahId === builtIn.quranRef.surahId &&
+          remote.quranRef.startAyah === builtIn.quranRef.startAyah &&
+          remote.quranRef.endAyah === builtIn.quranRef.endAyah)
+          ? builtIn.quranSegments
+          : undefined,
       parts: remote.parts !== undefined ? remote.parts : builtIn.parts,
       source: 'override',
     });

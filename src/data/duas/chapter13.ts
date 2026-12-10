@@ -142,6 +142,11 @@ export const DUAS_CHAPTER_13: DuaItem[] = [
       'প্রতি ফরজ নামাজের পর রাসূলুল্লাহ (সা.) সূরা ইখলাস, সূরা ফালাক ও সূরা নাস পাঠ করার নির্দেশ দিয়েছেন (ফজর ও মাগরিবে ৩ বার করে)।',
     reference: 'সুনানু আবী দাউদ ১৫২৩, তিরমিযী ২৯০৩',
     quranRef: { surahId: 112, startAyah: 1, endAyah: 4 },
+    quranSegments: [
+      { surahId: 112, startAyah: 1, endAyah: 4 },
+      { surahId: 113, startAyah: 1, endAyah: 5 },
+      { surahId: 114, startAyah: 1, endAyah: 6 },
+    ],
   },
   {
     id: 'ch13-fajr-sunnah-fard-tasbih',

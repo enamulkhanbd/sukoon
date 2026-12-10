@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  CheckCircle2,
   Loader2,
   Pause,
   Play,
@@ -7,17 +11,23 @@ import {
   SlidersHorizontal,
   WifiOff,
 } from 'lucide-react';
+import type { DuaItem, QuranRef } from '../data/duas/types';
 import { SURAH_MAP } from '../data/surahs';
 import { useSurahInfo } from '../services/contentCatalog';
 import {
   getRoutineItems,
   getSurahResumeAyah,
+  recordDhikirDelta,
+  recordDuaCompleted,
+  recordDuaPassageAyahs,
+  updateDuaRoutineProgress,
   updateReadingProgress,
   type CachedSurah,
   type NormalizedSurahRoutineItem,
   type Routine,
   type Settings,
 } from '../db/database';
+import { formatQuranSegmentLabel } from '../utils/duaQuran';
 import { useWakeLock } from '../hooks/useWakeLock';
 import {
   formatGoalReachedToast,
@@ -38,8 +48,19 @@ import {
   TopBarIconButton,
 } from './NavigationChrome';
 import { BismillahHeader } from './BismillahHeader';
+import { TasbihCounterSheet } from './TasbihCounterSheet';
 import { Button, Input, SegmentedControl } from './ui';
 import { useToast } from './ToastProvider';
+
+export interface DuaPassageConfig {
+  dua: DuaItem;
+  segments: QuranRef[];
+  segmentIndex: number;
+  targetCount: number;
+  onSelectSegment: (index: number) => void;
+  onOpenFullSurah?: () => void;
+  onFinished: () => void;
+}
 
 interface ReaderViewProps {
   surahId: number;
@@ -47,6 +68,7 @@ interface ReaderViewProps {
   initialPage?: number;
   routine?: Routine;
   routineItemIndex?: number;
+  duaPassage?: DuaPassageConfig;
   settings: Settings;
   onClose: () => void;
   onSelectSurah: (
@@ -64,6 +86,7 @@ export function ReaderView({
   initialPage,
   routine,
   routineItemIndex,
+  duaPassage,
   settings,
   onClose,
   onSelectSurah,
@@ -76,7 +99,7 @@ export function ReaderView({
     [routine]
   );
   const activeRoutineItem = useMemo<NormalizedSurahRoutineItem | null>(() => {
-    if (!routine || routineItems.length === 0) return null;
+    if (duaPassage || !routine || routineItems.length === 0) return null;
     const indexed =
       routineItemIndex !== undefined ? routineItems[routineItemIndex] : undefined;
     if (indexed && indexed.kind === 'surah' && indexed.surahId === surahId) {
@@ -88,7 +111,35 @@ export function ReaderView({
           it.kind === 'surah' && it.surahId === surahId
       ) ?? null
     );
-  }, [routine, routineItems, routineItemIndex, surahId]);
+  }, [duaPassage, routine, routineItems, routineItemIndex, surahId]);
+
+  const activeDuaSegment = useMemo<QuranRef | null>(() => {
+    if (!duaPassage || duaPassage.segments.length === 0) return null;
+    const clampedIdx = Math.min(
+      Math.max(duaPassage.segmentIndex, 0),
+      duaPassage.segments.length - 1
+    );
+    return duaPassage.segments[clampedIdx] ?? null;
+  }, [duaPassage]);
+
+  const activeRange = useMemo<{ startAyah: number; endAyah: number } | null>(() => {
+    if (activeDuaSegment) {
+      return {
+        startAyah: activeDuaSegment.startAyah,
+        endAyah: activeDuaSegment.endAyah,
+      };
+    }
+    if (activeRoutineItem) {
+      return {
+        startAyah: activeRoutineItem.startAyah,
+        endAyah: activeRoutineItem.endAyah,
+      };
+    }
+    return null;
+  }, [activeDuaSegment, activeRoutineItem]);
+
+  const [tasbihCount, setTasbihCount] = useState(0);
+  const [counterSheetOpen, setCounterSheetOpen] = useState(false);
   const [surahData, setSurahData] = useState<CachedSurah | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -164,26 +215,26 @@ export function ReaderView({
 
   const displayedVerses = useMemo(() => {
     if (!surahData) return [];
-    if (!activeRoutineItem) return surahData.verses;
+    if (!activeRange) return surahData.verses;
     return surahData.verses.filter(
       (v) =>
-        v.verse_number >= activeRoutineItem.startAyah &&
-        v.verse_number <= activeRoutineItem.endAyah
+        v.verse_number >= activeRange.startAyah &&
+        v.verse_number <= activeRange.endAyah
     );
-  }, [surahData, activeRoutineItem]);
+  }, [surahData, activeRange]);
 
   // Restore scroll position to initialAyah / initialPage once verses mount + flash target ayah
   useEffect(() => {
     if (loading || !surahData || hasRestoredScrollRef.current) return;
     hasRestoredScrollRef.current = true;
 
-    const startAnchor = activeRoutineItem?.startAyah ?? 1;
+    const startAnchor = activeRange?.startAyah ?? 1;
     const resolvedTargetAyah =
       initialAyah > startAnchor
         ? initialAyah
         : initialPage
           ? (surahData.verses.find((v) => v.page_number === initialPage)
-              ?.verse_number ?? startAnchor)
+            ?.verse_number ?? startAnchor)
           : startAnchor;
 
     if (resolvedTargetAyah > startAnchor) {
@@ -199,7 +250,7 @@ export function ReaderView({
     } else {
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
-  }, [loading, surahData, initialAyah, initialPage, activeRoutineItem?.startAyah]);
+  }, [loading, surahData, initialAyah, initialPage, activeRange?.startAyah]);
 
   // Persist last read & increment today's newly visited ayahs
   const persistAyah = useCallback(
@@ -209,6 +260,21 @@ export function ReaderView({
       if (!visitedAyahsRef.current.has(key)) {
         visitedAyahsRef.current.add(key);
         increment = 1;
+      }
+
+      if (duaPassage) {
+        if (increment > 0) {
+          recordDuaPassageAyahs({
+            duaId: duaPassage.dua.id,
+            delta: increment,
+            routineId: routine?.id,
+            routineItemIndex,
+          }).catch(() => { });
+        }
+        if (explicit) {
+          toast.success(`আয়াত ${toBanglaDigits(ayahNum)} পঠিত হিসেবে চিহ্নিত`);
+        }
+        return;
       }
 
       updateReadingProgress({
@@ -226,7 +292,7 @@ export function ReaderView({
         );
       }
     },
-    [surahId, routine?.id, routineItemIndex, toast]
+    [surahId, duaPassage, routine?.id, routineItemIndex, toast]
   );
 
   // Scroll tracking for Smart Last-Read Memory
@@ -339,8 +405,13 @@ export function ReaderView({
     if (!routine || routineItems.length === 0) return null;
     const indexed =
       routineItemIndex !== undefined ? routineItems[routineItemIndex] : undefined;
-    const idx =
-      indexed && indexed.kind === 'surah' && indexed.surahId === surahId
+    const idx = duaPassage
+      ? indexed && indexed.kind === 'dua' && indexed.duaId === duaPassage.dua.id
+        ? routineItemIndex!
+        : routineItems.findIndex(
+          (it) => it.kind === 'dua' && it.duaId === duaPassage.dua.id
+        )
+      : indexed && indexed.kind === 'surah' && indexed.surahId === surahId
         ? routineItemIndex!
         : routineItems.findIndex(
           (it) => it.kind === 'surah' && it.surahId === surahId
@@ -355,14 +426,14 @@ export function ReaderView({
       nextIndex: idx + 1,
       isLast: idx === routineItems.length - 1,
     };
-  }, [routine, routineItems, routineItemIndex, surahId]);
+  }, [duaPassage, routine, routineItems, routineItemIndex, surahId]);
 
   const handleJumpToAyah = (e: React.FormEvent) => {
     e.preventDefault();
     const num = parseInt(jumpAyahInput.trim(), 10);
     if (!surahData || Number.isNaN(num)) return;
-    const minAyah = activeRoutineItem?.startAyah ?? 1;
-    const maxAyah = activeRoutineItem?.endAyah ?? surahData.totalVerses;
+    const minAyah = activeRange?.startAyah ?? 1;
+    const maxAyah = activeRange?.endAyah ?? surahData.totalVerses;
     const clamped = Math.min(Math.max(num, minAyah), maxAyah);
     const el = document.querySelector(`[data-ayah="${clamped}"]`);
     if (el) {
@@ -423,10 +494,164 @@ export function ReaderView({
     onClose();
   };
 
+  /** Credits any ayahs in the currently displayed dua segment that weren't scrolled past yet. */
+  const flushUnseenDuaSegmentAyahs = useCallback(async () => {
+    if (!duaPassage || displayedVerses.length === 0) return;
+    let unseen = 0;
+    for (const v of displayedVerses) {
+      const key = `${surahId}:${v.verse_number}`;
+      if (!visitedAyahsRef.current.has(key)) {
+        visitedAyahsRef.current.add(key);
+        unseen += 1;
+      }
+    }
+    if (unseen > 0) {
+      await recordDuaPassageAyahs({
+        duaId: duaPassage.dua.id,
+        delta: unseen,
+        routineId: routine?.id,
+        routineItemIndex,
+      });
+    }
+  }, [duaPassage, displayedVerses, surahId, routine?.id, routineItemIndex]);
+
+  const handleDuaSegmentStep = useCallback(
+    async (nextSegIndex: number) => {
+      if (!duaPassage) return;
+      await flushUnseenDuaSegmentAyahs();
+      duaPassage.onSelectSegment(nextSegIndex);
+    },
+    [duaPassage, flushUnseenDuaSegmentAyahs]
+  );
+
+  const handleFinishDuaPassage = useCallback(
+    async (advanceToRoutineIndex?: number) => {
+      if (!duaPassage) return;
+      setCounterSheetOpen(false);
+      if (routine) {
+        await updateDuaRoutineProgress({
+          routineId: routine.id,
+          routineItemIndex,
+          duaId: duaPassage.dua.id,
+          completed: true,
+        });
+        if (advanceToRoutineIndex !== undefined && onAdvanceRoutineItem) {
+          onAdvanceRoutineItem(advanceToRoutineIndex);
+        } else {
+          toast.success(`মাশাআল্লাহ! “${routine.title}” সম্পন্ন হয়েছে`);
+          duaPassage.onFinished();
+        }
+      } else {
+        await flushUnseenDuaSegmentAyahs();
+        await recordDuaCompleted({ duaId: duaPassage.dua.id, delta: 1 });
+        toast.success('সম্পন্ন হয়েছে • তিলাওয়াত ও দুআ যুক্ত হয়েছে');
+        duaPassage.onFinished();
+      }
+    },
+    [
+      duaPassage,
+      routine,
+      routineItemIndex,
+      onAdvanceRoutineItem,
+      flushUnseenDuaSegmentAyahs,
+      toast,
+    ]
+  );
+
+  const handleTasbihIncrement = useCallback(() => {
+    if (!duaPassage) return;
+    setTasbihCount((c) => c + 1);
+    void recordDhikirDelta({
+      duaId: duaPassage.dua.id,
+      delta: 1,
+      routineId: routine?.id,
+      routineItemIndex,
+    });
+  }, [duaPassage, routine?.id, routineItemIndex]);
+
+  const handleTasbihDecrement = useCallback(() => {
+    if (!duaPassage) return;
+    setTasbihCount((c) => {
+      if (c <= 0) return 0;
+      void recordDhikirDelta({
+        duaId: duaPassage.dua.id,
+        delta: -1,
+        routineId: routine?.id,
+        routineItemIndex,
+      });
+      return c - 1;
+    });
+  }, [duaPassage, routine?.id, routineItemIndex]);
+
+  const handleTasbihReset = useCallback(() => {
+    if (!duaPassage) return;
+    setTasbihCount((c) => {
+      if (c > 0) {
+        void recordDhikirDelta({
+          duaId: duaPassage.dua.id,
+          delta: -c,
+          routineId: routine?.id,
+          routineItemIndex,
+        });
+      }
+      return 0;
+    });
+  }, [duaPassage, routine?.id, routineItemIndex]);
+
   if (!meta) return null;
 
   const prevSurah = surahId > 1 ? SURAH_MAP[surahId - 1] : null;
   const nextSurah = surahId < 114 ? SURAH_MAP[surahId + 1] : null;
+  const hasPrevDuaSegment = Boolean(duaPassage && duaPassage.segmentIndex > 0);
+  const hasNextDuaSegment = Boolean(
+    duaPassage && duaPassage.segmentIndex < duaPassage.segments.length - 1
+  );
+  const nextDuaSegment =
+    duaPassage && hasNextDuaSegment
+      ? duaPassage.segments[duaPassage.segmentIndex + 1]
+      : null;
+  const prevDuaSegment =
+    duaPassage && hasPrevDuaSegment
+      ? duaPassage.segments[duaPassage.segmentIndex - 1]
+      : null;
+  const showTasbihPill = Boolean(duaPassage && duaPassage.targetCount > 1);
+  const tasbihDone = Boolean(duaPassage && tasbihCount >= duaPassage.targetCount);
+  const activeSegmentLabel = activeDuaSegment
+    ? formatQuranSegmentLabel(activeDuaSegment)
+    : '';
+  const duaPassageRangeText = activeDuaSegment
+    ? activeDuaSegment.startAyah === activeDuaSegment.endAyah
+      ? `আয়াত ${toBanglaDigits(activeDuaSegment.startAyah)}`
+      : `আয়াত ${toBanglaDigits(activeDuaSegment.startAyah)}–${toBanglaDigits(
+        activeDuaSegment.endAyah
+      )}`
+    : '';
+
+  const tasbihNextAction = duaPassage
+    ? nextDuaSegment
+      ? {
+        label: `পরবর্তী: ${formatQuranSegmentLabel(nextDuaSegment)}`,
+        action: () => {
+          setCounterSheetOpen(false);
+          void handleDuaSegmentStep(duaPassage.segmentIndex + 1);
+        },
+      }
+      : routineNav
+        ? routineNav.nextItem
+          ? {
+            label: `পরবর্তী অংশ: ${formatNormalizedRoutineItemLabel(routineNav.nextItem)}`,
+            action: () => void handleFinishDuaPassage(routineNav.nextIndex),
+          }
+          : {
+            label: 'রুটিন সমাপ্ত করে ফিরুন',
+            action: () => void handleFinishDuaPassage(),
+          }
+        : {
+          label: 'সম্পন্ন করুন',
+          action: () => void handleFinishDuaPassage(),
+        }
+    : null;
+
   const wakeLockSubtitle = !wakeLockSupported
     ? 'এই ব্রাউজারে ওয়েক-লক সমর্থিত নয়'
     : wakeLockActive
@@ -440,7 +665,7 @@ export function ReaderView({
         visible={chromeVisible}
         onBack={onClose}
         backLabel="ফিরুন"
-        title={meta.nameBangla}
+        title={duaPassage ? duaPassage.dua.titleBangla : meta.nameBangla}
         titleBadge={
           routine && routineNav ? (
             <span
@@ -452,9 +677,29 @@ export function ReaderView({
             >
               {toBanglaDigits(routineNav.index + 1)}/{toBanglaDigits(routineNav.total)}
             </span>
+          ) : duaPassage && duaPassage.segments.length > 1 ? (
+            <span
+              className="text-[11px] font-medium px-2 py-0.5 rounded-full shrink-0"
+              style={{
+                backgroundColor: 'var(--accent-soft)',
+                color: 'var(--accent)',
+              }}
+            >
+              অংশ {toBanglaDigits(duaPassage.segmentIndex + 1)}/
+              {toBanglaDigits(duaPassage.segments.length)}
+            </span>
           ) : undefined
         }
-        subtitle={`আয়াত ${toBanglaDigits(activeAyah)}/${toBanglaDigits(meta.versesCount)} • পৃষ্ঠা ${toBanglaDigits(activePage)} • পারা ${toBanglaDigits(activeJuz)}`}
+        subtitle={
+          duaPassage
+            ? `${activeSegmentLabel}${routine && duaPassage.segments.length > 1
+              ? ` • অংশ ${toBanglaDigits(duaPassage.segmentIndex + 1)}/${toBanglaDigits(
+                duaPassage.segments.length
+              )}`
+              : ''
+            }`
+            : `আয়াত ${toBanglaDigits(activeAyah)}/${toBanglaDigits(meta.versesCount)} • পৃষ্ঠা ${toBanglaDigits(activePage)} • পারা ${toBanglaDigits(activeJuz)}`
+        }
         rightActions={
           <TopBarIconButton
             onClick={() => setSettingsOpen(true)}
@@ -476,116 +721,176 @@ export function ReaderView({
           setChromeVisible((v) => !v);
         }}
       >
-        {/* Borderless Tonal Surah Title Header */}
-        <div
-          className="rounded-2xl px-5 py-5 sm:px-6 sm:py-6 mb-7 space-y-3 text-left"
-          style={{ backgroundColor: 'var(--bg-surface)' }}
-        >
-          {routine && (
-            <div>
-              <span
-                className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-full"
-                style={{
-                  backgroundColor: 'var(--accent-soft)',
-                  color: 'var(--accent)',
-                }}
-              >
-                {routine.title}
-              </span>
-            </div>
-          )}
-          <div className="flex items-center justify-start gap-4">
-            <span
-              className="font-surah-names font-surah-names-tight shrink-0 select-none text-[3.25rem] sm:text-[3.75rem]"
-              style={{ color: 'var(--text-primary)' }}
-              aria-hidden="true"
-            >
-              {String(meta.id).padStart(3, '0')}
-            </span>
-            <div className="text-left min-w-0">
+        {/* Borderless Tonal Title Header */}
+        {duaPassage ? (
+          <div
+            className="rounded-2xl px-5 py-5 sm:px-6 sm:py-5 mb-7 space-y-2.5 text-left"
+            style={{ backgroundColor: 'var(--bg-surface)' }}
+          >
+            {(routine || duaPassage.segments.length > 1) && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {routine && (
+                  <span
+                    className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-full"
+                    style={{
+                      backgroundColor: 'var(--accent-soft)',
+                      color: 'var(--accent)',
+                    }}
+                  >
+                    {routine.title}
+                  </span>
+                )}
+                {duaPassage.segments.length > 1 && (
+                  <span
+                    className="inline-flex items-center text-[11px] font-medium px-2.5 py-0.5 rounded-full"
+                    style={{
+                      backgroundColor: 'var(--gold-soft)',
+                      color: 'var(--gold)',
+                    }}
+                  >
+                    অংশ {toBanglaDigits(duaPassage.segmentIndex + 1)}/
+                    {toBanglaDigits(duaPassage.segments.length)}
+                  </span>
+                )}
+              </div>
+            )}
+            <div className="space-y-1">
               <h1
                 className="text-lg sm:text-xl font-semibold leading-snug"
                 style={{ color: 'var(--text-primary)' }}
               >
-                {toBanglaDigits(meta.id)}. সূরা {meta.nameBangla}
+                {duaPassage.dua.titleBangla}
               </h1>
               <p
-                className="text-sm font-medium leading-snug"
-                style={{ color: 'var(--text-secondary)' }}
-              >
-                {meta.meaningBangla}
-              </p>
-            </div>
-          </div>
-          {surahInfo?.descriptionBangla && (
-            <p
-              className="text-[13px] sm:text-sm leading-relaxed"
-              style={{ color: 'var(--text-secondary)' }}
-            >
-              {surahInfo.descriptionBangla}
-            </p>
-          )}
-          {surahInfo?.fazilatBangla && (
-            <div
-              className="rounded-xl px-3.5 py-2.5 text-left space-y-1 border"
-              style={{
-                backgroundColor: 'var(--bg-elevated)',
-                borderColor: 'var(--border-subtle)',
-              }}
-            >
-              <p
-                className="text-[11px] font-semibold"
+                className="text-sm font-medium leading-snug tabular-nums"
                 style={{ color: 'var(--accent)' }}
               >
-                ফযীলত
+                {activeSegmentLabel}
+                {duaPassage.targetCount > 1
+                  ? ` • ${toBanglaDigits(duaPassage.targetCount)} বার`
+                  : ''}
               </p>
+            </div>
+            {duaPassage.dua.occasionNote && (
               <p
-                className="text-sm sm:text-xs leading-relaxed"
+                className="text-xs leading-relaxed"
                 style={{ color: 'var(--text-secondary)' }}
               >
-                {surahInfo.fazilatBangla}
+                {duaPassage.dua.occasionNote}
               </p>
-              {surahInfo.fazilatRef && (
-                <p
-                  className="text-xs sm:text-[11px]"
-                  style={{ color: 'var(--text-muted)' }}
-                >
-                  — {surahInfo.fazilatRef}
-                </p>
-              )}
-            </div>
-          )}
-          {surahInfo && surahInfo.occasionTags.length > 0 && (
-            <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-1.5">
-              {surahInfo.occasionTags.map((tag) => (
+            )}
+          </div>
+        ) : (
+          <div
+            className="rounded-2xl px-5 py-5 sm:px-6 sm:py-6 mb-7 space-y-3 text-left"
+            style={{ backgroundColor: 'var(--bg-surface)' }}
+          >
+            {routine && (
+              <div>
                 <span
-                  key={tag}
-                  className="px-3 py-1 sm:px-2.5 sm:py-0.5 rounded-full text-xs sm:text-[11px] font-medium"
+                  className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-full"
                   style={{
                     backgroundColor: 'var(--accent-soft)',
                     color: 'var(--accent)',
                   }}
                 >
-                  {tag}
+                  {routine.title}
                 </span>
-              ))}
+              </div>
+            )}
+            <div className="flex items-center justify-start gap-4">
+              <span
+                className="font-surah-names font-surah-names-tight shrink-0 select-none text-[3.25rem] sm:text-[3.75rem]"
+                style={{ color: 'var(--text-primary)' }}
+                aria-hidden="true"
+              >
+                {String(meta.id).padStart(3, '0')}
+              </span>
+              <div className="text-left min-w-0">
+                <h1
+                  className="text-lg sm:text-xl font-semibold leading-snug"
+                  style={{ color: 'var(--text-primary)' }}
+                >
+                  {toBanglaDigits(meta.id)}. সূরা {meta.nameBangla}
+                </h1>
+                <p
+                  className="text-sm font-medium leading-snug"
+                  style={{ color: 'var(--text-secondary)' }}
+                >
+                  {meta.meaningBangla}
+                </p>
+              </div>
             </div>
-          )}
-          <div
-            className="text-[13px] sm:text-xs leading-relaxed tabular-nums"
-            style={{ color: 'var(--text-muted)' }}
-          >
-            {meta.revelationPlace === 'makkah' ? 'মক্কায় অবতীর্ণ' : 'মদীনায় অবতীর্ণ'} •{' '}
-            {activeRoutineItem &&
-              (activeRoutineItem.startAyah > 1 ||
-                activeRoutineItem.endAyah < meta.versesCount)
-              ? `আয়াত ${toBanglaDigits(activeRoutineItem.startAyah)}–${toBanglaDigits(
-                activeRoutineItem.endAyah
-              )} (${toBanglaDigits(meta.versesCount)} আয়াত)`
-              : `${toBanglaDigits(meta.versesCount)} আয়াত`}{' '}
-            • পৃষ্ঠা {toBanglaDigits(meta.pages[0])}–{toBanglaDigits(meta.pages[1])}
+            {surahInfo?.descriptionBangla && (
+              <p
+                className="text-[13px] sm:text-sm leading-relaxed"
+                style={{ color: 'var(--text-secondary)' }}
+              >
+                {surahInfo.descriptionBangla}
+              </p>
+            )}
+            {surahInfo?.fazilatBangla && (
+              <div
+                className="rounded-xl px-3.5 py-2.5 text-left space-y-1 border"
+                style={{
+                  backgroundColor: 'var(--bg-elevated)',
+                  borderColor: 'var(--border-subtle)',
+                }}
+              >
+                <p
+                  className="text-[11px] font-semibold"
+                  style={{ color: 'var(--accent)' }}
+                >
+                  ফযীলত
+                </p>
+                <p
+                  className="text-sm sm:text-xs leading-relaxed"
+                  style={{ color: 'var(--text-secondary)' }}
+                >
+                  {surahInfo.fazilatBangla}
+                </p>
+                {surahInfo.fazilatRef && (
+                  <p
+                    className="text-xs sm:text-[11px]"
+                    style={{ color: 'var(--text-muted)' }}
+                  >
+                    — {surahInfo.fazilatRef}
+                  </p>
+                )}
+              </div>
+            )}
+            {surahInfo && surahInfo.occasionTags.length > 0 && (
+              <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-1.5">
+                {surahInfo.occasionTags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="px-3 py-1 sm:px-2.5 sm:py-0.5 rounded-full text-xs sm:text-[11px] font-medium"
+                    style={{
+                      backgroundColor: 'var(--accent-soft)',
+                      color: 'var(--accent)',
+                    }}
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            )}
+            <div
+              className="text-[13px] sm:text-xs leading-relaxed tabular-nums"
+              style={{ color: 'var(--text-muted)' }}
+            >
+              {meta.revelationPlace === 'makkah' ? 'মক্কায় অবতীর্ণ' : 'মদীনায় অবতীর্ণ'} •{' '}
+              {activeRoutineItem &&
+                (activeRoutineItem.startAyah > 1 ||
+                  activeRoutineItem.endAyah < meta.versesCount)
+                ? `আয়াত ${toBanglaDigits(activeRoutineItem.startAyah)}–${toBanglaDigits(
+                  activeRoutineItem.endAyah
+                )} (${toBanglaDigits(meta.versesCount)} আয়াত)`
+                : `${toBanglaDigits(meta.versesCount)} আয়াত`}{' '}
+              • পৃষ্ঠা {toBanglaDigits(meta.pages[0])}–{toBanglaDigits(meta.pages[1])}
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Loading / Error / Verses */}
         {loading ? (
@@ -622,7 +927,7 @@ export function ReaderView({
           <>
             {/* Bismillah Header (all Surahs except Al-Fatihah #1 and At-Tawbah #9, and only when starting from Ayah 1) */}
             {meta.bismillahPre &&
-              (!activeRoutineItem || activeRoutineItem.startAyah === 1) && (
+              (!activeRange || activeRange.startAyah === 1) && (
                 <BismillahHeader />
               )}
 
@@ -660,11 +965,10 @@ export function ReaderView({
                       data-ayah={verse.verse_number}
                       data-page={verse.page_number}
                       data-juz={verse.juz_number}
-                      className={`rounded-md transition-colors duration-300 py-0.5${
-                        flashedAyah === verse.verse_number
+                      className={`rounded-md transition-colors duration-300 py-0.5${flashedAyah === verse.verse_number
                           ? ' sukoon-ayah-flash'
                           : ''
-                      }`}
+                        }`}
                       style={{
                         backgroundColor: isActive
                           ? 'var(--ayah-highlight)'
@@ -714,18 +1018,131 @@ export function ReaderView({
                 صَدَقَ اللّٰهُ الْعَظِیْمُ
               </div>
               <p className="text-sm sm:text-xs" style={{ color: 'var(--text-secondary)' }}>
-                {activeRoutineItem &&
-                  (activeRoutineItem.startAyah > 1 ||
-                    activeRoutineItem.endAyah < meta.versesCount)
-                  ? `সূরা ${meta.nameBangla} (আয়াত ${toBanglaDigits(
-                    activeRoutineItem.startAyah
-                  )}–${toBanglaDigits(activeRoutineItem.endAyah)}) সমাপ্ত হয়েছে`
-                  : `সূরা ${meta.nameBangla} সমাপ্ত হয়েছে (${toBanglaDigits(
-                    meta.versesCount
-                  )} আয়াত)`}
+                {duaPassage
+                  ? activeDuaSegment &&
+                    (activeDuaSegment.startAyah > 1 ||
+                      activeDuaSegment.endAyah < meta.versesCount)
+                    ? `সূরা ${meta.nameBangla} (${duaPassageRangeText}) সমাপ্ত হয়েছে`
+                    : `সূরা ${meta.nameBangla} সমাপ্ত হয়েছে (${toBanglaDigits(
+                      meta.versesCount
+                    )} আয়াত)`
+                  : activeRoutineItem &&
+                    (activeRoutineItem.startAyah > 1 ||
+                      activeRoutineItem.endAyah < meta.versesCount)
+                    ? `সূরা ${meta.nameBangla} (আয়াত ${toBanglaDigits(
+                      activeRoutineItem.startAyah
+                    )}–${toBanglaDigits(activeRoutineItem.endAyah)}) সমাপ্ত হয়েছে`
+                    : `সূরা ${meta.nameBangla} সমাপ্ত হয়েছে (${toBanglaDigits(
+                      meta.versesCount
+                    )} আয়াত)`}
               </p>
 
-              {routineNav ? (
+              {duaPassage ? (
+                <div className="space-y-3 pt-1">
+                  {nextDuaSegment ? (
+                    <div className="space-y-2">
+                      <Button
+                        type="button"
+                        variant="primary"
+                        fullWidth
+                        onClick={() =>
+                          void handleDuaSegmentStep(duaPassage.segmentIndex + 1)
+                        }
+                      >
+                        <span>পরবর্তী: {formatQuranSegmentLabel(nextDuaSegment)}</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </Button>
+                      {prevDuaSegment && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void handleDuaSegmentStep(duaPassage.segmentIndex - 1)
+                          }
+                          className="inline-flex items-center justify-center gap-1.5 text-xs font-medium py-1.5 px-3 rounded-full cursor-pointer"
+                          style={{ color: 'var(--text-secondary)' }}
+                        >
+                          <ArrowLeft className="w-3.5 h-3.5" />
+                          <span>পূর্ববর্তী: {formatQuranSegmentLabel(prevDuaSegment)}</span>
+                        </button>
+                      )}
+                    </div>
+                  ) : routineNav ? (
+                    <>
+                      {prevDuaSegment && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void handleDuaSegmentStep(duaPassage.segmentIndex - 1)
+                          }
+                          className="inline-flex items-center justify-center gap-1.5 text-xs font-medium py-1.5 px-3 rounded-full cursor-pointer"
+                          style={{ color: 'var(--text-secondary)' }}
+                        >
+                          <ArrowLeft className="w-3.5 h-3.5" />
+                          <span>পূর্ববর্তী: {formatQuranSegmentLabel(prevDuaSegment)}</span>
+                        </button>
+                      )}
+                      <ReaderRoutinePager
+                        routineTitle={routine?.title}
+                        hasPrev={routineNav.index > 0 && Boolean(onAdvanceRoutineItem)}
+                        onPrev={() => onAdvanceRoutineItem?.(routineNav.index - 1)}
+                        nextLabel={
+                          routineNav.nextItem
+                            ? formatNormalizedRoutineItemLabel(routineNav.nextItem)
+                            : null
+                        }
+                        onNext={
+                          routineNav.nextItem
+                            ? () => void handleFinishDuaPassage(routineNav.nextIndex)
+                            : undefined
+                        }
+                        onComplete={() => void handleFinishDuaPassage()}
+                      />
+                    </>
+                  ) : (
+                    <div className="space-y-2">
+                      <Button
+                        type="button"
+                        variant="primary"
+                        fullWidth
+                        onClick={() => void handleFinishDuaPassage()}
+                      >
+                        <CheckCircle2 className="w-4 h-4" />
+                        <span>সম্পন্ন</span>
+                      </Button>
+                      {prevDuaSegment && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void handleDuaSegmentStep(duaPassage.segmentIndex - 1)
+                          }
+                          className="inline-flex items-center justify-center gap-1.5 text-xs font-medium py-1.5 px-3 rounded-full cursor-pointer"
+                          style={{ color: 'var(--text-secondary)' }}
+                        >
+                          <ArrowLeft className="w-3.5 h-3.5" />
+                          <span>পূর্ববর্তী: {formatQuranSegmentLabel(prevDuaSegment)}</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  {!routine && duaPassage.onOpenFullSurah && (
+                    <div
+                      className="pt-3 border-t"
+                      style={{ borderColor: 'var(--border-subtle)' }}
+                    >
+                      <button
+                        type="button"
+                        onClick={duaPassage.onOpenFullSurah}
+                        className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold py-1.5 px-3 cursor-pointer"
+                        style={{ color: 'var(--accent)' }}
+                      >
+                        <BookOpen className="w-3.5 h-3.5" />
+                        <span>পূর্ণ সূরা পড়ুন</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ) : routineNav ? (
                 <ReaderRoutinePager
                   routineTitle={routine?.title}
                   hasPrev={routineNav.index > 0 && Boolean(onAdvanceRoutineItem)}
@@ -788,6 +1205,31 @@ export function ReaderView({
         ) : null}
       </main>
 
+      {/* Floating Tasbih Counter Pill for Repeated Quranic Duas */}
+      {showTasbihPill && !loading && !error && !counterSheetOpen && duaPassage && (
+        <div className="fixed bottom-5 left-4 z-30 flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setCounterSheetOpen(true)}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full sukoon-glass-pill text-xs font-semibold tabular-nums cursor-pointer outline-none transition-transform active:scale-95"
+            style={{
+              color: tasbihDone ? 'var(--accent)' : 'var(--text-primary)',
+            }}
+          >
+            {tasbihDone && (
+              <CheckCircle2
+                className="w-3.5 h-3.5 shrink-0"
+                style={{ color: 'var(--accent)' }}
+              />
+            )}
+            <span>
+              জিকির {toBanglaDigits(tasbihCount)}/
+              {toBanglaDigits(duaPassage.targetCount)}
+            </span>
+          </button>
+        </div>
+      )}
+
       {/* Floating Auto-Scroll Controller Pill */}
       {settings.autoScrollSpeed > 0 &&
         !loading &&
@@ -849,16 +1291,16 @@ export function ReaderView({
         {surahData && (
           <form onSubmit={handleJumpToAyah} className="space-y-2">
             <label className="block text-sm sm:text-xs font-medium">
-              নির্দিষ্ট আয়াতে যান ({toBanglaDigits(activeRoutineItem?.startAyah ?? 1)} –{' '}
-              {toBanglaDigits(activeRoutineItem?.endAyah ?? surahData.totalVerses)})
+              নির্দিষ্ট আয়াতে যান ({toBanglaDigits(activeRange?.startAyah ?? 1)} –{' '}
+              {toBanglaDigits(activeRange?.endAyah ?? surahData.totalVerses)})
             </label>
             <div className="flex gap-2">
               <Input
                 type="number"
                 size="sm"
                 shape="compact"
-                min={activeRoutineItem?.startAyah ?? 1}
-                max={activeRoutineItem?.endAyah ?? surahData.totalVerses}
+                min={activeRange?.startAyah ?? 1}
+                max={activeRange?.endAyah ?? surahData.totalVerses}
                 value={jumpAyahInput}
                 onChange={(e) => setJumpAyahInput(e.target.value)}
                 placeholder={`আয়াত নম্বর (বর্তমান: ${toBanglaDigits(activeAyah)})`}
@@ -871,6 +1313,21 @@ export function ReaderView({
           </form>
         )}
       </ReaderQuickSettingsSheet>
+
+      {showTasbihPill && duaPassage && (
+        <TasbihCounterSheet
+          open={counterSheetOpen}
+          onClose={() => setCounterSheetOpen(false)}
+          title={duaPassage.dua.titleBangla}
+          count={tasbihCount}
+          target={duaPassage.targetCount}
+          onIncrement={handleTasbihIncrement}
+          onDecrement={handleTasbihDecrement}
+          onReset={handleTasbihReset}
+          nextActionLabel={tasbihNextAction?.label ?? null}
+          onNextAction={tasbihNextAction?.action}
+        />
+      )}
     </div>
   );
 }

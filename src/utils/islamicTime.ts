@@ -186,6 +186,21 @@ export function getIslamicDayKeyForInstant(
   return formatDateKey(islamicDate);
 }
 
+/** Islamic (Maghrib-to-Maghrib) weekday for an instant: 0 = Sun ... 5 = Fri ... 6 = Sat. */
+export function getIslamicWeekdayForInstant(
+  instant: Date,
+  location: FastingLocation = DEFAULT_FASTING_LOCATION,
+  method: FastingCalculationMethod = 'karachi'
+): number {
+  const { islamicDate } = resolveIslamicCalendarDate(
+    instant,
+    location,
+    method,
+    location.timeZone
+  );
+  return islamicDate.getDay();
+}
+
 export function resolveIslamicDayContext(
   now: Date = getCurrentNow(),
   location: FastingLocation = DEFAULT_FASTING_LOCATION,
@@ -411,5 +426,166 @@ export function getActiveForbiddenPrayerWindow(
     }
   }
 
+  return null;
+}
+
+export const WAQT_TITLES_BN: Record<WaqtId, string> = {
+  fajr: 'ফজর',
+  dhuhr: 'যোহর',
+  asr: 'আসর',
+  maghrib: 'মাগরিব',
+  isha: 'এশা',
+};
+
+export interface PrayerCardRange {
+  id: WaqtId;
+  titleBn: string;
+  start: Date;
+  end: Date;
+  startFormatted: string;
+  endFormatted: string;
+  progressPercent: number;
+}
+
+export interface PrayerCardState {
+  /** Active prayer window, or null between sunrise and Dhuhr (no obligatory window). */
+  current: PrayerCardRange | null;
+  next: { id: WaqtId; titleBn: string; start: Date };
+  /** Moment the live countdown runs to (current window end, or next waqt start in the gap). */
+  countdownTarget: Date;
+  remainingMs: number;
+  /** Short caption for the countdown, e.g. "আসর শুরু হতে" / "সূর্যোদয় পর্যন্ত". */
+  countdownCaptionBn: string;
+}
+
+/**
+ * Strict prayer-window state for the Prayer Times card:
+ * Fajr = fajr→sunrise, (gap sunrise→dhuhr), Dhuhr = dhuhr→asr, Asr = asr→maghrib,
+ * Maghrib = maghrib→isha, Isha = isha→next day's fajr.
+ */
+export function resolvePrayerCardState(
+  now: Date,
+  yesterday: DailyWaqtTimes,
+  today: DailyWaqtTimes,
+  tomorrow: DailyWaqtTimes,
+  timeFormat: '12h' | '24h' = '12h',
+  timeZone?: string
+): PrayerCardState {
+  const nowMs = now.getTime();
+
+  const range = (id: WaqtId, start: Date, end: Date): PrayerCardRange => {
+    const total = Math.max(1, end.getTime() - start.getTime());
+    const elapsed = Math.max(0, nowMs - start.getTime());
+    return {
+      id,
+      titleBn: WAQT_TITLES_BN[id],
+      start,
+      end,
+      startFormatted: formatPrayerTimeBn(start, timeFormat, timeZone),
+      endFormatted: formatPrayerTimeBn(end, timeFormat, timeZone),
+      progressPercent: Math.min(100, Math.round((elapsed / total) * 100)),
+    };
+  };
+  const nextOf = (id: WaqtId, start: Date) => ({
+    id,
+    titleBn: WAQT_TITLES_BN[id],
+    start,
+  });
+
+  let current: PrayerCardRange | null;
+  let next: PrayerCardState['next'];
+  let captionBn: string;
+
+  if (nowMs < today.fajr.getTime()) {
+    current = range('isha', yesterday.isha, today.fajr);
+    next = nextOf('fajr', today.fajr);
+    captionBn = 'ফজর শুরু হতে';
+  } else if (nowMs < today.sunrise.getTime()) {
+    current = range('fajr', today.fajr, today.sunrise);
+    next = nextOf('dhuhr', today.dhuhr);
+    captionBn = 'সূর্যোদয় পর্যন্ত';
+  } else if (nowMs < today.dhuhr.getTime()) {
+    current = null;
+    next = nextOf('dhuhr', today.dhuhr);
+    captionBn = 'যোহর শুরু হতে';
+  } else if (nowMs < today.asr.getTime()) {
+    current = range('dhuhr', today.dhuhr, today.asr);
+    next = nextOf('asr', today.asr);
+    captionBn = 'আসর শুরু হতে';
+  } else if (nowMs < today.maghrib.getTime()) {
+    current = range('asr', today.asr, today.maghrib);
+    next = nextOf('maghrib', today.maghrib);
+    captionBn = 'মাগরিব শুরু হতে';
+  } else if (nowMs < today.isha.getTime()) {
+    current = range('maghrib', today.maghrib, today.isha);
+    next = nextOf('isha', today.isha);
+    captionBn = 'এশা শুরু হতে';
+  } else {
+    current = range('isha', today.isha, tomorrow.fajr);
+    next = nextOf('fajr', tomorrow.fajr);
+    captionBn = 'ফজর শুরু হতে';
+  }
+
+  const countdownTarget = current ? current.end : next.start;
+  return {
+    current,
+    next,
+    countdownTarget,
+    remainingMs: Math.max(0, countdownTarget.getTime() - nowMs),
+    countdownCaptionBn: captionBn,
+  };
+}
+
+export interface NextForbiddenPrayerInfo {
+  window: ForbiddenPrayerWindow;
+  isActive: boolean;
+  /** Time to window end when active, otherwise time to window start. */
+  remainingMs: number;
+  /** Elapsed share of the window while active, otherwise 0. */
+  progressPercent: number;
+  /** True when the upcoming window belongs to tomorrow (after today's sunset window). */
+  isTomorrow: boolean;
+}
+
+/**
+ * Returns the active forbidden window, or the next upcoming one
+ * (rolling over to tomorrow's sunrise window after today's sunset window ends).
+ */
+export function getNextForbiddenPrayerWindow(
+  now: Date,
+  today: DailyWaqtTimes,
+  tomorrow: DailyWaqtTimes,
+  timeFormat: '12h' | '24h' = '12h',
+  timeZone?: string
+): NextForbiddenPrayerInfo | null {
+  const nowMs = now.getTime();
+  const todayWindows = getDailyForbiddenPrayerWindows(today, timeFormat, timeZone);
+  const tomorrowWindows = getDailyForbiddenPrayerWindows(
+    tomorrow,
+    timeFormat,
+    timeZone
+  );
+  const candidates = [
+    ...todayWindows.map((window) => ({ window, isTomorrow: false })),
+    ...tomorrowWindows.map((window) => ({ window, isTomorrow: true })),
+  ];
+
+  for (const { window, isTomorrow } of candidates) {
+    const startMs = window.start.getTime();
+    const endMs = window.end.getTime();
+    if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) continue;
+    if (nowMs >= endMs) continue;
+    const isActive = nowMs >= startMs;
+    const total = Math.max(1, endMs - startMs);
+    return {
+      window,
+      isActive,
+      remainingMs: Math.max(0, (isActive ? endMs : startMs) - nowMs),
+      progressPercent: isActive
+        ? Math.min(100, Math.round(((nowMs - startMs) / total) * 100))
+        : 0,
+      isTomorrow,
+    };
+  }
   return null;
 }

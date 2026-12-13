@@ -6,9 +6,10 @@ import {
   type CachedVerse,
 } from '../db/database';
 
-const QURAN_API_BASE = 'https://api.quran.com/api/v4';
+const QURAN_API_BASE = 'https://api.qurancdn.com/api/qdc';
+const QURAN_COM_MUSHAF_ID = 1; // Quran.com standard King Fahd V2 604-page Mushaf
 const REQUEST_TIMEOUT_MS = 20000;
-const INDOPAK_SCRIPT_VERSION = 2;
+const INDOPAK_SCRIPT_VERSION = 3; // v3: synced to Quran.com QDC mushaf=1 (v2_page) boundaries
 export const TOTAL_QURAN_PAGES = 604;
 
 export interface PageVerse extends CachedVerse {
@@ -108,7 +109,7 @@ async function fetchSurahFromNetwork(
   let hasMore = true;
 
   while (hasMore) {
-    const url = `${QURAN_API_BASE}/verses/by_chapter/${surahId}?fields=text_indopak_nastaleeq,text_indopak,page_number,juz_number&per_page=300&page=${page}`;
+    const url = `${QURAN_API_BASE}/verses/by_chapter/${surahId}?mushaf=${QURAN_COM_MUSHAF_ID}&fields=text_indopak_nastaleeq,text_indopak,page_number,juz_number&per_page=300&page=${page}`;
     const res = await fetchWithTimeout(url, signal);
     if (!res.ok) {
       throw new Error(`কুরআন এপিআই ত্রুটি (${res.status})`);
@@ -377,7 +378,7 @@ async function fetchPageFromQuranComNetwork(
     let hasMore = true;
 
     while (hasMore) {
-      const url = `${QURAN_API_BASE}/verses/by_page/${pageNumber}?fields=text_indopak_nastaleeq,text_indopak,page_number,juz_number,verse_key&per_page=50&page=${apiPage}`;
+      const url = `${QURAN_API_BASE}/verses/by_page/${pageNumber}?mushaf=${QURAN_COM_MUSHAF_ID}&fields=text_indopak_nastaleeq,text_indopak,page_number,juz_number,verse_key&per_page=50&page=${apiPage}`;
       const res = await fetchWithTimeout(url, signal);
       if (!res.ok) {
         throw new Error(`কুরআন এপিআই ত্রুটি (${res.status})`);

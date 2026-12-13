@@ -1128,7 +1128,7 @@ export const SURAHS: SurahMeta[] = [
     "bismillahPre": true,
     "pages": [
       585,
-      585
+      586
     ]
   },
   {
@@ -1184,7 +1184,7 @@ export const SURAHS: SurahMeta[] = [
     "bismillahPre": true,
     "pages": [
       589,
-      589
+      590
     ]
   },
   {
@@ -1240,7 +1240,7 @@ export const SURAHS: SurahMeta[] = [
     "bismillahPre": true,
     "pages": [
       592,
-      592
+      593
     ]
   },
   {
@@ -1268,7 +1268,7 @@ export const SURAHS: SurahMeta[] = [
     "bismillahPre": true,
     "pages": [
       594,
-      594
+      595
     ]
   },
   {
@@ -1324,7 +1324,7 @@ export const SURAHS: SurahMeta[] = [
     "bismillahPre": true,
     "pages": [
       596,
-      596
+      597
     ]
   },
   {
@@ -1352,7 +1352,7 @@ export const SURAHS: SurahMeta[] = [
     "bismillahPre": true,
     "pages": [
       597,
-      597
+      598
     ]
   },
   {

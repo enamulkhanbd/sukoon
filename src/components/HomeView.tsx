@@ -17,6 +17,7 @@ import { SURAH_MAP } from '../data/surahs';
 import { getDailyTazkiyahPair } from '../data/tazkiyahGuide';
 import type { AsmaTabRoute, TazkiyahTabRoute } from '../router';
 import {
+  computeRoutineProgressMetrics,
   db,
   getCompletedItemIndexes,
   getRoutineItems,
@@ -237,8 +238,18 @@ export function HomeView({
   const renderRoutineRow = (routine: Routine) => {
     const prog = progressMap.get(routine.id);
     const items = getRoutineItems(routine);
-    const completedItemsCount = getCompletedItemIndexes(routine, prog).length;
-    const percentage = prog?.percentage ?? 0;
+    const completedIndexes = getCompletedItemIndexes(routine, prog);
+    const completedItemsCount = completedIndexes.length;
+    const partialSurah =
+      prog?.lastReadItemIndex !== undefined &&
+      prog.lastReadAyah !== undefined &&
+      !completedIndexes.includes(prog.lastReadItemIndex)
+        ? { itemIndex: prog.lastReadItemIndex, ayahNumber: prog.lastReadAyah }
+        : undefined;
+    const percentage = prog
+      ? computeRoutineProgressMetrics(routine, completedIndexes, partialSurah)
+          .percentage
+      : 0;
     const isCompleted = percentage >= 100;
 
     const ringRadius = 11;

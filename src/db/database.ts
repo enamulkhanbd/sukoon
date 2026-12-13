@@ -1451,6 +1451,7 @@ export function computeRoutineProgressMetrics(
   const completedSet = new Set(completedIndexes);
   let totalUnits = 0;
   let completedUnits = 0;
+  let completedFraction = 0;
 
   for (let i = 0; i < items.length; i++) {
     const item = items[i];
@@ -1458,6 +1459,7 @@ export function computeRoutineProgressMetrics(
     totalUnits += span;
     if (completedSet.has(i)) {
       completedUnits += span;
+      completedFraction += 1;
     } else if (
       partialSurah &&
       partialSurah.itemIndex === i &&
@@ -1468,13 +1470,23 @@ export function computeRoutineProgressMetrics(
         span
       );
       completedUnits += within;
+      if (span > 0) {
+        completedFraction += Math.min(within / span, 0.99);
+      }
     }
   }
 
-  const percentage =
-    totalUnits > 0
-      ? Math.min(100, Math.round((completedUnits / totalUnits) * 100))
-      : 0;
+  let percentage = 0;
+  if (items.length > 0) {
+    if (completedSet.size >= items.length) {
+      percentage = 100;
+    } else {
+      percentage = Math.min(
+        99,
+        Math.round((completedFraction / items.length) * 100)
+      );
+    }
+  }
 
   return { completedUnits, totalUnits, percentage };
 }

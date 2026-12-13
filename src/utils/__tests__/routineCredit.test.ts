@@ -85,7 +85,7 @@ describe('selectRoutineCreditTargets', () => {
     expect(targets).toEqual([{ routineId: 'jummah', itemIndex: 0 }]);
   });
 
-  it('credits a manual routine only when opened explicitly', () => {
+  it('credits ONLY the explicitly opened routine and never leaks to other routines today', () => {
     const targets = selectRoutineCreditTargets({
       routines,
       surahId: MULK,
@@ -94,11 +94,7 @@ describe('selectRoutineCreditTargets', () => {
       explicitRoutineId: 'manual',
       explicitItemIndex: 0,
     });
-    expect(targets.map((t) => t.routineId)).toEqual([
-      'daily-night',
-      'sunday-mulk',
-      'manual',
-    ]);
+    expect(targets).toEqual([{ routineId: 'manual', itemIndex: 0 }]);
   });
 
   it('ignores auto-credit when the ayah is outside the item range', () => {

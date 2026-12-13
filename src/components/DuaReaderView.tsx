@@ -21,13 +21,13 @@ import {
 import {
   db,
   getRoutineItems,
-  getTodayDateKey,
   recordDhikirDelta,
   recordDuaCompleted,
   updateDuaRoutineProgress,
   type Routine,
   type Settings,
 } from '../db/database';
+import { useIslamicClock } from '../hooks/useIslamicClock';
 import { useWakeLock } from '../hooks/useWakeLock';
 import {
   formatNormalizedRoutineItemLabel,
@@ -104,9 +104,10 @@ export function DuaReaderView({
   });
   const partRefs = useRef<Record<string, HTMLElement | null>>({});
 
+  const clock = useIslamicClock(settings);
   const todayHistory = useLiveQuery(
-    () => db.readingHistory.get(getTodayDateKey()),
-    [dua.id]
+    () => db.readingHistory.get(clock.islamicDayKey),
+    [dua.id, clock.islamicDayKey]
   );
   const standaloneReadCountToday =
     todayHistory?.duaCounts?.[dua.id] ??

@@ -363,7 +363,7 @@ export function HomeView({
         {/* Date, Sehri & Iftar Card Outside Header */}
         <FastingCard
           now={now}
-          gregorianDateLabel={`${DAY_NAMES_BN[todayIndex]}, ${todayFormatted}`}
+          gregorianDateLabel={`${DAY_NAMES_BN[clock.gregorianDate.getDay()]}, ${todayFormatted}`}
           location={fastingLocation}
           method={fastingMethod}
           timeFormat={fastingTimeFormat}

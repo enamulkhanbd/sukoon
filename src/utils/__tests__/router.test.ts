@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { buildPath, hidesBottomNav, parseRoute } from '../../router';
+import { buildPath, hidesBottomNav, isReaderRoute, parseRoute } from '../../router';
 import { setCatalogRemoteData } from '../../services/catalogSnapshot';
 import { setCustomDuasSnapshot } from '../../services/customDuaSnapshot';
 
@@ -160,5 +160,15 @@ describe('router profile & legacy URL handling', () => {
         segment: 1,
       })
     ).toBe('/routines/r-1/read/2?seg=2');
+  });
+
+  it('parses and builds /page/:pageNumber for valid Quran.com pages (1–604) and hides BottomNav', () => {
+    expect(parseRoute('/page/1', '')).toEqual({ type: 'page', pageNumber: 1 });
+    expect(parseRoute('/page/604', '')).toEqual({ type: 'page', pageNumber: 604 });
+    expect(parseRoute('/page/0', '')).toEqual({ type: 'tab', tab: 'surahs' });
+    expect(parseRoute('/page/605', '')).toEqual({ type: 'tab', tab: 'surahs' });
+    expect(buildPath({ type: 'page', pageNumber: 106 })).toBe('/page/106');
+    expect(isReaderRoute({ type: 'page', pageNumber: 106 })).toBe(true);
+    expect(hidesBottomNav({ type: 'page', pageNumber: 106 })).toBe(true);
   });
 });

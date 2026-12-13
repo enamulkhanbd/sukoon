@@ -9,6 +9,7 @@ import { DuasView } from './components/DuasView';
 import { FastingScheduleView } from './components/FastingScheduleView';
 import { GlobalSearchOverlay } from './components/GlobalSearchOverlay';
 import { HomeView } from './components/HomeView';
+import { PageReaderView } from './components/PageReaderView';
 import { ProfileView, type ProfileSection } from './components/ProfileView';
 import { PwaInstallPrompt } from './components/PwaInstallPrompt';
 import { QazaView } from './components/QazaView';
@@ -630,6 +631,13 @@ export function App() {
     [navigate]
   );
 
+  const handleOpenPage = useCallback(
+    (pageNumber: number) => {
+      navigate({ type: 'page', pageNumber });
+    },
+    [navigate]
+  );
+
   const handleOpenDua = useCallback(
     (dua: DuaItem) => {
       navigate({ type: 'dua', duaId: dua.id });
@@ -860,6 +868,7 @@ export function App() {
         waqtLabel={`${clock.waqtSuggestion.contextLabelBn} • ${clock.waqtSuggestion.hintBn}`}
         onClose={() => setSearchOpen(false)}
         onOpenSurah={handleOpenSurah}
+        onOpenPage={handleOpenPage}
         onOpenDua={handleOpenDua}
         onOpenDuaChapter={(chapterId) =>
           navigate({ type: 'tab', tab: 'duas', duaChapterId: chapterId })
@@ -962,6 +971,27 @@ export function App() {
         </>
       );
     }
+  }
+
+  if (route.type === 'page') {
+    return (
+      <>
+        <PageReaderView
+          key={`page-${route.pageNumber}`}
+          pageNumber={route.pageNumber}
+          settings={settings}
+          onClose={closeReader}
+          onSelectPage={(pageNumber) =>
+            navigate({ type: 'page', pageNumber }, { replace: true })
+          }
+          onOpenSurah={(surahId, initialAyah = 1) =>
+            navigate({ type: 'surah', surahId, initialAyah })
+          }
+          onUpdateSettings={handleUpdateSettings}
+        />
+        {globalOverlays}
+      </>
+    );
   }
 
   if (route.type === 'surah') {
@@ -1269,6 +1299,7 @@ export function App() {
           menuOpen={menuOpen}
           onOpenMenu={() => setMenuOpen(true)}
           onOpenSurah={handleOpenSurah}
+          onOpenPage={handleOpenPage}
         />
       )}
       {activeTab === 'duas' && (

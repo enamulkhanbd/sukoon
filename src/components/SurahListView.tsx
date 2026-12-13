@@ -31,6 +31,7 @@ interface SurahListViewProps {
     initialAyah?: number,
     initialPage?: number
   ) => void;
+  onOpenPage: (pageNumber: number) => void;
 }
 
 type BrowseTab = 'surah' | 'juz' | 'page';
@@ -114,6 +115,7 @@ export function SurahListView({
   menuOpen,
   onOpenMenu,
   onOpenSurah,
+  onOpenPage,
 }: SurahListViewProps) {
   const [query, setQuery] = useState('');
   const [browseTab, setBrowseTab] = useState<BrowseTab>('surah');
@@ -285,11 +287,9 @@ export function SurahListView({
                 key={jump.id}
                 type="button"
                 onClick={() =>
-                  onOpenSurah(
-                    jump.surah.id,
-                    resolveJumpAyah(jump),
-                    jump.kind === 'page' ? jump.page : undefined
-                  )
+                  jump.kind === 'page' && jump.page
+                    ? onOpenPage(jump.page)
+                    : onOpenSurah(jump.surah.id, resolveJumpAyah(jump))
                 }
                 className="w-full rounded-2xl px-4 py-3.5 flex items-center justify-between gap-3 text-left transition-opacity active:opacity-80 cursor-pointer"
                 style={{ backgroundColor: 'var(--bg-surface)' }}
@@ -780,13 +780,7 @@ export function SurahListView({
                     <button
                       key={item.page}
                       type="button"
-                      onClick={() =>
-                        onOpenSurah(
-                          primarySurah.id,
-                          resolvePageAyah(primarySurah.id, item.page),
-                          item.page
-                        )
-                      }
+                      onClick={() => onOpenPage(item.page)}
                       className="w-full py-3.5 border-b last:border-b-0 flex items-center justify-between gap-3 text-left transition-opacity active:opacity-70 cursor-pointer"
                       style={{
                         borderColor:

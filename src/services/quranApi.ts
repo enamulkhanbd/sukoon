@@ -9,11 +9,25 @@ import {
 const QURAN_API_BASE = 'https://api.quran.com/api/v4';
 const REQUEST_TIMEOUT_MS = 20000;
 const INDOPAK_SCRIPT_VERSION = 2;
+export const TOTAL_QURAN_PAGES = 604;
+
+export interface PageVerse extends CachedVerse {
+  surahId: number;
+  verse_key: string;
+}
+
+export interface QuranPageData {
+  pageNumber: number;
+  juzNumbers: number[];
+  surahIds: number[];
+  verses: PageVerse[];
+}
 
 interface ApiVerseResponse {
   verses: Array<{
     id: number;
     verse_number: number;
+    verse_key?: string;
     text_indopak_nastaleeq?: string;
     text_indopak?: string;
     page_number: number;
@@ -284,4 +298,168 @@ export async function downloadAllSurahsForOffline(
   });
 
   return { totalCached, failedIds };
+}
+
+const memoryPageCache = new Map<number, QuranPageData>();
+const inFlightPageFetches = new Map<number, Promise<QuranPageData>>();
+
+function buildPageData(pageNumber: number, verses: PageVerse[]): QuranPageData {
+  const juzSet = new Set<number>();
+  const surahSet = new Set<number>();
+  for (const v of verses) {
+    if (v.juz_number) juzSet.add(v.juz_number);
+    if (v.surahId) surahSet.add(v.surahId);
+  }
+  return {
+    pageNumber,
+    juzNumbers: Array.from(juzSet).sort((a, b) => a - b),
+    surahIds: Array.from(surahSet),
+    verses,
+  };
+}
+
+async function getPageFromCachedSurahs(
+  pageNumber: number,
+  requireAllUpToDate: boolean
+): Promise<QuranPageData | null> {
+  const expectedSurahs = SURAHS.filter(
+    (s) => pageNumber >= s.pages[0] && pageNumber <= s.pages[1]
+  );
+  if (expectedSurahs.length === 0) return null;
+
+  const cachedList = await Promise.all(
+    expectedSurahs.map((s) => db.cachedSurahs.get(s.id))
+  );
+
+  if (requireAllUpToDate) {
+    const allReady = expectedSurahs.every((s, idx) => {
+      const c = cachedList[idx];
+      return (
+        isSurahFullyCached(c, s.id) &&
+        c!.scriptVersion === INDOPAK_SCRIPT_VERSION
+      );
+    });
+    if (!allReady) return null;
+  }
+
+  const verses: PageVerse[] = [];
+  for (let i = 0; i < expectedSurahs.length; i++) {
+    const surah = expectedSurahs[i];
+    const cached = cachedList[i];
+    if (!isSurahFullyCached(cached, surah.id)) continue;
+    for (const v of cached!.verses) {
+      if (v.page_number === pageNumber) {
+        verses.push({
+          ...v,
+          surahId: surah.id,
+          verse_key: `${surah.id}:${v.verse_number}`,
+        });
+      }
+    }
+  }
+
+  if (verses.length === 0) return null;
+  return buildPageData(pageNumber, verses);
+}
+
+async function fetchPageFromQuranComNetwork(
+  pageNumber: number,
+  signal?: AbortSignal
+): Promise<QuranPageData> {
+  if (!signal) {
+    const existing = inFlightPageFetches.get(pageNumber);
+    if (existing) return existing;
+  }
+
+  const run = (async (): Promise<QuranPageData> => {
+    const allVerses: PageVerse[] = [];
+    let apiPage = 1;
+    let hasMore = true;
+
+    while (hasMore) {
+      const url = `${QURAN_API_BASE}/verses/by_page/${pageNumber}?fields=text_indopak_nastaleeq,text_indopak,page_number,juz_number,verse_key&per_page=50&page=${apiPage}`;
+      const res = await fetchWithTimeout(url, signal);
+      if (!res.ok) {
+        throw new Error(`কুরআন এপিআই ত্রুটি (${res.status})`);
+      }
+      const data = (await res.json()) as ApiVerseResponse;
+      if (!Array.isArray(data.verses)) {
+        throw new Error('অবৈধ এপিআই উত্তর পাওয়া গেছে।');
+      }
+      for (const v of data.verses) {
+        const key = v.verse_key ?? '';
+        const surahId = Number.parseInt(key.split(':')[0] ?? '', 10);
+        allVerses.push({
+          id: v.id,
+          surahId: Number.isFinite(surahId) ? surahId : 1,
+          verse_key: key || `1:${v.verse_number}`,
+          verse_number: v.verse_number,
+          text_indopak: v.text_indopak_nastaleeq ?? v.text_indopak ?? '',
+          page_number: v.page_number || pageNumber,
+          juz_number: v.juz_number,
+        });
+      }
+      if (data.pagination?.next_page) {
+        apiPage = data.pagination.next_page;
+      } else {
+        hasMore = false;
+      }
+    }
+
+    if (allVerses.length === 0) {
+      throw new Error(`পৃষ্ঠা ${pageNumber}-এর আয়াত পাওয়া যায়নি।`);
+    }
+
+    const result = buildPageData(pageNumber, allVerses);
+    memoryPageCache.set(pageNumber, result);
+    return result;
+  })();
+
+  if (!signal) {
+    inFlightPageFetches.set(pageNumber, run);
+    void run.finally(() => {
+      if (inFlightPageFetches.get(pageNumber) === run) {
+        inFlightPageFetches.delete(pageNumber);
+      }
+    });
+  }
+
+  return run;
+}
+
+/**
+ * Loads an exact Quran.com Mushaf page (1–604):
+ * - Uses IndexedDB cached surahs immediately when all surahs on the page are cached & up-to-date.
+ * - Otherwise fetches `/verses/by_page/{pageNumber}` directly from api.quran.com.
+ * - Falls back to partial local cache when offline.
+ */
+export async function getPageFromQuranCom(
+  pageNumber: number,
+  signal?: AbortSignal
+): Promise<QuranPageData> {
+  if (
+    !Number.isInteger(pageNumber) ||
+    pageNumber < 1 ||
+    pageNumber > TOTAL_QURAN_PAGES
+  ) {
+    throw new Error('অবৈধ পৃষ্ঠা নম্বর।');
+  }
+
+  const offlineComplete = await getPageFromCachedSurahs(pageNumber, true);
+  if (offlineComplete) {
+    memoryPageCache.set(pageNumber, offlineComplete);
+    return offlineComplete;
+  }
+
+  const mem = memoryPageCache.get(pageNumber);
+  if (mem) return mem;
+
+  try {
+    return await fetchPageFromQuranComNetwork(pageNumber, signal);
+  } catch (err) {
+    if (signal?.aborted) throw err;
+    const offlineFallback = await getPageFromCachedSurahs(pageNumber, false);
+    if (offlineFallback) return offlineFallback;
+    throw err;
+  }
 }

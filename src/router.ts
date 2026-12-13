@@ -33,6 +33,7 @@ export type AppRoute =
       routineSubTab?: RoutineSubTabRoute | null;
     }
   | { type: 'surah'; surahId: number; initialAyah: number; initialPage?: number }
+  | { type: 'page'; pageNumber: number }
   | { type: 'dua'; duaId: string }
   /** Quranic dua read inside the Surah reader (0-based segment index). */
   | { type: 'duaQuran'; duaId: string; segment: number }
@@ -193,6 +194,15 @@ export function parseRoute(
     return { type: 'tab', tab: 'duas', duaChapterId: null };
   }
 
+  const pageMatch = /^\/page\/(\d+)$/.exec(path);
+  if (pageMatch) {
+    const pageNumber = parsePositiveInt(pageMatch[1]);
+    if (pageNumber && pageNumber >= 1 && pageNumber <= 604) {
+      return { type: 'page', pageNumber };
+    }
+    return { type: 'tab', tab: 'surahs' };
+  }
+
   const surahMatch = /^\/surah\/(\d+)$/.exec(path);
   if (surahMatch) {
     const surahId = parsePositiveInt(surahMatch[1]);
@@ -339,6 +349,8 @@ export function buildPath(route: AppRoute): string {
         return `/surah/${route.surahId}?page=${route.initialPage}`;
       }
       return `/surah/${route.surahId}`;
+    case 'page':
+      return `/page/${route.pageNumber}`;
     case 'dua':
       return `/dua/${encodeURIComponent(route.duaId)}`;
     case 'duaQuran':
@@ -393,6 +405,7 @@ export function buildPath(route: AppRoute): string {
 export function isReaderRoute(route: AppRoute): boolean {
   return (
     route.type === 'surah' ||
+    route.type === 'page' ||
     route.type === 'dua' ||
     route.type === 'duaQuran' ||
     route.type === 'routineRead'

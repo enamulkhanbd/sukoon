@@ -146,6 +146,7 @@ export interface GlobalSearchOverlayProps {
   waqtLabel?: string;
   onClose: () => void;
   onOpenSurah: (surahId: number, targetAyah?: number) => void;
+  onOpenPage?: (pageNumber: number) => void;
   onOpenDua: (dua: DuaItem) => void;
   onOpenDuaChapter: (chapterId: number) => void;
   onOpenSavedDuas: () => void;
@@ -170,6 +171,7 @@ export function GlobalSearchOverlay({
   bookmarkedDuaIds,
   onClose,
   onOpenSurah,
+  onOpenPage,
   onOpenDua,
   onOpenDuaChapter,
   onOpenSavedDuas,
@@ -678,7 +680,11 @@ export function GlobalSearchOverlay({
       list.push(() => {
         recordRecent(trimmed);
         closeForNavigation();
-        onOpenSurah(j.surah.id, resolveJumpAyah(j));
+        if (j.kind === 'page' && j.page && onOpenPage) {
+          onOpenPage(j.page);
+        } else {
+          onOpenSurah(j.surah.id, resolveJumpAyah(j));
+        }
       });
     }
     for (const s of visible.surahs) {
@@ -741,6 +747,7 @@ export function GlobalSearchOverlay({
     recordRecent,
     closeForNavigation,
     onOpenSurah,
+    onOpenPage,
     resolveJumpAyah,
     runAction,
     onOpenRoutineDetails,
@@ -1137,7 +1144,11 @@ export function GlobalSearchOverlay({
                     const row = registerRowProps(() => {
                       recordRecent(trimmed);
                       closeForNavigation();
-                      onOpenSurah(jump.surah.id, resolveJumpAyah(jump));
+                      if (jump.kind === 'page' && jump.page && onOpenPage) {
+                        onOpenPage(jump.page);
+                      } else {
+                        onOpenSurah(jump.surah.id, resolveJumpAyah(jump));
+                      }
                     });
 
                     if (jump.kind === 'ayah' || jump.kind === 'famous') {

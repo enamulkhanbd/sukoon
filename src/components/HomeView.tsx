@@ -53,11 +53,11 @@ import {
   computeStreaks,
 } from '../utils/stats';
 import { FastingCard } from './FastingCard';
-import { ForbiddenPrayerNotice } from './ForbiddenPrayerNotice';
 import { HeroCalligraphy } from './HeroCalligraphy';
 import { HomeQazaCard } from './HomeQazaCard';
 import { LastReadSurahCard } from './LastReadSurahCard';
 import { TwoLineMenuButton } from './NavigationChrome';
+import { PrayerTimesCard } from './PrayerTimesCard';
 import { SukoonLogo } from './SukoonLogo';
 import { Badge, IconButton, PillButton, Section, Surface } from './ui';
 
@@ -372,12 +372,12 @@ export function HomeView({
           onOpenSchedule={onOpenFastingSchedule}
         />
 
-        {/* Conditional Forbidden Prayer Time Notice (auto-hides when inactive) */}
-        <ForbiddenPrayerNotice
+        {/* Prayer Times: current waqt + 5 waqt row + forbidden prayer windows */}
+        <PrayerTimesCard
           now={now}
-          todayWaqts={clock.todayWaqts}
+          location={fastingLocation}
+          method={fastingMethod}
           timeFormat={fastingTimeFormat}
-          timeZone={fastingLocation.timeZone}
         />
 
         {/* Admin-Published Home Spotlight Card */}

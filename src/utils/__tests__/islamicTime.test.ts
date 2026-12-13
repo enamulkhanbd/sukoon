@@ -9,7 +9,10 @@ import {
   getActiveForbiddenPrayerWindow,
   getDailyForbiddenPrayerWindows,
   getIslamicDayKeyForInstant,
+  getIslamicWeekdayForInstant,
+  getNextForbiddenPrayerWindow,
   JUMMAH_SURAH_ID,
+  resolvePrayerCardState,
   resolveIslamicDayContext,
 } from '../islamicTime';
 
@@ -298,5 +301,117 @@ describe('islamicTime — Maghrib-to-Maghrib Islamic Day & Waqt Surah Suggestion
     expect(ctxDuringSunrise.nextTransitionAt.getTime()).toBe(
       waqts.sunrise.getTime() + FORBIDDEN_SUNRISE_MINUTES * 60_000
     );
+  });
+});
+
+describe('islamicTime — Prayer Times card state', () => {
+  const day = (d: number) =>
+    computeDailyWaqtTimes(
+      new Date(2026, 10, d, 12, 0, 0, 0),
+      DEFAULT_FASTING_LOCATION,
+      'karachi'
+    );
+  const yesterday = day(18);
+  const today = day(19);
+  const tomorrow = day(20);
+  const at = (base: Date, offsetMs: number) => new Date(base.getTime() + offsetMs);
+  const state = (now: Date) =>
+    resolvePrayerCardState(now, yesterday, today, tomorrow, '24h', 'Asia/Dhaka');
+
+  it('shows yesterday Isha counting down to today Fajr before dawn', () => {
+    const s = state(at(today.fajr, -60_000));
+    expect(s.current?.id).toBe('isha');
+    expect(s.current?.start.getTime()).toBe(yesterday.isha.getTime());
+    expect(s.next.id).toBe('fajr');
+    expect(s.countdownTarget.getTime()).toBe(today.fajr.getTime());
+    expect(s.remainingMs).toBe(60_000);
+  });
+
+  it('ends Fajr at sunrise, then shows a gap until Dhuhr', () => {
+    const fajr = state(at(today.fajr, 1_000));
+    expect(fajr.current?.id).toBe('fajr');
+    expect(fajr.countdownTarget.getTime()).toBe(today.sunrise.getTime());
+    expect(fajr.countdownCaptionBn).toBe('সূর্যোদয় পর্যন্ত');
+
+    const gap = state(at(today.sunrise, 1_000));
+    expect(gap.current).toBeNull();
+    expect(gap.next.id).toBe('dhuhr');
+    expect(gap.countdownTarget.getTime()).toBe(today.dhuhr.getTime());
+  });
+
+  it('resolves Dhuhr, Asr, Maghrib, Isha windows with inclusive starts', () => {
+    expect(state(today.dhuhr).current?.id).toBe('dhuhr');
+    expect(state(today.dhuhr).countdownTarget.getTime()).toBe(today.asr.getTime());
+    expect(state(today.asr).current?.id).toBe('asr');
+    expect(state(today.maghrib).current?.id).toBe('maghrib');
+    const isha = state(today.isha);
+    expect(isha.current?.id).toBe('isha');
+    expect(isha.countdownTarget.getTime()).toBe(tomorrow.fajr.getTime());
+    expect(isha.next.id).toBe('fajr');
+  });
+
+  it('reports the active forbidden window with remaining time and progress', () => {
+    const sunriseStart = today.sunrise;
+    const info = getNextForbiddenPrayerWindow(
+      at(sunriseStart, 5 * 60_000),
+      today,
+      tomorrow,
+      '24h',
+      'Asia/Dhaka'
+    );
+    expect(info?.isActive).toBe(true);
+    expect(info?.window.id).toBe('sunrise');
+    expect(info?.remainingMs).toBe((FORBIDDEN_SUNRISE_MINUTES - 5) * 60_000);
+    expect(info?.progressPercent).toBe(
+      Math.round((5 / FORBIDDEN_SUNRISE_MINUTES) * 100)
+    );
+    expect(info?.isTomorrow).toBe(false);
+  });
+
+  it('counts down to the next upcoming forbidden window and rolls over to tomorrow', () => {
+    const beforeZawal = getNextForbiddenPrayerWindow(
+      at(today.sunrise, 30 * 60_000),
+      today,
+      tomorrow,
+      '24h',
+      'Asia/Dhaka'
+    );
+    expect(beforeZawal?.isActive).toBe(false);
+    expect(beforeZawal?.window.id).toBe('zawal');
+    expect(beforeZawal?.remainingMs).toBe(
+      beforeZawal!.window.start.getTime() - (today.sunrise.getTime() + 30 * 60_000)
+    );
+
+    const afterSunset = getNextForbiddenPrayerWindow(
+      at(today.maghrib, 60_000),
+      today,
+      tomorrow,
+      '24h',
+      'Asia/Dhaka'
+    );
+    expect(afterSunset?.isActive).toBe(false);
+    expect(afterSunset?.isTomorrow).toBe(true);
+    expect(afterSunset?.window.id).toBe('sunrise');
+    expect(afterSunset?.window.start.getTime()).toBe(tomorrow.sunrise.getTime());
+
+    const exactEnd = getNextForbiddenPrayerWindow(
+      at(today.sunrise, FORBIDDEN_SUNRISE_MINUTES * 60_000),
+      today,
+      tomorrow,
+      '24h',
+      'Asia/Dhaka'
+    );
+    expect(exactEnd?.isActive).toBe(false);
+    expect(exactEnd?.window.id).toBe('zawal');
+  });
+
+  it('resolves the Islamic weekday across Maghrib (Thursday evening is Friday)', () => {
+    // 2026-11-19 is Thursday
+    expect(
+      getIslamicWeekdayForInstant(at(today.maghrib, -60_000), DEFAULT_FASTING_LOCATION)
+    ).toBe(4);
+    expect(
+      getIslamicWeekdayForInstant(at(today.maghrib, 60_000), DEFAULT_FASTING_LOCATION)
+    ).toBe(5);
   });
 });

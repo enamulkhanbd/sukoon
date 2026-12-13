@@ -26,7 +26,14 @@ import {
   type HijriOffsetMode,
 } from '../utils/fasting';
 import { getDuaQuranAyahSpan } from '../utils/duaQuran';
-import { getIslamicDayKeyForInstant } from '../utils/islamicTime';
+import {
+  getIslamicDayKeyForInstant,
+  getIslamicWeekdayForInstant,
+} from '../utils/islamicTime';
+import {
+  selectRoutineCreditTargets,
+  type CreditableRoutine,
+} from '../utils/routineCredit';
 import {
   QAZA_WAQT_KEYS,
   createDefaultQazaProfile,
@@ -1942,102 +1949,129 @@ export async function updateReadingProgress(params: {
         });
       }
 
-      let completedRoutineNow = false;
       let extraManualAyahs = 0;
-      if (routineId) {
-        const routine = await db.routines.get(routineId);
-        const items = routine ? getRoutineItems(routine) : [];
-        const indexedItem =
-          routineItemIndex !== undefined ? items[routineItemIndex] : undefined;
-        const resolvedIdx =
-          indexedItem && indexedItem.kind === 'surah' && indexedItem.surahId === surahId
-            ? routineItemIndex!
-            : items.findIndex((it) => it.kind === 'surah' && it.surahId === surahId);
+      const completedRoutineIds: string[] = [];
 
-        if (routine && resolvedIdx !== -1) {
-          const matchedItem = items[resolvedIdx];
-          const rawExistingProgress = await db.routineProgress.get(routineId);
-          const existingProgress = isRoutineProgressCurrent(
-            rawExistingProgress,
-            todayKey
-          )
-            ? rawExistingProgress
-            : undefined;
-          const completedSet = new Set(
-            getCompletedItemIndexes(routine, existingProgress)
-          );
-          const wasAlreadyCompleted = completedSet.has(resolvedIdx);
-          const itemDone =
-            markItemCompleted ||
-            (matchedItem.kind === 'surah' && ayahNumber >= matchedItem.endAyah);
-          if (itemDone) {
-            completedSet.add(resolvedIdx);
+      const allRoutines = await db.routines.toArray();
+      const routinesById = new Map(allRoutines.map((r) => [r.id, r]));
+      const creditable: CreditableRoutine[] = allRoutines.map((r) => ({
+        id: r.id,
+        assignedDays: r.assignedDays ?? [],
+        surahItems: getRoutineItems(r).flatMap((it, index) =>
+          it.kind === 'surah'
+            ? [
+                {
+                  index,
+                  surahId: it.surahId,
+                  startAyah: it.startAyah,
+                  endAyah: it.endAyah,
+                },
+              ]
+            : []
+        ),
+      }));
+      const targets = selectRoutineCreditTargets({
+        routines: creditable,
+        surahId,
+        ayahNumber,
+        islamicWeekday: getIslamicWeekdayForInstant(
+          getCurrentNow(),
+          activeIslamicLocation,
+          activeIslamicMethod
+        ),
+        explicitRoutineId: routineId,
+        explicitItemIndex: routineItemIndex,
+      });
+
+      for (const target of targets) {
+        const routine = routinesById.get(target.routineId);
+        if (!routine) continue;
+        const items = getRoutineItems(routine);
+        const resolvedIdx = target.itemIndex;
+        const matchedItem = items[resolvedIdx];
+        if (!matchedItem || matchedItem.kind !== 'surah') continue;
+        const isExplicit = target.routineId === routineId;
+        const targetRoutineId = routine.id;
+
+        const rawExistingProgress = await db.routineProgress.get(targetRoutineId);
+        const existingProgress = isRoutineProgressCurrent(
+          rawExistingProgress,
+          todayKey
+        )
+          ? rawExistingProgress
+          : undefined;
+        const completedSet = new Set(
+          getCompletedItemIndexes(routine, existingProgress)
+        );
+        const wasAlreadyCompleted = completedSet.has(resolvedIdx);
+        const itemDone =
+          (isExplicit && markItemCompleted) || ayahNumber >= matchedItem.endAyah;
+        if (itemDone) {
+          completedSet.add(resolvedIdx);
+        }
+        const nextCompletedIndexes = Array.from(completedSet).sort((a, b) => a - b);
+
+        const idxKey = String(resolvedIdx);
+        const nextItemEarnedAyahs = { ...(existingProgress?.itemEarnedAyahs ?? {}) };
+        if (incrementTodayAyahs > 0) {
+          nextItemEarnedAyahs[idxKey] =
+            (nextItemEarnedAyahs[idxKey] ?? 0) + incrementTodayAyahs;
+        }
+
+        const nextManualGranted = { ...(existingProgress?.manualGrantedByItem ?? {}) };
+        if (itemDone && !wasAlreadyCompleted) {
+          const { grant, hasAnyGrant } = computeItemGrantOnComplete({
+            item: matchedItem,
+            itemIndex: resolvedIdx,
+            existingProgress,
+            extraEarnedAyahs: incrementTodayAyahs,
+          });
+          if (hasAnyGrant && grant.ayahs) {
+            // Daily ayah total is counted once even when several routines are credited.
+            extraManualAyahs = Math.max(extraManualAyahs, grant.ayahs);
+            nextManualGranted[idxKey] = grant;
           }
-          const nextCompletedIndexes = Array.from(completedSet).sort((a, b) => a - b);
+        }
 
-          const idxKey = String(resolvedIdx);
-          const nextItemEarnedAyahs = { ...(existingProgress?.itemEarnedAyahs ?? {}) };
-          if (incrementTodayAyahs > 0) {
-            nextItemEarnedAyahs[idxKey] =
-              (nextItemEarnedAyahs[idxKey] ?? 0) + incrementTodayAyahs;
-          }
-
-          const nextManualGranted = { ...(existingProgress?.manualGrantedByItem ?? {}) };
-          if (itemDone && !wasAlreadyCompleted && !isDuaRoutineItem(matchedItem)) {
-            const { grant, hasAnyGrant } = computeItemGrantOnComplete({
-              item: matchedItem,
-              itemIndex: resolvedIdx,
-              existingProgress,
-              extraEarnedAyahs: incrementTodayAyahs,
-            });
-            if (hasAnyGrant && grant.ayahs) {
-              extraManualAyahs = grant.ayahs;
-              nextManualGranted[idxKey] = grant;
-            }
-          }
-
-          const { completedUnits, totalUnits, percentage } =
-            computeRoutineProgressMetrics(routine, nextCompletedIndexes, {
-              itemIndex: resolvedIdx,
-              ayahNumber,
-            });
-
-          await db.routineProgress.put({
-            routineId,
-            dayKey: todayKey,
-            lastReadSurah: surahId,
-            lastReadAyah: ayahNumber,
-            lastReadDuaId: undefined,
-            lastReadItemIndex: resolvedIdx,
-            lastItemCompleted: completedSet.has(resolvedIdx),
-            completedItemIndexes: nextCompletedIndexes,
-            itemEarnedDhikir: existingProgress?.itemEarnedDhikir,
-            itemEarnedDuas: existingProgress?.itemEarnedDuas,
-            itemEarnedAyahs: nextItemEarnedAyahs,
-            manualGrantedByItem: nextManualGranted,
-            completedAyahsCount: completedUnits,
-            totalAyahsCount: totalUnits,
-            percentage,
-            lastUpdated: now,
+        const { completedUnits, totalUnits, percentage } =
+          computeRoutineProgressMetrics(routine, nextCompletedIndexes, {
+            itemIndex: resolvedIdx,
+            ayahNumber,
           });
 
-          if (percentage >= 100) {
-            completedRoutineNow = true;
-          }
+        await db.routineProgress.put({
+          routineId: targetRoutineId,
+          dayKey: todayKey,
+          lastReadSurah: surahId,
+          lastReadAyah: ayahNumber,
+          lastReadDuaId: undefined,
+          lastReadItemIndex: resolvedIdx,
+          lastItemCompleted: completedSet.has(resolvedIdx),
+          completedItemIndexes: nextCompletedIndexes,
+          itemEarnedDhikir: existingProgress?.itemEarnedDhikir,
+          itemEarnedDuas: existingProgress?.itemEarnedDuas,
+          itemEarnedAyahs: nextItemEarnedAyahs,
+          manualGrantedByItem: nextManualGranted,
+          completedAyahsCount: completedUnits,
+          totalAyahsCount: totalUnits,
+          percentage,
+          lastUpdated: now,
+        });
+
+        if (percentage >= 100) {
+          completedRoutineIds.push(targetRoutineId);
         }
       }
 
       const totalAyahsIncrement = incrementTodayAyahs + extraManualAyahs;
-      if (totalAyahsIncrement > 0 || completedRoutineNow) {
+      if (totalAyahsIncrement > 0 || completedRoutineIds.length > 0) {
         const existingHistory = await db.readingHistory.get(todayKey);
         const todayRecord = normalizeHistoryRecord(todayKey, existingHistory);
         const updatedRoutines = [...todayRecord.routinesCompleted];
-        if (
-          completedRoutineNow &&
-          routineId &&
-          !updatedRoutines.includes(routineId)
-        ) {
-          updatedRoutines.push(routineId);
+        for (const completedId of completedRoutineIds) {
+          if (!updatedRoutines.includes(completedId)) {
+            updatedRoutines.push(completedId);
+          }
         }
         await db.readingHistory.put({
           ...todayRecord,

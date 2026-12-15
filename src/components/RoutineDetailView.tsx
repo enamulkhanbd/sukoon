@@ -45,6 +45,7 @@ interface RoutineDetailViewProps {
     itemIndex: number,
     progress?: RoutineProgress
   ) => void;
+  onOpenQaza?: () => void;
 }
 
 export function RoutineDetailView({
@@ -52,6 +53,7 @@ export function RoutineDetailView({
   settings,
   onBack,
   onStartItem,
+  onOpenQaza,
 }: RoutineDetailViewProps) {
   const { duaMap: DUA_MAP, chapterMap: DUA_CHAPTER_MAP } = useDuasCatalog();
   const { customDuaMap } = useCustomDuas();
@@ -75,6 +77,12 @@ export function RoutineDetailView({
     () => db.routineProgress.get(routineId),
     [routineId]
   );
+  const qazaProfile = useLiveQuery(() => db.qazaProfile.get('default'), []);
+  const todayHistory = useLiveQuery(
+    () => db.readingHistory.get(clock.islamicDayKey),
+    [clock.islamicDayKey]
+  );
+  const todayQazaCompleted = todayHistory?.qazaCompletedCount ?? 0;
   const progress = isRoutineProgressCurrent(
     rawProgress,
     clock.islamicDayKey,
@@ -139,7 +147,26 @@ export function RoutineDetailView({
       toast.success(`মাশাআল্লাহ! “${routine.title}” সম্পন্ন হয়েছে`);
     } else if (nextChecked) {
       const grant = updated?.manualGrantedByItem?.[String(itemIndex)];
-      if (grant?.checklist && grant.checklist > 0) {
+      const toggledItem = items[itemIndex];
+      if (
+        toggledItem?.kind === 'checklist' &&
+        toggledItem.checklistId === 'mh-11-qaza-salah' &&
+        qazaProfile?.configured &&
+        todayQazaCompleted === 0 &&
+        onOpenQaza
+      ) {
+        toast.showToast(
+          'মুহাসাবায় টিক হয়েছে — কাজার হিসাব থেকে কমাতে কাজা নামাজে আদায় মার্ক করুন',
+          {
+            variant: 'info',
+            durationMs: 6000,
+            action: {
+              label: 'কাজা খুলুন',
+              onClick: onOpenQaza,
+            },
+          }
+        );
+      } else if (grant?.checklist && grant.checklist > 0) {
         // Silent smooth tick for fast checklist completion (no toast spam)
       } else if (grant?.dhikir && grant.dhikir > 0) {
         toast.success(`পড়া হয়েছে • +${toBanglaDigits(grant.dhikir)} জিকির যুক্ত হয়েছে`);
@@ -251,50 +278,83 @@ export function RoutineDetailView({
                       {catEntries.map(({ item, idx }) => {
                         if (item.kind !== 'checklist') return null;
                         const isChecked = completedSet.has(idx);
+                        const showQazaBridge =
+                          item.checklistId === 'mh-11-qaza-salah' &&
+                          Boolean(qazaProfile?.configured) &&
+                          Boolean(onOpenQaza);
                         return (
-                          <button
+                          <div
                             key={`${item.checklistId}-${idx}`}
-                            type="button"
-                            role="checkbox"
-                            aria-checked={isChecked}
-                            onClick={() =>
-                              void handleToggleItem(idx, !isChecked)
-                            }
-                            className="w-full py-3 border-b last:border-b-0 flex items-start gap-2.5 text-left transition-opacity active:opacity-75 cursor-pointer"
+                            className="border-b last:border-b-0"
                             style={{
                               borderColor:
                                 'color-mix(in srgb, var(--border-subtle) 65%, transparent)',
                             }}
                           >
-                            <span
-                              className="w-5 h-5 rounded-md border-[1.5px] flex items-center justify-center shrink-0 mt-0.5 transition-colors"
-                              style={{
-                                backgroundColor: isChecked
-                                  ? 'var(--accent)'
-                                  : 'var(--bg-elevated)',
-                                borderColor: isChecked
-                                  ? 'var(--accent)'
-                                  : 'var(--text-muted)',
-                                color: 'var(--accent-text)',
-                              }}
+                            <button
+                              type="button"
+                              role="checkbox"
+                              aria-checked={isChecked}
+                              onClick={() =>
+                                void handleToggleItem(idx, !isChecked)
+                              }
+                              className="w-full py-3 flex items-start gap-2.5 text-left transition-opacity active:opacity-75 cursor-pointer"
                             >
-                              {isChecked && (
-                                <Check className="w-3.5 h-3.5 stroke-[2.75]" />
-                              )}
-                            </span>
-                            <span
-                              className={`text-[15px] sm:text-sm leading-snug ${
-                                isChecked ? 'line-through' : ''
-                              }`}
-                              style={{
-                                color: isChecked
-                                  ? 'var(--text-muted)'
-                                  : 'var(--text-primary)',
-                              }}
-                            >
-                              {item.titleBangla}
-                            </span>
-                          </button>
+                              <span
+                                className="w-5 h-5 rounded-md border-[1.5px] flex items-center justify-center shrink-0 mt-0.5 transition-colors"
+                                style={{
+                                  backgroundColor: isChecked
+                                    ? 'var(--accent)'
+                                    : 'var(--bg-elevated)',
+                                  borderColor: isChecked
+                                    ? 'var(--accent)'
+                                    : 'var(--text-muted)',
+                                  color: 'var(--accent-text)',
+                                }}
+                              >
+                                {isChecked && (
+                                  <Check className="w-3.5 h-3.5 stroke-[2.75]" />
+                                )}
+                              </span>
+                              <span
+                                className={`text-[15px] sm:text-sm leading-snug ${
+                                  isChecked ? 'line-through' : ''
+                                }`}
+                                style={{
+                                  color: isChecked
+                                    ? 'var(--text-muted)'
+                                    : 'var(--text-primary)',
+                                }}
+                              >
+                                {item.titleBangla}
+                              </span>
+                            </button>
+                            {showQazaBridge && (
+                              <div className="pl-7 pb-3 -mt-1 flex items-center justify-between gap-2 flex-wrap">
+                                <span
+                                  className="text-xs sm:text-[11px] tabular-nums"
+                                  style={{
+                                    color:
+                                      todayQazaCompleted > 0
+                                        ? 'var(--accent)'
+                                        : 'var(--text-muted)',
+                                  }}
+                                >
+                                  {todayQazaCompleted > 0
+                                    ? `আজ ${toBanglaDigits(todayQazaCompleted)} ওয়াক্ত কাজা হিসাব থেকে বাদ হয়েছে`
+                                    : 'হিসাব থেকে কমাতে কাজা নামাজে ওয়াক্ত মার্ক করুন'}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={onOpenQaza}
+                                  className="inline-flex items-center gap-1 text-xs sm:text-[11px] font-semibold cursor-pointer transition-opacity active:opacity-75 text-accent"
+                                >
+                                  <span>কাজা খুলুন</span>
+                                  <ArrowRight className="w-3 h-3" />
+                                </button>
+                              </div>
+                            )}
+                          </div>
                         );
                       })}
                     </div>

@@ -1242,6 +1242,7 @@ export function App() {
           settings={settings}
           onBack={closeRoutineDetails}
           onStartItem={handleStartRoutineItem}
+          onOpenQaza={() => navigate({ type: 'qaza' })}
         />
         {globalOverlays}
       </>

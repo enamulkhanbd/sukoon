@@ -116,7 +116,9 @@ export interface QazaSummary {
   totalInitialWaqt: number;
   totalPlannedWaqt: number;
   totalCompletedWaqt: number;
-  progressPercent: number; // 0..100
+  progressPercent: number; // 0..100 (integer)
+  progressBarPercent: number; // 0..100 (exact, with visible sliver when > 0 completed)
+  progressLabelBn: string; // e.g. "০%", "< ০.১%", "০.৩%", "৫০%", "১০০%"
   todayCompleted: number;
   dailyTargetWaqt: number;
   todayGoalPercent: number; // 0..100
@@ -256,18 +258,28 @@ export function calculateSmartQazaDays(
   };
 }
 
+const MONTH_DAY_LENGTHS_365 = [30, 31, 30, 31, 30, 31, 30, 31, 30, 31, 30, 30] as const;
+
 export function formatDurationBn(days: number): string {
   const safeDays = Math.max(0, Math.ceil(days));
   if (safeDays === 0) return 'সম্পন্ন';
   const years = Math.floor(safeDays / 365);
-  const remAfterYears = safeDays % 365;
-  const months = Math.floor(remAfterYears / 30);
-  const remDays = remAfterYears % 30;
+  let remDays = safeDays % 365;
+  let months = 0;
+
+  for (const monthLen of MONTH_DAY_LENGTHS_365) {
+    if (remDays >= monthLen && months < 11) {
+      remDays -= monthLen;
+      months += 1;
+    } else {
+      break;
+    }
+  }
 
   const parts: string[] = [];
   if (years > 0) parts.push(`${toBanglaDigits(years)} বছর`);
   if (months > 0) parts.push(`${toBanglaDigits(months)} মাস`);
-  if (years === 0 && remDays > 0) parts.push(`${toBanglaDigits(remDays)} দিন`);
+  if (remDays > 0) parts.push(`${toBanglaDigits(remDays)} দিন`);
   if (parts.length === 0) return `${toBanglaDigits(safeDays)} দিন`;
   return parts.join(' ');
 }
@@ -305,12 +317,33 @@ export function computeQazaSummary(
     totalRemainingWaqt + totalCompletedWaqt
   );
 
-  const progressPercent =
+  const exactProgressPercent =
     totalPlannedWaqt > 0
-      ? Math.min(100, Math.max(0, Math.round((totalCompletedWaqt / totalPlannedWaqt) * 100)))
+      ? Math.min(100, Math.max(0, (totalCompletedWaqt / totalPlannedWaqt) * 100))
       : totalRemainingWaqt === 0
         ? 100
         : 0;
+
+  const progressPercent = Math.round(exactProgressPercent);
+
+  const progressBarPercent =
+    totalRemainingWaqt === 0
+      ? 100
+      : totalCompletedWaqt > 0
+        ? Math.max(1.5, Math.min(99.5, exactProgressPercent))
+        : 0;
+
+  const progressLabelBn = (() => {
+    if (totalRemainingWaqt === 0) return '১০০%';
+    if (totalCompletedWaqt <= 0 || exactProgressPercent <= 0) return '০%';
+    if (exactProgressPercent < 0.1) return '< ০.১%';
+    if (exactProgressPercent < 10) {
+      const tenths = Math.round(exactProgressPercent * 10);
+      if (tenths >= 100) return `${toBanglaDigits(10)}%`;
+      return `${toBanglaDigits(Math.floor(tenths / 10))}.${toBanglaDigits(tenths % 10)}%`;
+    }
+    return `${toBanglaDigits(Math.round(exactProgressPercent))}%`;
+  })();
 
   const dailyTargetWaqt = Math.max(
     1,
@@ -331,6 +364,8 @@ export function computeQazaSummary(
       totalPlannedWaqt,
       totalCompletedWaqt,
       progressPercent: 100,
+      progressBarPercent: 100,
+      progressLabelBn: '১০০%',
       todayCompleted: safeTodayCompleted,
       dailyTargetWaqt,
       todayGoalPercent,
@@ -354,6 +389,8 @@ export function computeQazaSummary(
     totalPlannedWaqt,
     totalCompletedWaqt,
     progressPercent,
+    progressBarPercent,
+    progressLabelBn,
     todayCompleted: safeTodayCompleted,
     dailyTargetWaqt,
     todayGoalPercent,

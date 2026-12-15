@@ -119,10 +119,46 @@ describe('qaza calculation engine', () => {
     expect(summary.totalRemainingWaqt).toBe(300);
     expect(summary.totalRemainingRakat).toBe(1000);
     expect(summary.progressPercent).toBe(50);
+    expect(summary.progressBarPercent).toBe(50);
+    expect(summary.progressLabelBn).toBe('৫০%');
     expect(summary.todayGoalPercent).toBe(50);
     expect(summary.estimatedDaysRemaining).toBe(50);
     expect(summary.estimatedCompletionDate).not.toBeNull();
     expect(summary.estimatedCompletionLabelBn).toContain('২০২৬');
+  });
+
+  it('shows non-zero progress label and visible bar sliver for small early completions', () => {
+    const base = createDefaultQazaProfile(1000);
+    // 6 out of 2190 (~0.27% -> "০.৩%")
+    const profileSmall = {
+      ...base,
+      configured: true,
+      includeWitr: true,
+      dailyTargetWaqt: 6,
+      initialCounts: { fajr: 365, dhuhr: 365, asr: 365, maghrib: 365, isha: 365, witr: 365 },
+      remainingCounts: { fajr: 364, dhuhr: 364, asr: 364, maghrib: 364, isha: 364, witr: 364 },
+      totalCompleted: 6,
+      totalAddedAfterSetup: 0,
+    };
+    const summarySmall = computeQazaSummary(profileSmall, 6);
+    expect(summarySmall.totalRemainingWaqt).toBe(2184);
+    expect(summarySmall.progressLabelBn).toBe('০.৩%');
+    expect(summarySmall.progressBarPercent).toBe(1.5);
+
+    // 1 out of 10000 (0.01% -> "< ০.১%")
+    const profileTiny = {
+      ...base,
+      configured: true,
+      includeWitr: false,
+      dailyTargetWaqt: 5,
+      initialCounts: { fajr: 2000, dhuhr: 2000, asr: 2000, maghrib: 2000, isha: 2000, witr: 0 },
+      remainingCounts: { fajr: 1999, dhuhr: 2000, asr: 2000, maghrib: 2000, isha: 2000, witr: 0 },
+      totalCompleted: 1,
+      totalAddedAfterSetup: 0,
+    };
+    const summaryTiny = computeQazaSummary(profileTiny, 1);
+    expect(summaryTiny.progressLabelBn).toBe('< ০.১%');
+    expect(summaryTiny.progressBarPercent).toBe(1.5);
   });
 
   it('returns 100% progress and null ETA when all Qaza prayers are completed', () => {
@@ -141,9 +177,12 @@ describe('qaza calculation engine', () => {
     expect(summary.estimatedCompletionDate).toBeNull();
   });
 
-  it('formats Bangla duration and sums rakats correctly', () => {
-    expect(formatDurationBn(400)).toBe('১ বছর ১ মাস');
+  it('formats Bangla duration with days and never shows 12 months', () => {
+    expect(formatDurationBn(400)).toBe('১ বছর ১ মাস ৫ দিন');
     expect(formatDurationBn(45)).toBe('১ মাস ১৫ দিন');
+    expect(formatDurationBn(2190)).toBe('৬ বছর');
+    expect(formatDurationBn(2189)).toBe('৫ বছর ১১ মাস ২৯ দিন');
+    expect(formatDurationBn(2188)).toBe('৫ বছর ১১ মাস ২৮ দিন');
     const counts = { fajr: 1, dhuhr: 1, asr: 1, maghrib: 1, isha: 1, witr: 1 };
     expect(sumWaqtCounts(counts, true)).toBe(6);
     expect(sumWaqtRakats(counts, true)).toBe(20);

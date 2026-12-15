@@ -1,24 +1,29 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
-  ArrowRight,
   BookOpen,
   Calculator,
   CalendarClock,
   Check,
+  CheckCheck,
   ChevronRight,
   Edit3,
   History,
   Info,
   Plus,
+  RotateCcw,
   Settings2,
   Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
 import {
+  completeFullDayQaza,
+  completeQazaWaqt,
   db,
   resetQazaProfile,
+  undoFullDayQaza,
+  undoQazaWaqtCompletion,
   updateQazaSettings,
   type Settings,
 } from '../db/database';
@@ -34,7 +39,7 @@ import { TopBar } from './NavigationChrome';
 import { QazaAddMissedSheet } from './QazaAddMissedSheet';
 import { QazaSetupSheet } from './QazaSetupSheet';
 import { useToast } from './ToastProvider';
-import { Button, ConfirmDialog, IconButton, ListRow, PillButton, ProgressBar, Section } from './ui';
+import { Badge, Button, ConfirmDialog, IconButton, ListRow, PillButton, ProgressBar, Section } from './ui';
 
 interface QazaViewProps {
   settings: Settings;
@@ -51,7 +56,7 @@ function formatHistoryDateBn(dateKey: string): string {
   return `${toBanglaDigits(day)} ${monthLabel}`;
 }
 
-export function QazaView({ settings, onBack, onOpenQazaRoutine }: QazaViewProps) {
+export function QazaView({ settings, onBack }: QazaViewProps) {
   const toast = useToast();
   const clock = useIslamicClock(settings);
   const todayKey = clock.islamicDayKey;
@@ -96,6 +101,53 @@ export function QazaView({ settings, onBack, onOpenQazaRoutine }: QazaViewProps)
     if (!profile?.configured) return null;
     return computeQazaSummary(profile, todayCompleted);
   }, [profile, todayCompleted]);
+
+  const handleCompleteWaqt = async (waqt: QazaWaqtKey) => {
+    const res = await completeQazaWaqt(waqt, 1, todayKey);
+    if (res.applied <= 0) return;
+    const label = QAZA_WAQT_MAP[waqt].labelBn;
+    const remAfter = res.profile?.remainingCounts[waqt] ?? 0;
+    toast.showToast(
+      `${label} কাজা আদায় (-১) • বাকি ${toBanglaDigits(remAfter)}`,
+      {
+        variant: 'success',
+        durationMs: 5000,
+        action: {
+          label: 'ফিরিয়ে আনুন',
+          onClick: () => {
+            void undoQazaWaqtCompletion(waqt, res.applied, todayKey);
+          },
+        },
+      }
+    );
+  };
+
+  const handleUndoWaqt = async (waqt: QazaWaqtKey) => {
+    await undoQazaWaqtCompletion(waqt, 1, todayKey);
+    const label = QAZA_WAQT_MAP[waqt].labelBn;
+    toast.info(`${label} কাজা ১ ওয়াক্ত ফিরিয়ে আনা হয়েছে`);
+  };
+
+  const handleCompleteFullDay = async () => {
+    const res = await completeFullDayQaza(todayKey);
+    if (res.appliedTotal <= 0) {
+      toast.info('বাকি কোনো কাজা ওয়াক্ত নেই');
+      return;
+    }
+    toast.showToast(
+      `১ দিনের কাজা (${toBanglaDigits(res.appliedTotal)} ওয়াক্ত) আদায় হয়েছে`,
+      {
+        variant: 'success',
+        durationMs: 5500,
+        action: {
+          label: 'ফিরিয়ে আনুন',
+          onClick: () => {
+            void undoFullDayQaza(res.appliedDeltas, todayKey);
+          },
+        },
+      }
+    );
+  };
 
   const handleReset = async () => {
     await resetQazaProfile();
@@ -203,12 +255,12 @@ export function QazaView({ settings, onBack, onOpenQazaRoutine }: QazaViewProps)
                   </div>
                 </div>
                 <span className="text-sm font-bold tabular-nums shrink-0 text-accent">
-                  {toBanglaDigits(summary.progressPercent)}%
+                  {summary.progressLabelBn}
                 </span>
               </div>
 
               <div className="space-y-1.5">
-                <ProgressBar value={summary.progressPercent} />
+                <ProgressBar value={summary.progressBarPercent} />
                 <div className="flex items-center justify-between text-[11px] text-secondary">
                   <span>
                     এখন পর্যন্ত আদায়: <strong>{toBanglaDigits(summary.totalCompletedWaqt)}</strong> ওয়াক্ত
@@ -240,10 +292,14 @@ export function QazaView({ settings, onBack, onOpenQazaRoutine }: QazaViewProps)
                 )}
               </div>
 
-              <div className="flex items-center gap-2 pt-1">
-                <PillButton variant="primary" onClick={onOpenQazaRoutine}>
-                  <span>আজকের কাজা আদায় করুন</span>
-                  <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+              <div className="flex items-center gap-2 pt-1 flex-wrap">
+                <PillButton
+                  variant="primary"
+                  disabled={summary.totalRemainingWaqt === 0}
+                  onClick={() => void handleCompleteFullDay()}
+                >
+                  <CheckCheck className="w-3.5 h-3.5 shrink-0" />
+                  <span>১ দিনের কাজা সম্পন্ন</span>
                 </PillButton>
                 <PillButton variant="subtle" onClick={() => setAddMissedOpen(true)}>
                   <Plus className="w-3.5 h-3.5 shrink-0" />
@@ -252,13 +308,13 @@ export function QazaView({ settings, onBack, onOpenQazaRoutine }: QazaViewProps)
               </div>
             </section>
 
-            {/* 2. Per-Waqt Remaining Breakdown */}
+            {/* 2. Per-Waqt Remaining Breakdown (Interactive 1-Tap Completion) */}
             <Section
               divided
               title="ওয়াক্ত অনুযায়ী বাকি হিসাব"
               rightAction={
                 <span className="text-[13px] sm:text-[11px] text-muted">
-                  মোট {toBanglaDigits(summary.totalRemainingRakat)} রাকাত
+                  ট্যাপ করে আদায় মার্ক করুন
                 </span>
               }
             >
@@ -266,29 +322,54 @@ export function QazaView({ settings, onBack, onOpenQazaRoutine }: QazaViewProps)
                 {summary.activeWaqts.map((w, idx) => {
                   const rem = profile.remainingCounts[w.key] ?? 0;
                   const doneToday = todayByWaqt[w.key] ?? 0;
+                  const disabled = rem <= 0;
 
                   return (
                     <div
                       key={w.key}
-                      className={`py-3.5 sm:py-2.5 flex items-center justify-between gap-3 ${
+                      className={`py-3.5 sm:py-3 flex items-center justify-between gap-3 ${
                         idx > 0 ? 'sukoon-divider-soft-top' : ''
                       }`}
                     >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="text-[15px] sm:text-sm font-medium">{w.labelBn}</span>
-                        <span className="text-[13px] sm:text-[11px] text-muted">
-                          {toBanglaDigits(w.rakat)} রাকাত
-                        </span>
-                        {doneToday > 0 && (
-                          <span className="inline-flex items-center gap-0.5 text-xs sm:text-[10px] font-semibold tabular-nums text-accent">
-                            <Check className="w-3 h-3 sm:w-2.5 sm:h-2.5 stroke-[3]" />
-                            আজ +{toBanglaDigits(doneToday)}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-base sm:text-[15px] font-semibold leading-snug">
+                            {w.labelBn}
                           </span>
-                        )}
+                          <span className="text-[13px] sm:text-[11px] text-muted">
+                            {toBanglaDigits(w.rakat)} রাকাত
+                          </span>
+                          {doneToday > 0 && (
+                            <Badge variant="accent" size="sm" className="gap-0.5 font-semibold">
+                              <Check className="w-3 h-3 sm:w-2.5 sm:h-2.5 stroke-[3]" />
+                              আজ +{toBanglaDigits(doneToday)}
+                            </Badge>
+                          )}
+                        </div>
+                        <div className="text-sm sm:text-xs tabular-nums mt-0.5 text-secondary">
+                          {toBanglaDigits(rem)} ওয়াক্ত বাকি
+                        </div>
                       </div>
-                      <span className="text-[15px] sm:text-sm font-semibold tabular-nums">
-                        {toBanglaDigits(rem)}
-                      </span>
+
+                      <div className="flex items-center gap-2 sm:gap-1.5 shrink-0">
+                        {doneToday > 0 && (
+                          <IconButton
+                            label={`${w.labelBn} আজকের ১ ওয়াক্ত ফিরিয়ে আনুন`}
+                            onClick={() => void handleUndoWaqt(w.key)}
+                          >
+                            <RotateCcw className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+                          </IconButton>
+                        )}
+                        <PillButton
+                          variant={disabled ? 'subtle' : 'soft'}
+                          size="sm"
+                          disabled={disabled}
+                          onClick={() => void handleCompleteWaqt(w.key)}
+                          className="active:scale-95"
+                        >
+                          আদায় (-১)
+                        </PillButton>
+                      </div>
                     </div>
                   );
                 })}

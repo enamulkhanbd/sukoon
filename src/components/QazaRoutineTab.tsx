@@ -76,16 +76,20 @@ export function QazaRoutineTab({
     const res = await completeQazaWaqt(waqt, 1, todayKey);
     if (res.applied <= 0) return;
     const label = QAZA_WAQT_MAP[waqt].labelBn;
-    toast.showToast(`${label} কাজা আদায় হয়েছে (-১)`, {
-      variant: 'success',
-      durationMs: 5000,
-      action: {
-        label: 'ফিরিয়ে আনুন',
-        onClick: () => {
-          void undoQazaWaqtCompletion(waqt, res.applied, todayKey);
+    const remAfter = res.profile?.remainingCounts[waqt] ?? 0;
+    toast.showToast(
+      `${label} কাজা আদায় (-১) • বাকি ${toBanglaDigits(remAfter)}`,
+      {
+        variant: 'success',
+        durationMs: 5000,
+        action: {
+          label: 'ফিরিয়ে আনুন',
+          onClick: () => {
+            void undoQazaWaqtCompletion(waqt, res.applied, todayKey);
+          },
         },
-      },
-    });
+      }
+    );
   };
 
   const handleUndoWaqt = async (waqt: QazaWaqtKey) => {
@@ -120,10 +124,16 @@ export function QazaRoutineTab({
       {/* Open Editorial Progress Summary */}
       <div className="space-y-2.5">
         <div className="flex items-baseline justify-between gap-2">
-          <div className="flex items-baseline gap-2 flex-wrap min-w-0">
+          <div className="flex items-center gap-2 flex-wrap min-w-0">
             <span className="text-[17px] sm:text-base font-bold tabular-nums">
               আজ {toBanglaDigits(summary.todayCompleted)}/{toBanglaDigits(summary.dailyTargetWaqt)} ওয়াক্ত
             </span>
+            {summary.todayCompleted >= summary.dailyTargetWaqt && (
+              <Badge variant="accent" size="sm" className="gap-0.5 font-semibold">
+                <Check className="w-3 h-3 sm:w-2.5 sm:h-2.5 stroke-[3]" />
+                লক্ষ্য পূরণ
+              </Badge>
+            )}
             {summary.estimatedCompletionLabelBn && (
               <span className="inline-flex items-center gap-1 text-[13px] sm:text-[11px] text-muted">
                 <CalendarClock className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
@@ -143,9 +153,23 @@ export function QazaRoutineTab({
 
         <div className="space-y-1.5">
           <ProgressBar value={summary.todayGoalPercent} />
-          <div className="flex items-center justify-between text-[13px] sm:text-[11px] text-muted">
-            <span>বাকি: {toBanglaDigits(summary.totalRemainingWaqt)} ওয়াক্ত</span>
-            <span>মোট অগ্রগতি: {toBanglaDigits(summary.progressPercent)}%</span>
+          <div className="flex items-center justify-between gap-2 text-[13px] sm:text-[11px] text-secondary tabular-nums">
+            <span>
+              মোট বাকি:{' '}
+              <strong className="text-primary">
+                {toBanglaDigits(summary.totalRemainingWaqt)}
+              </strong>{' '}
+              ওয়াক্ত
+              {summary.totalCompletedWaqt > 0 && (
+                <span className="text-muted">
+                  {' '}
+                  • আদায় {toBanglaDigits(summary.totalCompletedWaqt)}
+                </span>
+              )}
+            </span>
+            <span className="shrink-0 text-muted">
+              অগ্রগতি: {summary.progressLabelBn}
+            </span>
           </div>
         </div>
 

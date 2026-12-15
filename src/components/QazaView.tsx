@@ -266,7 +266,7 @@ export function QazaView({ settings, onBack }: QazaViewProps) {
                     এখন পর্যন্ত আদায়: <strong>{toBanglaDigits(summary.totalCompletedWaqt)}</strong> ওয়াক্ত
                   </span>
                   <span>
-                    আজ আদায়: <strong>{toBanglaDigits(summary.todayCompleted)}/{toBanglaDigits(summary.dailyTargetWaqt)}</strong>
+                    আজ আদায় <span className="text-muted">(মাগরিব থেকে)</span>: <strong>{toBanglaDigits(summary.todayCompleted)}/{toBanglaDigits(summary.dailyTargetWaqt)}</strong>
                   </span>
                 </div>
               </div>

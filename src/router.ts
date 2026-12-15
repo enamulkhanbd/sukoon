@@ -38,6 +38,7 @@ export type AppRoute =
   /** Quranic dua read inside the Surah reader (0-based segment index). */
   | { type: 'duaQuran'; duaId: string; segment: number }
   | { type: 'ramadan' }
+  | { type: 'prayers' }
   | { type: 'qaza' }
   | { type: 'tazkiyah'; tab?: TazkiyahTabRoute; focusItemId?: string }
   | { type: 'asma'; tab?: AsmaTabRoute; focusId?: string }
@@ -131,6 +132,9 @@ export function parseRoute(
   }
   if (path === '/ramadan') {
     return { type: 'ramadan' };
+  }
+  if (path === '/prayers') {
+    return { type: 'prayers' };
   }
   if (path === '/qaza') {
     return { type: 'qaza' };
@@ -359,6 +363,8 @@ export function buildPath(route: AppRoute): string {
         : `/dua/${encodeURIComponent(route.duaId)}/quran`;
     case 'ramadan':
       return '/ramadan';
+    case 'prayers':
+      return '/prayers';
     case 'qaza':
       return '/qaza';
     case 'tazkiyah': {
@@ -416,6 +422,7 @@ export function hidesBottomNav(route: AppRoute): boolean {
   return (
     isReaderRoute(route) ||
     route.type === 'ramadan' ||
+    route.type === 'prayers' ||
     route.type === 'qaza' ||
     route.type === 'tazkiyah' ||
     route.type === 'asma' ||

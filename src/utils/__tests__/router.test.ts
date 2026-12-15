@@ -20,6 +20,12 @@ describe('router profile & legacy URL handling', () => {
     expect(hidesBottomNav({ type: 'settings' })).toBe(true);
   });
 
+  it('parses and builds /prayers as a dedicated prayer times route', () => {
+    expect(parseRoute('/prayers', '')).toEqual({ type: 'prayers' });
+    expect(buildPath({ type: 'prayers' })).toBe('/prayers');
+    expect(hidesBottomNav({ type: 'prayers' })).toBe(true);
+  });
+
   it('shows bottom nav on profile tab and hides it on ramadan schedule and admin panel', () => {
     expect(hidesBottomNav({ type: 'tab', tab: 'profile' })).toBe(false);
     expect(hidesBottomNav({ type: 'ramadan' })).toBe(true);

@@ -1,5 +1,9 @@
 import { useMemo } from 'react';
-import { Ban, Clock, Moon } from 'lucide-react';
+import {
+  AlertTriangle,
+  Ban,
+  Moon,
+} from 'lucide-react';
 import { useLiveSecondNow } from '../hooks/useLiveSecondNow';
 import {
   formatCountdownBn,
@@ -8,12 +12,13 @@ import {
   type FastingCalculationMethod,
   type FastingLocation,
 } from '../utils/fasting';
+import { toBanglaDigits } from '../utils/formatters';
 import {
   computeDailyWaqtTimes,
   getActiveForbiddenPrayerWindow,
+  getApproachingForbiddenPrayerWindow,
   resolveContextualNaflPrayerWindow,
   resolvePrayerCardState,
-  type WaqtId,
 } from '../utils/islamicTime';
 import { addDays, formatDateKey } from '../utils/stats';
 
@@ -23,20 +28,6 @@ const JUMMAH_INK_SOFT = 'rgba(20, 54, 44, 0.72)';
 const JUMMAH_SAFFRON = '#7a4e0c';
 const JUMMAH_GOLD = '#e8c56a';
 const JUMMAH_EMERALD = '#0f6b4c';
-
-const WAQT_POSSESSIVE_LABEL_BN: Record<WaqtId, string> = {
-  fajr: 'ফজরের ওয়াক্ত',
-  dhuhr: 'যোহরের ওয়াক্ত',
-  asr: 'আসরের ওয়াক্ত',
-  maghrib: 'মাগরিবের ওয়াক্ত',
-  isha: 'এশার ওয়াক্ত',
-};
-
-interface PrayerTimeRangeRow {
-  label: string;
-  timeRange: string;
-  emphasized?: boolean;
-}
 
 function JummahMark({ className }: { className?: string }) {
   return (
@@ -55,19 +46,22 @@ interface PrayerTimesCardProps {
   location: FastingLocation;
   method: FastingCalculationMethod;
   timeFormat: '12h' | '24h';
+  onOpenPrayerTimes?: () => void;
 }
 
 /**
- * Compact, single-state present Prayer Time card styled after the forbidden-time notice:
+ * Compact, single-state present Prayer Time card on Home:
  * - During any of the 3 forbidden (makruh) windows: danger-tinted warning + window range + live countdown.
  * - On Friday before and during Dhuhr: a fixed emerald-and-gold Jummah surface, independent of the theme.
- * - Otherwise: accent-tinted present waqt (or labeled prayer time ranges between sunrise and zawal) + live countdown.
+ * - Otherwise: accent-tinted present waqt + live countdown + contextual Nafl row (Ishraq/Chasht, Awwabin, Tahajjud).
+ * - Tapping opens the dedicated full prayer timetable page (`/prayers`).
  */
 export function PrayerTimesCard({
   now,
   location,
   method,
   timeFormat,
+  onOpenPrayerTimes,
 }: PrayerTimesCardProps) {
   const liveNow = useLiveSecondNow(true, now);
   const timeZone = location.timeZone;
@@ -95,14 +89,41 @@ export function PrayerTimesCard({
     timeFormat,
     timeZone
   );
+  const approachingForbidden = activeForbidden
+    ? null
+    : getApproachingForbiddenPrayerWindow(
+        liveNow,
+        waqts.today,
+        timeFormat,
+        timeZone
+      );
   const isFriday =
     Number.isFinite(calendarDate.getTime()) && calendarDate.getDay() === 5;
+
+  const prayerState = resolvePrayerCardState(
+    liveNow,
+    waqts.yesterday,
+    waqts.today,
+    waqts.tomorrow,
+    timeFormat,
+    timeZone
+  );
+  const contextualNafl = activeForbidden
+    ? null
+    : resolveContextualNaflPrayerWindow(
+        liveNow,
+        waqts.yesterday,
+        waqts.today,
+        waqts.tomorrow,
+        timeFormat,
+        timeZone
+      );
 
   let titleBn: string;
   let subtitleBn: string;
   let remainingFormattedBn: string;
+  let countdownCaptionBn: string;
   let progressPercent: number;
-  let prayerTimeRangeRows: PrayerTimeRangeRow[] | null = null;
   let isForbidden = false;
   let isJummah = false;
 
@@ -111,93 +132,38 @@ export function PrayerTimesCard({
     titleBn = 'এখন নামাজ পড়া যাবে না';
     subtitleBn = `${activeForbidden.window.titleBn} • ${activeForbidden.window.startFormatted} – ${activeForbidden.window.endFormatted}`;
     remainingFormattedBn = formatCountdownBn(activeForbidden.remainingMs);
+    countdownCaptionBn = 'নিষিদ্ধ সময় শেষ হতে';
     progressPercent = activeForbidden.progressPercent;
+  } else if (prayerState.current) {
+    isJummah = isFriday && prayerState.current.id === 'dhuhr';
+    titleBn = isJummah ? 'জুমুআহ ওয়াক্ত' : `${prayerState.current.titleBn} ওয়াক্ত`;
+    subtitleBn = `${prayerState.current.startFormatted} – ${prayerState.current.endFormatted}`;
+    remainingFormattedBn = formatCountdownBn(prayerState.remainingMs);
+    countdownCaptionBn = prayerState.countdownCaptionBn;
+    progressPercent = prayerState.current.progressPercent;
   } else {
-    const state = resolvePrayerCardState(
-      liveNow,
-      waqts.yesterday,
-      waqts.today,
-      waqts.tomorrow,
+    isJummah = isFriday;
+    const nowMs = liveNow.getTime();
+    const gapStartMs = waqts.today.sunrise.getTime();
+    const gapEndMs = waqts.today.dhuhr.getTime();
+    const totalMs = Math.max(1, gapEndMs - gapStartMs);
+    const elapsedMs = Math.max(0, nowMs - gapStartMs);
+
+    const dhuhrStart = formatPrayerTimeBn(
+      waqts.today.dhuhr,
       timeFormat,
       timeZone
     );
-    const contextualNafl = resolveContextualNaflPrayerWindow(
-      liveNow,
-      waqts.yesterday,
-      waqts.today,
-      waqts.tomorrow,
-      timeFormat,
-      timeZone
+    const dhuhrEnd = formatPrayerTimeBn(waqts.today.asr, timeFormat, timeZone);
+
+    titleBn = isJummah ? 'জুমুআহ শুরু হতে' : 'যোহর শুরু হতে';
+    subtitleBn = `${isJummah ? 'জুমা' : 'যোহর'}: ${dhuhrStart} – ${dhuhrEnd}`;
+    remainingFormattedBn = formatCountdownBn(prayerState.remainingMs);
+    countdownCaptionBn = isJummah ? 'জুমুআহ শুরু হতে' : prayerState.countdownCaptionBn;
+    progressPercent = Math.min(
+      100,
+      Math.max(0, Math.round((elapsedMs / totalMs) * 100))
     );
-
-    if (state.current) {
-      isJummah = isFriday && state.current.id === 'dhuhr';
-      titleBn = isJummah ? 'জুমুআহ ওয়াক্ত' : `${state.current.titleBn} ওয়াক্ত`;
-      const currentRangeBn = `${state.current.startFormatted} – ${state.current.endFormatted}`;
-      if (contextualNafl) {
-        prayerTimeRangeRows = [
-          {
-            label: contextualNafl.labelBn,
-            timeRange: `${contextualNafl.startFormatted} – ${contextualNafl.endFormatted}`,
-          },
-          {
-            label: isJummah
-              ? 'জুমার ওয়াক্ত'
-              : WAQT_POSSESSIVE_LABEL_BN[state.current.id],
-            timeRange: currentRangeBn,
-            emphasized: true,
-          },
-        ];
-        subtitleBn = prayerTimeRangeRows
-          .map((row) => `${row.label}: ${row.timeRange}`)
-          .join(' • ');
-      } else {
-        subtitleBn = currentRangeBn;
-      }
-      remainingFormattedBn = formatCountdownBn(state.remainingMs);
-      progressPercent = state.current.progressPercent;
-    } else {
-      // Between sunrise makruh end and zawal: prioritize upcoming primary Fard (Dhuhr / Jummah),
-      // and show the optional Ishraq/Chasht and Jummah/Dhuhr ranges as separate labeled rows.
-      isJummah = isFriday;
-      const nowMs = liveNow.getTime();
-      const gapStartMs = waqts.today.sunrise.getTime();
-      const gapEndMs = waqts.today.dhuhr.getTime();
-      const totalMs = Math.max(1, gapEndMs - gapStartMs);
-      const elapsedMs = Math.max(0, nowMs - gapStartMs);
-
-      const dhuhrStart = formatPrayerTimeBn(
-        waqts.today.dhuhr,
-        timeFormat,
-        timeZone
-      );
-      const dhuhrEnd = formatPrayerTimeBn(waqts.today.asr, timeFormat, timeZone);
-
-      titleBn = isJummah ? 'জুমুআহ শুরু হতে' : 'যোহর শুরু হতে';
-      if (contextualNafl) {
-        prayerTimeRangeRows = [
-          {
-            label: contextualNafl.labelBn,
-            timeRange: `${contextualNafl.startFormatted} – ${contextualNafl.endFormatted}`,
-          },
-          {
-            label: isJummah ? 'জুমার ওয়াক্ত' : 'যোহরের ওয়াক্ত',
-            timeRange: `${dhuhrStart} – ${dhuhrEnd}`,
-            emphasized: true,
-          },
-        ];
-        subtitleBn = prayerTimeRangeRows
-          .map((row) => `${row.label}: ${row.timeRange}`)
-          .join(' • ');
-      } else {
-        subtitleBn = `${dhuhrStart} – ${dhuhrEnd}`;
-      }
-      remainingFormattedBn = formatCountdownBn(state.remainingMs);
-      progressPercent = Math.min(
-        100,
-        Math.max(0, Math.round((elapsedMs / totalMs) * 100))
-      );
-    }
   }
 
   const toneColor = isForbidden
@@ -206,11 +172,13 @@ export function PrayerTimesCard({
       ? JUMMAH_INK
       : 'var(--accent)';
   const subtitleColor = isJummah ? JUMMAH_INK_SOFT : 'var(--text-secondary)';
+  const mutedColor = isJummah ? JUMMAH_INK_SOFT : 'var(--text-muted)';
   const countdownColor = isForbidden
     ? 'var(--danger)'
     : isJummah
       ? JUMMAH_SAFFRON
       : 'var(--accent)';
+  const warningColor = isJummah ? JUMMAH_SAFFRON : 'var(--gold)';
   const iconColor = isForbidden
     ? 'var(--danger)'
     : isJummah
@@ -246,27 +214,34 @@ export function PrayerTimesCard({
           : 'var(--accent-soft)',
       };
 
+  const ariaSummary = contextualNafl
+    ? `${titleBn} — ${subtitleBn}, ${contextualNafl.labelBn} ${contextualNafl.startFormatted} – ${contextualNafl.endFormatted}, ${remainingFormattedBn} বাকি — পূর্ণ সময়সূচি দেখুন`
+    : `${titleBn} — ${subtitleBn}, ${remainingFormattedBn} বাকি — পূর্ণ সময়সূচি দেখুন`;
+
   return (
-    <section
-      aria-label={`${titleBn} — ${subtitleBn}, ${remainingFormattedBn} বাকি`}
-      className="relative overflow-hidden rounded-xl px-4 py-3 sm:px-3.5 sm:py-2.5 space-y-2.5 sm:space-y-2"
+    <button
+      type="button"
+      onClick={onOpenPrayerTimes}
+      aria-label={ariaSummary}
+      className="relative w-full text-left overflow-hidden rounded-xl px-4 py-3 sm:px-3.5 sm:py-2.5 space-y-2.5 sm:space-y-2 cursor-pointer group transition-opacity active:opacity-80"
       style={sectionStyle}
     >
+      {/* Header Row */}
       <div className="relative z-10 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 sm:gap-2.5 min-w-0">
-          <span
-            className="w-9 h-9 sm:w-7 sm:h-7 rounded-full flex items-center justify-center shrink-0"
-            style={{ backgroundColor: iconBg, color: iconColor }}
-            aria-hidden="true"
-          >
-            {isForbidden ? (
-              <Ban className="w-4 h-4 sm:w-3.5 sm:h-3.5" strokeWidth={2.2} />
-            ) : isJummah ? (
-              <JummahMark className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-            ) : (
-              <Clock className="w-4 h-4 sm:w-3.5 sm:h-3.5" strokeWidth={2.2} />
-            )}
-          </span>
+          {(isForbidden || isJummah) && (
+            <span
+              className="w-9 h-9 sm:w-7 sm:h-7 rounded-full flex items-center justify-center shrink-0"
+              style={{ backgroundColor: iconBg, color: iconColor }}
+              aria-hidden="true"
+            >
+              {isForbidden ? (
+                <Ban className="w-4 h-4 sm:w-3.5 sm:h-3.5" strokeWidth={2.2} />
+              ) : (
+                <JummahMark className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+              )}
+            </span>
+          )}
           <div className="min-w-0">
             <p
               className="text-sm sm:text-[13px] font-semibold leading-snug truncate"
@@ -274,49 +249,82 @@ export function PrayerTimesCard({
             >
               {titleBn}
             </p>
-            {!prayerTimeRangeRows && (
-              <p
-                className="text-[13px] sm:text-[11px] leading-snug truncate tabular-nums"
-                style={{ color: subtitleColor }}
-              >
-                {subtitleBn}
-              </p>
-            )}
+            <p
+              className="text-[13px] sm:text-[11px] leading-snug truncate tabular-nums"
+              style={{ color: subtitleColor }}
+            >
+              {subtitleBn}
+            </p>
           </div>
         </div>
 
-        <span
-          className="text-sm sm:text-xs font-semibold tabular-nums shrink-0 tracking-tight"
-          style={{ color: countdownColor }}
-        >
-          {remainingFormattedBn} বাকি
-        </span>
+        <div className="text-right shrink-0">
+          <p
+            className="text-sm sm:text-xs font-semibold tabular-nums leading-snug tracking-tight"
+            style={{ color: countdownColor }}
+          >
+            {remainingFormattedBn} বাকি
+          </p>
+          <p
+            className="text-[11px] sm:text-[10px] leading-tight"
+            style={{ color: mutedColor }}
+          >
+            {countdownCaptionBn}
+          </p>
+        </div>
       </div>
 
-      {prayerTimeRangeRows && (
-        <div className="relative z-10 grid grid-cols-2 gap-3 text-[11px] sm:text-[10px] leading-snug">
-          {prayerTimeRangeRows.map((row) => (
-            <div
-              key={row.label}
-              className={`min-w-0 ${row.emphasized ? 'text-right' : 'text-left'}`}
-            >
-              <p
-                className="truncate font-medium"
-                style={{ color: row.emphasized ? toneColor : subtitleColor }}
-              >
-                {row.label}
-              </p>
-              <p
-                className="mt-0.5 break-words tabular-nums"
-                style={{ color: row.emphasized ? toneColor : subtitleColor }}
-              >
-                {row.timeRange}
-              </p>
-            </div>
-          ))}
+      {/* Gentle Pre-Makruh Warning (<= 15m before next forbidden window) */}
+      {approachingForbidden && (
+        <div
+          className="relative z-10 flex items-center justify-between gap-2 text-xs sm:text-[11px] leading-snug"
+          style={{ color: warningColor }}
+        >
+          <span className="inline-flex items-center gap-1.5 min-w-0 font-medium">
+            <AlertTriangle className="w-3.5 h-3.5 sm:w-3 sm:h-3 shrink-0" />
+            <span className="truncate">
+              {approachingForbidden.window.titleBn} আর{' '}
+              {toBanglaDigits(approachingForbidden.remainingMinutes)} মি. পরে
+            </span>
+          </span>
+          <span className="shrink-0 tabular-nums opacity-85">
+            {approachingForbidden.window.startFormatted}
+          </span>
         </div>
       )}
 
+      {/* Contextual Nafl Row (clean, no extra hairline above progress bar) */}
+      {contextualNafl && (
+        <div className="relative z-10 flex items-center justify-between gap-2 text-xs sm:text-[11px] leading-snug">
+          <span
+            className="inline-flex items-center gap-1.5 min-w-0 font-medium"
+            style={{ color: subtitleColor }}
+          >
+            <span className="truncate">{contextualNafl.labelBn}</span>
+            {contextualNafl.isActive && (
+              <span
+                className="inline-flex items-center gap-1 text-[10px] font-semibold shrink-0"
+                style={{ color: toneColor }}
+              >
+                <span
+                  className="w-1.5 h-1.5 rounded-full"
+                  style={{ backgroundColor: toneColor }}
+                  aria-hidden="true"
+                />
+                চলমান
+              </span>
+            )}
+          </span>
+          <span
+            className="shrink-0 tabular-nums font-medium"
+            style={{ color: contextualNafl.isActive ? toneColor : subtitleColor }}
+          >
+            {contextualNafl.startFormatted} – {contextualNafl.endFormatted}
+          </span>
+        </div>
+      )}
+
+      {/* Slim 3px Progress Bar at Bottom */}
       <div
         className="relative z-10 h-[3px] w-full rounded-full overflow-hidden"
         style={{ backgroundColor: trackBg }}
@@ -330,6 +338,6 @@ export function PrayerTimesCard({
           }}
         />
       </div>
-    </section>
+    </button>
   );
 }

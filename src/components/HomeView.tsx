@@ -75,6 +75,7 @@ interface HomeViewProps {
   onOpenRoutineDetails: (routine: Routine) => void;
   onOpenStats: () => void;
   onOpenFastingSchedule: () => void;
+  onOpenPrayerTimes: () => void;
   onOpenTazkiyah: (options?: {
     tab?: TazkiyahTabRoute;
     focusItemId?: string;
@@ -102,6 +103,7 @@ export function HomeView({
   onOpenRoutineDetails,
   onOpenStats,
   onOpenFastingSchedule,
+  onOpenPrayerTimes,
   onOpenTazkiyah,
   onOpenAsma,
   onOpenQazaSetup,
@@ -383,12 +385,13 @@ export function HomeView({
           onOpenSchedule={onOpenFastingSchedule}
         />
 
-        {/* Prayer Times: current waqt + 5 waqt row + forbidden prayer windows */}
+        {/* Prayer Times: current waqt + contextual Nafl; tap opens /prayers */}
         <PrayerTimesCard
           now={now}
           location={fastingLocation}
           method={fastingMethod}
           timeFormat={fastingTimeFormat}
+          onOpenPrayerTimes={onOpenPrayerTimes}
         />
 
         {/* Admin-Published Home Spotlight Card */}

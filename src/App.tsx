@@ -10,6 +10,7 @@ import { FastingScheduleView } from './components/FastingScheduleView';
 import { GlobalSearchOverlay } from './components/GlobalSearchOverlay';
 import { HomeView } from './components/HomeView';
 import { PageReaderView } from './components/PageReaderView';
+import { PrayerTimesView } from './components/PrayerTimesView';
 import { ProfileView, type ProfileSection } from './components/ProfileView';
 import { PwaInstallPrompt } from './components/PwaInstallPrompt';
 import { QazaView } from './components/QazaView';
@@ -484,6 +485,10 @@ export function App() {
 
   const openRamadanSchedule = useCallback(() => {
     navigate({ type: 'ramadan' });
+  }, [navigate]);
+
+  const openPrayerTimes = useCallback(() => {
+    navigate({ type: 'prayers' });
   }, [navigate]);
 
   const openTazkiyah = useCallback(
@@ -1155,6 +1160,19 @@ export function App() {
     );
   }
 
+  if (route.type === 'prayers') {
+    return (
+      <>
+        <PrayerTimesView
+          settings={settings}
+          onBack={closeSubView}
+          onOpenSettings={openSettings}
+        />
+        {globalOverlays}
+      </>
+    );
+  }
+
   if (route.type === 'qaza') {
     return (
       <>
@@ -1281,6 +1299,7 @@ export function App() {
           onOpenRoutineDetails={openRoutineDetails}
           onOpenStats={openStats}
           onOpenFastingSchedule={openRamadanSchedule}
+          onOpenPrayerTimes={openPrayerTimes}
           onOpenTazkiyah={openTazkiyah}
           onOpenAsma={openAsma}
           onOpenQazaSetup={() => navigate({ type: 'qaza' })}

@@ -8,7 +8,9 @@ import {
   FORBIDDEN_ZAWAL_MINUTES,
   formatReadingDurationBn,
   getActiveForbiddenPrayerWindow,
+  getApproachingForbiddenPrayerWindow,
   getDailyForbiddenPrayerWindows,
+  getDailyNaflPrayerWindows,
   getIslamicDayKeyForInstant,
   getIslamicWeekdayForInstant,
   getNextForbiddenPrayerWindow,
@@ -557,5 +559,57 @@ describe('islamicTime — Prayer Times card state', () => {
     expect(tahajjudPreFajr?.start.getTime()).toBe(expectedPrevNightStart);
     expect(tahajjudPreFajr?.end.getTime()).toBe(today.fajr.getTime());
     expect(tahajjudPreFajr?.isActive).toBe(true);
+  });
+
+  it('detects approaching forbidden prayer windows within 15 minutes and returns null outside or during', () => {
+    // 25 minutes before sunset makruh starts -> null
+    const sunsetMakruhStart = at(today.maghrib, -FORBIDDEN_SUNSET_MINUTES * 60_000);
+    expect(
+      getApproachingForbiddenPrayerWindow(
+        at(sunsetMakruhStart, -25 * 60_000),
+        today,
+        '12h',
+        'Asia/Dhaka'
+      )
+    ).toBeNull();
+
+    // 10 minutes before sunset makruh starts -> approaching sunset
+    const approachingSunset = getApproachingForbiddenPrayerWindow(
+      at(sunsetMakruhStart, -10 * 60_000),
+      today,
+      '12h',
+      'Asia/Dhaka'
+    );
+    expect(approachingSunset?.window.id).toBe('sunset');
+    expect(approachingSunset?.remainingMinutes).toBe(10);
+
+    // Already inside sunset makruh -> null
+    expect(
+      getApproachingForbiddenPrayerWindow(
+        at(sunsetMakruhStart, 2 * 60_000),
+        today,
+        '12h',
+        'Asia/Dhaka'
+      )
+    ).toBeNull();
+  });
+
+  it('returns all 3 daily Nafl prayer windows for the expanded timetable', () => {
+    const windows = getDailyNaflPrayerWindows(
+      at(today.maghrib, 15 * 60_000),
+      yesterday,
+      today,
+      tomorrow,
+      '12h',
+      'Asia/Dhaka'
+    );
+    expect(windows.map((w) => w.id)).toEqual([
+      'ishraq_chasht',
+      'awwabin',
+      'tahajjud',
+    ]);
+    expect(windows[0].isActive).toBe(false);
+    expect(windows[1].isActive).toBe(true);
+    expect(windows[2].isActive).toBe(false);
   });
 });

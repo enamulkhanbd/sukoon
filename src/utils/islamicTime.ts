@@ -111,6 +111,9 @@ export const FORBIDDEN_SUNSET_MINUTES = 15;
 export const ISHRAQ_START_AFTER_SUNRISE_MINUTES = 15;
 export const DUHA_END_BEFORE_DHUHR_MINUTES = 10;
 
+/** Lead time (minutes) before a forbidden window to show a gentle pre-warning */
+export const APPROACHING_FORBIDDEN_LEAD_MINUTES = 15;
+
 export interface IslamicDayContext {
   now: Date;
   gregorianDate: Date;
@@ -688,4 +691,95 @@ export function resolveContextualNaflPrayerWindow(
     nightStartMs + Math.round((Math.max(0, nightEndMs - nightStartMs) * 2) / 3)
   );
   return build('tahajjud', 'নফল • তাহাজ্জুদ', lastThirdStart, tomorrow.fajr);
+}
+
+export interface ApproachingForbiddenPrayerInfo {
+  window: ForbiddenPrayerWindow;
+  remainingMs: number;
+  remainingMinutes: number;
+}
+
+/**
+ * Returns the upcoming forbidden (makruh) prayer window if it begins within `leadMinutes`
+ * (default 15m) and `now` is not already inside a forbidden window; otherwise `null`.
+ */
+export function getApproachingForbiddenPrayerWindow(
+  now: Date,
+  todayWaqts: DailyWaqtTimes,
+  timeFormat: '12h' | '24h' = '12h',
+  timeZone?: string,
+  leadMinutes = APPROACHING_FORBIDDEN_LEAD_MINUTES
+): ApproachingForbiddenPrayerInfo | null {
+  if (getActiveForbiddenPrayerWindow(now, todayWaqts, timeFormat, timeZone)) {
+    return null;
+  }
+  const nowMs = now.getTime();
+  const maxLeadMs = Math.max(1, leadMinutes) * 60_000;
+  const windows = getDailyForbiddenPrayerWindows(todayWaqts, timeFormat, timeZone);
+
+  for (const window of windows) {
+    const startMs = window.start.getTime();
+    const diffMs = startMs - nowMs;
+    if (diffMs > 0 && diffMs <= maxLeadMs) {
+      return {
+        window,
+        remainingMs: diffMs,
+        remainingMinutes: Math.max(1, Math.ceil(diffMs / 60_000)),
+      };
+    }
+  }
+  return null;
+}
+
+/**
+ * Returns all 3 daily Nafl prayer windows (Ishraq/Chasht, Awwabin, Tahajjud)
+ * for the expanded full timetable view.
+ */
+export function getDailyNaflPrayerWindows(
+  now: Date,
+  yesterday: DailyWaqtTimes,
+  today: DailyWaqtTimes,
+  tomorrow: DailyWaqtTimes,
+  timeFormat: '12h' | '24h' = '12h',
+  timeZone?: string
+): ContextualNaflPrayerWindow[] {
+  const nowMs = now.getTime();
+  const build = (
+    id: NaflPrayerId,
+    labelBn: string,
+    start: Date,
+    end: Date
+  ): ContextualNaflPrayerWindow => ({
+    id,
+    labelBn,
+    start,
+    end,
+    startFormatted: formatPrayerTimeBn(start, timeFormat, timeZone),
+    endFormatted: formatPrayerTimeBn(end, timeFormat, timeZone),
+    isActive: nowMs >= start.getTime() && nowMs < end.getTime(),
+  });
+
+  const duhaStart = new Date(
+    today.sunrise.getTime() + ISHRAQ_START_AFTER_SUNRISE_MINUTES * 60_000
+  );
+  const duhaEnd = new Date(
+    Math.max(
+      duhaStart.getTime(),
+      today.dhuhr.getTime() - DUHA_END_BEFORE_DHUHR_MINUTES * 60_000
+    )
+  );
+
+  const isPreFajr = nowMs < today.fajr.getTime();
+  const nightStartMs = (isPreFajr ? yesterday.maghrib : today.maghrib).getTime();
+  const nightEnd = isPreFajr ? today.fajr : tomorrow.fajr;
+  const lastThirdStart = new Date(
+    nightStartMs +
+      Math.round((Math.max(0, nightEnd.getTime() - nightStartMs) * 2) / 3)
+  );
+
+  return [
+    build('ishraq_chasht', 'ইশরাক / চাশত', duhaStart, duhaEnd),
+    build('awwabin', 'আওয়াবীন', today.maghrib, today.isha),
+    build('tahajjud', 'তাহাজ্জুদ (শেষ তৃতীয়াংশ)', lastThirdStart, nightEnd),
+  ];
 }

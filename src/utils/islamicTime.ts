@@ -107,6 +107,10 @@ export const FORBIDDEN_SUNRISE_MINUTES = 15;
 export const FORBIDDEN_ZAWAL_MINUTES = 6;
 export const FORBIDDEN_SUNSET_MINUTES = 15;
 
+/** Contextual Nafl (Ishraq/Chasht) boundary offsets in minutes */
+export const ISHRAQ_START_AFTER_SUNRISE_MINUTES = 15;
+export const DUHA_END_BEFORE_DHUHR_MINUTES = 10;
+
 export interface IslamicDayContext {
   now: Date;
   gregorianDate: Date;
@@ -588,4 +592,100 @@ export function getNextForbiddenPrayerWindow(
     };
   }
   return null;
+}
+
+export type NaflPrayerId = 'ishraq_chasht' | 'awwabin' | 'tahajjud';
+
+export interface ContextualNaflPrayerWindow {
+  id: NaflPrayerId;
+  labelBn: string;
+  start: Date;
+  end: Date;
+  startFormatted: string;
+  endFormatted: string;
+  /** True when `now` is currently inside `[start, end)`. */
+  isActive: boolean;
+}
+
+/**
+ * Resolves the contextually relevant Nafl prayer window for the current moment:
+ * - Morning gap (after sunrise makruh -> before zawal): Ishraq/Chasht (`sunrise + 15m` -> `dhuhr - 10m`)
+ * - Maghrib waqt (`maghrib` -> `isha`): Awwabin (`maghrib` -> `isha`)
+ * - Isha waqt (`isha` -> next `fajr`, across midnight): Tahajjud (last third of the night -> next `fajr`)
+ * - Fajr, Dhuhr, Asr, and all 3 forbidden windows: `null`
+ */
+export function resolveContextualNaflPrayerWindow(
+  now: Date,
+  yesterday: DailyWaqtTimes,
+  today: DailyWaqtTimes,
+  tomorrow: DailyWaqtTimes,
+  timeFormat: '12h' | '24h' = '12h',
+  timeZone?: string
+): ContextualNaflPrayerWindow | null {
+  if (getActiveForbiddenPrayerWindow(now, today, timeFormat, timeZone)) {
+    return null;
+  }
+
+  const nowMs = now.getTime();
+  const build = (
+    id: NaflPrayerId,
+    labelBn: string,
+    start: Date,
+    end: Date
+  ): ContextualNaflPrayerWindow => ({
+    id,
+    labelBn,
+    start,
+    end,
+    startFormatted: formatPrayerTimeBn(start, timeFormat, timeZone),
+    endFormatted: formatPrayerTimeBn(end, timeFormat, timeZone),
+    isActive: nowMs >= start.getTime() && nowMs < end.getTime(),
+  });
+
+  // 1. After midnight before today's Fajr -> Isha waqt -> Tahajjud (last third of yesterday Maghrib -> today Fajr)
+  if (nowMs < today.fajr.getTime()) {
+    const nightStartMs = yesterday.maghrib.getTime();
+    const nightEndMs = today.fajr.getTime();
+    const lastThirdStart = new Date(
+      nightStartMs + Math.round((Math.max(0, nightEndMs - nightStartMs) * 2) / 3)
+    );
+    return build('tahajjud', 'নফল • তাহাজ্জুদ', lastThirdStart, today.fajr);
+  }
+
+  // 2. Fajr waqt -> no Nafl (makruh after Fajr)
+  if (nowMs < today.sunrise.getTime()) {
+    return null;
+  }
+
+  // 3. Morning gap (between sunrise makruh end and zawal start) -> Ishraq/Chasht
+  if (nowMs < today.dhuhr.getTime()) {
+    const duhaStart = new Date(
+      today.sunrise.getTime() + ISHRAQ_START_AFTER_SUNRISE_MINUTES * 60_000
+    );
+    const duhaEnd = new Date(
+      Math.max(
+        duhaStart.getTime(),
+        today.dhuhr.getTime() - DUHA_END_BEFORE_DHUHR_MINUTES * 60_000
+      )
+    );
+    return build('ishraq_chasht', 'নফল • ইশরাক/চাশত', duhaStart, duhaEnd);
+  }
+
+  // 4. Dhuhr & Asr waqts -> no contextual time-bound Nafl
+  if (nowMs < today.maghrib.getTime()) {
+    return null;
+  }
+
+  // 5. Maghrib waqt -> Awwabin
+  if (nowMs < today.isha.getTime()) {
+    return build('awwabin', 'নফল • আওয়াবীন', today.maghrib, today.isha);
+  }
+
+  // 6. Isha waqt (after today's Isha before midnight) -> Tahajjud (last third of today Maghrib -> tomorrow Fajr)
+  const nightStartMs = today.maghrib.getTime();
+  const nightEndMs = tomorrow.fajr.getTime();
+  const lastThirdStart = new Date(
+    nightStartMs + Math.round((Math.max(0, nightEndMs - nightStartMs) * 2) / 3)
+  );
+  return build('tahajjud', 'নফল • তাহাজ্জুদ', lastThirdStart, tomorrow.fajr);
 }

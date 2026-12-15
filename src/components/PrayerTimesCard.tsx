@@ -11,7 +11,9 @@ import {
 import {
   computeDailyWaqtTimes,
   getActiveForbiddenPrayerWindow,
+  resolveContextualNaflPrayerWindow,
   resolvePrayerCardState,
+  type WaqtId,
 } from '../utils/islamicTime';
 import { addDays, formatDateKey } from '../utils/stats';
 
@@ -21,8 +23,14 @@ const JUMMAH_INK_SOFT = 'rgba(20, 54, 44, 0.72)';
 const JUMMAH_SAFFRON = '#7a4e0c';
 const JUMMAH_GOLD = '#e8c56a';
 const JUMMAH_EMERALD = '#0f6b4c';
-const ISHRAQ_START_AFTER_SUNRISE_MINUTES = 15;
-const DUHA_END_BEFORE_DHUHR_MINUTES = 10;
+
+const WAQT_POSSESSIVE_LABEL_BN: Record<WaqtId, string> = {
+  fajr: 'ফজরের ওয়াক্ত',
+  dhuhr: 'যোহরের ওয়াক্ত',
+  asr: 'আসরের ওয়াক্ত',
+  maghrib: 'মাগরিবের ওয়াক্ত',
+  isha: 'এশার ওয়াক্ত',
+};
 
 interface PrayerTimeRangeRow {
   label: string;
@@ -113,49 +121,44 @@ export function PrayerTimesCard({
       timeFormat,
       timeZone
     );
+    const contextualNafl = resolveContextualNaflPrayerWindow(
+      liveNow,
+      waqts.yesterday,
+      waqts.today,
+      waqts.tomorrow,
+      timeFormat,
+      timeZone
+    );
 
     if (state.current) {
       isJummah = isFriday && state.current.id === 'dhuhr';
       titleBn = isJummah ? 'জুমুআহ ওয়াক্ত' : `${state.current.titleBn} ওয়াক্ত`;
-      subtitleBn = `${state.current.startFormatted} – ${state.current.endFormatted}`;
-      if (isJummah) {
-        const duhaStart = new Date(
-          waqts.today.sunrise.getTime() +
-            ISHRAQ_START_AFTER_SUNRISE_MINUTES * 60_000
-        );
-        const duhaEnd = new Date(
-          waqts.today.dhuhr.getTime() - DUHA_END_BEFORE_DHUHR_MINUTES * 60_000
-        );
-        const duhaStartFormatted = formatPrayerTimeBn(
-          duhaStart,
-          timeFormat,
-          timeZone
-        );
-        const duhaEndFormatted = formatPrayerTimeBn(
-          duhaEnd,
-          timeFormat,
-          timeZone
-        );
+      const currentRangeBn = `${state.current.startFormatted} – ${state.current.endFormatted}`;
+      if (contextualNafl) {
         prayerTimeRangeRows = [
           {
-            label: 'নফল • ইশরাক/চাশত',
-            timeRange: `${duhaStartFormatted} – ${duhaEndFormatted}`,
+            label: contextualNafl.labelBn,
+            timeRange: `${contextualNafl.startFormatted} – ${contextualNafl.endFormatted}`,
           },
           {
-            label: 'জুমার ওয়াক্ত',
-            timeRange: subtitleBn,
+            label: isJummah
+              ? 'জুমার ওয়াক্ত'
+              : WAQT_POSSESSIVE_LABEL_BN[state.current.id],
+            timeRange: currentRangeBn,
             emphasized: true,
           },
         ];
         subtitleBn = prayerTimeRangeRows
           .map((row) => `${row.label}: ${row.timeRange}`)
           .join(' • ');
+      } else {
+        subtitleBn = currentRangeBn;
       }
       remainingFormattedBn = formatCountdownBn(state.remainingMs);
       progressPercent = state.current.progressPercent;
     } else {
       // Between sunrise makruh end and zawal: prioritize upcoming primary Fard (Dhuhr / Jummah),
-      // and show the Jummah/Dhuhr and optional Ishraq/Chasht ranges as separate labeled rows.
+      // and show the optional Ishraq/Chasht and Jummah/Dhuhr ranges as separate labeled rows.
       isJummah = isFriday;
       const nowMs = liveNow.getTime();
       const gapStartMs = waqts.today.sunrise.getTime();
@@ -169,35 +172,26 @@ export function PrayerTimesCard({
         timeZone
       );
       const dhuhrEnd = formatPrayerTimeBn(waqts.today.asr, timeFormat, timeZone);
-      const duhaStart = new Date(
-        waqts.today.sunrise.getTime() +
-          ISHRAQ_START_AFTER_SUNRISE_MINUTES * 60_000
-      );
-      const duhaEnd = new Date(
-        waqts.today.dhuhr.getTime() - DUHA_END_BEFORE_DHUHR_MINUTES * 60_000
-      );
-      const duhaStartFormatted = formatPrayerTimeBn(
-        duhaStart,
-        timeFormat,
-        timeZone
-      );
-      const duhaEndFormatted = formatPrayerTimeBn(duhaEnd, timeFormat, timeZone);
 
       titleBn = isJummah ? 'জুমুআহ শুরু হতে' : 'যোহর শুরু হতে';
-      prayerTimeRangeRows = [
-        {
-          label: 'নফল • ইশরাক/চাশত',
-          timeRange: `${duhaStartFormatted} – ${duhaEndFormatted}`,
-        },
-        {
-          label: isJummah ? 'জুমার ওয়াক্ত' : 'যোহরের ওয়াক্ত',
-          timeRange: `${dhuhrStart} – ${dhuhrEnd}`,
-          emphasized: true,
-        },
-      ];
-      subtitleBn = prayerTimeRangeRows
-        .map((row) => `${row.label}: ${row.timeRange}`)
-        .join(' • ');
+      if (contextualNafl) {
+        prayerTimeRangeRows = [
+          {
+            label: contextualNafl.labelBn,
+            timeRange: `${contextualNafl.startFormatted} – ${contextualNafl.endFormatted}`,
+          },
+          {
+            label: isJummah ? 'জুমার ওয়াক্ত' : 'যোহরের ওয়াক্ত',
+            timeRange: `${dhuhrStart} – ${dhuhrEnd}`,
+            emphasized: true,
+          },
+        ];
+        subtitleBn = prayerTimeRangeRows
+          .map((row) => `${row.label}: ${row.timeRange}`)
+          .join(' • ');
+      } else {
+        subtitleBn = `${dhuhrStart} – ${dhuhrEnd}`;
+      }
       remainingFormattedBn = formatCountdownBn(state.remainingMs);
       progressPercent = Math.min(
         100,

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_FASTING_LOCATION } from '../fasting';
 import {
   computeDailyWaqtTimes,
+  DUHA_END_BEFORE_DHUHR_MINUTES,
   FORBIDDEN_SUNRISE_MINUTES,
   FORBIDDEN_SUNSET_MINUTES,
   FORBIDDEN_ZAWAL_MINUTES,
@@ -11,7 +12,9 @@ import {
   getIslamicDayKeyForInstant,
   getIslamicWeekdayForInstant,
   getNextForbiddenPrayerWindow,
+  ISHRAQ_START_AFTER_SUNRISE_MINUTES,
   JUMMAH_SURAH_ID,
+  resolveContextualNaflPrayerWindow,
   resolvePrayerCardState,
   resolveIslamicDayContext,
 } from '../islamicTime';
@@ -413,5 +416,146 @@ describe('islamicTime — Prayer Times card state', () => {
     expect(
       getIslamicWeekdayForInstant(at(today.maghrib, 60_000), DEFAULT_FASTING_LOCATION)
     ).toBe(5);
+  });
+
+  it('resolves contextual Nafl prayer windows for Ishraq/Chasht, Awwabin, and Tahajjud', () => {
+    // Fajr -> null
+    expect(
+      resolveContextualNaflPrayerWindow(
+        at(today.fajr, 15 * 60_000),
+        yesterday,
+        today,
+        tomorrow,
+        '12h',
+        'Asia/Dhaka'
+      )
+    ).toBeNull();
+
+    // Forbidden sunrise window -> null
+    expect(
+      resolveContextualNaflPrayerWindow(
+        at(today.sunrise, 5 * 60_000),
+        yesterday,
+        today,
+        tomorrow,
+        '12h',
+        'Asia/Dhaka'
+      )
+    ).toBeNull();
+
+    // Morning gap after sunrise makruh -> Ishraq/Chasht
+    const ishraq = resolveContextualNaflPrayerWindow(
+      at(today.sunrise, 45 * 60_000),
+      yesterday,
+      today,
+      tomorrow,
+      '12h',
+      'Asia/Dhaka'
+    );
+    expect(ishraq?.id).toBe('ishraq_chasht');
+    expect(ishraq?.labelBn).toBe('নফল • ইশরাক/চাশত');
+    expect(ishraq?.start.getTime()).toBe(
+      today.sunrise.getTime() + ISHRAQ_START_AFTER_SUNRISE_MINUTES * 60_000
+    );
+    expect(ishraq?.end.getTime()).toBe(
+      today.dhuhr.getTime() - DUHA_END_BEFORE_DHUHR_MINUTES * 60_000
+    );
+    expect(ishraq?.isActive).toBe(true);
+
+    // Forbidden zawal -> null
+    expect(
+      resolveContextualNaflPrayerWindow(
+        at(today.dhuhr, -2 * 60_000),
+        yesterday,
+        today,
+        tomorrow,
+        '12h',
+        'Asia/Dhaka'
+      )
+    ).toBeNull();
+
+    // Dhuhr & Asr -> null
+    expect(
+      resolveContextualNaflPrayerWindow(
+        at(today.dhuhr, 30 * 60_000),
+        yesterday,
+        today,
+        tomorrow,
+        '12h',
+        'Asia/Dhaka'
+      )
+    ).toBeNull();
+    expect(
+      resolveContextualNaflPrayerWindow(
+        at(today.asr, 30 * 60_000),
+        yesterday,
+        today,
+        tomorrow,
+        '12h',
+        'Asia/Dhaka'
+      )
+    ).toBeNull();
+
+    // Forbidden sunset -> null
+    expect(
+      resolveContextualNaflPrayerWindow(
+        at(today.maghrib, -5 * 60_000),
+        yesterday,
+        today,
+        tomorrow,
+        '12h',
+        'Asia/Dhaka'
+      )
+    ).toBeNull();
+
+    // Maghrib waqt -> Awwabin
+    const awwabin = resolveContextualNaflPrayerWindow(
+      at(today.maghrib, 10 * 60_000),
+      yesterday,
+      today,
+      tomorrow,
+      '12h',
+      'Asia/Dhaka'
+    );
+    expect(awwabin?.id).toBe('awwabin');
+    expect(awwabin?.labelBn).toBe('নফল • আওয়াবীন');
+    expect(awwabin?.start.getTime()).toBe(today.maghrib.getTime());
+    expect(awwabin?.end.getTime()).toBe(today.isha.getTime());
+    expect(awwabin?.isActive).toBe(true);
+
+    // Isha waqt before midnight -> Tahajjud (last third of today.maghrib -> tomorrow.fajr)
+    const expectedTonightStart =
+      today.maghrib.getTime() +
+      Math.round(((tomorrow.fajr.getTime() - today.maghrib.getTime()) * 2) / 3);
+    const tahajjudEvening = resolveContextualNaflPrayerWindow(
+      at(today.isha, 30 * 60_000),
+      yesterday,
+      today,
+      tomorrow,
+      '12h',
+      'Asia/Dhaka'
+    );
+    expect(tahajjudEvening?.id).toBe('tahajjud');
+    expect(tahajjudEvening?.labelBn).toBe('নফল • তাহাজ্জুদ');
+    expect(tahajjudEvening?.start.getTime()).toBe(expectedTonightStart);
+    expect(tahajjudEvening?.end.getTime()).toBe(tomorrow.fajr.getTime());
+    expect(tahajjudEvening?.isActive).toBe(false);
+
+    // Isha waqt after midnight inside last third -> Tahajjud active (yesterday.maghrib -> today.fajr)
+    const expectedPrevNightStart =
+      yesterday.maghrib.getTime() +
+      Math.round(((today.fajr.getTime() - yesterday.maghrib.getTime()) * 2) / 3);
+    const tahajjudPreFajr = resolveContextualNaflPrayerWindow(
+      at(today.fajr, -30 * 60_000),
+      yesterday,
+      today,
+      tomorrow,
+      '12h',
+      'Asia/Dhaka'
+    );
+    expect(tahajjudPreFajr?.id).toBe('tahajjud');
+    expect(tahajjudPreFajr?.start.getTime()).toBe(expectedPrevNightStart);
+    expect(tahajjudPreFajr?.end.getTime()).toBe(today.fajr.getTime());
+    expect(tahajjudPreFajr?.isActive).toBe(true);
   });
 });

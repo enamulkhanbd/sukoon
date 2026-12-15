@@ -24,11 +24,12 @@ import {
   type StatsPeriod,
   type YearMonthBucket,
 } from '../utils/stats';
-import { IconButton, SegmentedControl } from './ui';
+import { EmptyState, IconButton, PillButton, SegmentedControl } from './ui';
 
 interface StatsDashboardProps {
   settings: Settings;
   onOpenQaza?: () => void;
+  onStartReading?: () => void;
 }
 
 const PERIOD_TABS: Array<{ id: StatsPeriod; label: string }> = [
@@ -79,7 +80,11 @@ function getHeatmapCellColors(level: 0 | 1 | 2 | 3 | 4): {
   }
 }
 
-export function StatsDashboard({ settings, onOpenQaza }: StatsDashboardProps) {
+export function StatsDashboard({
+  settings,
+  onOpenQaza,
+  onStartReading,
+}: StatsDashboardProps) {
   const { duaMap: DUA_MAP } = useDuasCatalog();
   const { customDuaMap, version: customVersion } = useCustomDuas();
   const clock = useIslamicClock(settings);
@@ -503,6 +508,19 @@ export function StatsDashboard({ settings, onOpenQaza }: StatsDashboardProps) {
           </IconButton>
         </div>
       </section>
+
+      {historyRows?.length === 0 && onStartReading && (
+        <EmptyState
+          compact
+          title="এখনো কোনো আমল রেকর্ড হয়নি"
+          description="তিলাওয়াত বা জিকির শুরু করলে আপনার অগ্রগতি এখানে দেখা যাবে।"
+          action={
+            <PillButton variant="primary" size="sm" onClick={onStartReading}>
+              তিলাওয়াত শুরু করুন
+            </PillButton>
+          }
+        />
+      )}
 
       {/* Open Typographic Metric Ledger + Quiet Streak Line (Zero Cards) */}
       <section className="space-y-4">

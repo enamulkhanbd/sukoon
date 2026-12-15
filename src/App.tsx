@@ -1366,6 +1366,7 @@ export function App() {
           onUpdateSettings={handleUpdateSettings}
           onOpenFastingSchedule={openRamadanSchedule}
           onOpenQaza={() => navigate({ type: 'qaza' })}
+          onStartReading={() => handleTabChange('surahs')}
         />
       )}
 

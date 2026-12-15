@@ -183,7 +183,7 @@ export function PrayerTimesCard({
       );
       const duhaEndFormatted = formatPrayerTimeBn(duhaEnd, timeFormat, timeZone);
 
-      titleBn = isJummah ? 'জুমুআহ ওয়াক্ত' : 'যোহর ওয়াক্ত';
+      titleBn = isJummah ? 'জুমুআহ শুরু হতে' : 'যোহর শুরু হতে';
       prayerTimeRangeRows = [
         {
           label: 'নফল • ইশরাক/চাশত',
@@ -254,8 +254,6 @@ export function PrayerTimesCard({
 
   return (
     <section
-      role="status"
-      aria-live="polite"
       aria-label={`${titleBn} — ${subtitleBn}, ${remainingFormattedBn} বাকি`}
       className="relative overflow-hidden rounded-xl px-4 py-3 sm:px-3.5 sm:py-2.5 space-y-2.5 sm:space-y-2"
       style={sectionStyle}

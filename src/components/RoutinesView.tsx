@@ -1279,7 +1279,7 @@ export function RoutinesView({
                 <button
                   type="button"
                   onClick={openCreateModal}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium transition-opacity active:opacity-85 cursor-pointer shrink-0"
+                  className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 px-3.5 py-2 rounded-full text-xs font-medium transition-opacity active:opacity-85 cursor-pointer shrink-0"
                   style={{
                     backgroundColor: 'var(--accent)',
                     color: 'var(--accent-text)',

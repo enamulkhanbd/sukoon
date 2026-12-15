@@ -6,6 +6,25 @@ import { IconButton, PillButton } from './ui';
 
 const DISMISS_STORAGE_KEY = 'sukoon-pwa-prompt-dismissed';
 const SHOW_DELAY_MS = 2200;
+const VISIT_COUNT_KEY = 'sukoon-visit-count';
+const VISIT_MARK_KEY = 'sukoon-visit-counted';
+/** Let people use the app a few times before suggesting installation. */
+const MIN_VISITS_BEFORE_PROMPT = 3;
+
+/** Counts one visit per browser session (reloads do not add to it). */
+function recordVisit(): number {
+  try {
+    let count = Number(localStorage.getItem(VISIT_COUNT_KEY)) || 0;
+    if (!sessionStorage.getItem(VISIT_MARK_KEY)) {
+      count += 1;
+      localStorage.setItem(VISIT_COUNT_KEY, String(count));
+      sessionStorage.setItem(VISIT_MARK_KEY, '1');
+    }
+    return count;
+  } catch {
+    return 0;
+  }
+}
 
 function isPromptDismissed(): boolean {
   try {
@@ -37,9 +56,14 @@ export function PwaInstallPrompt({ hasBottomNav = true }: PwaInstallPromptProps)
   const [dismissed, setDismissed] = useState<boolean>(() => isPromptDismissed());
   const [ready, setReady] = useState(false);
   const [installing, setInstalling] = useState(false);
+  const [visits] = useState(recordVisit);
 
   const showIosHint = isIos && !canInstall && !isInstalled;
-  const eligible = !dismissed && !isInstalled && (canInstall || showIosHint);
+  const eligible =
+    visits >= MIN_VISITS_BEFORE_PROMPT &&
+    !dismissed &&
+    !isInstalled &&
+    (canInstall || showIosHint);
 
   useEffect(() => {
     if (!eligible) return;

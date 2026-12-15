@@ -2541,6 +2541,21 @@ function termToFlexiblePattern(term: string): string {
 }
 
 /**
+ * Moves a highlight boundary forward so it never separates a letter from its
+ * vowel signs (কার), other combining marks, or the rest of a conjunct (যুক্তাক্ষর).
+ */
+function extendToClusterEnd(text: string, index: number): number {
+  let end = index;
+  while (end < text.length) {
+    const joinsConjunct =
+      text[end - 1] === '\u09CD' && /\p{L}/u.test(text[end]);
+    if (!joinsConjunct && !/[\p{M}\u200C\u200D]/u.test(text[end])) break;
+    end += 1;
+  }
+  return end;
+}
+
+/**
  * Splits display text into highlighted/plain segments safely (no HTML injection).
  * Matches direct query words, Bangla spelling variants (ি/ী, দুআ/দোয়া), and synonym expansions.
  */
@@ -2602,8 +2617,10 @@ export function getHighlightSegments(
     if (match.index > lastIndex) {
       segments.push({ text: text.slice(lastIndex, match.index), highlight: false });
     }
-    segments.push({ text: match[0], highlight: true });
-    lastIndex = match.index + match[0].length;
+    const end = extendToClusterEnd(text, match.index + match[0].length);
+    segments.push({ text: text.slice(match.index, end), highlight: true });
+    lastIndex = end;
+    regex.lastIndex = end;
   }
 
   if (lastIndex === 0) {

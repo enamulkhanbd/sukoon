@@ -388,7 +388,7 @@ export function FastingScheduleView({
                     }`}
                     style={{
                       backgroundColor: day.isToday ? accentSoft : undefined,
-                      opacity: isPast ? 0.52 : 1,
+                      opacity: isPast ? 0.8 : 1,
                     }}
                   >
                     {/* Hijri Day Number */}

@@ -985,7 +985,7 @@ export function ReaderView({
                         }
                         title={`আয়াত ${toBanglaDigits(verse.verse_number)} চিহ্নিত করুন`}
                         aria-label={`আয়াত ${toBanglaDigits(verse.verse_number)}`}
-                        className="inline-flex items-center justify-center min-w-[1.65em] h-[1.65em] px-[0.38em] mx-1 rounded-full border align-middle font-semibold leading-none tracking-normal cursor-pointer transition-transform active:scale-90"
+                        className="relative after:absolute after:-inset-2.5 after:content-[''] inline-flex items-center justify-center min-w-[1.65em] h-[1.65em] px-[0.38em] mx-1 rounded-full border align-middle font-semibold leading-none tracking-normal cursor-pointer transition-transform active:scale-90"
                         style={{
                           fontFamily: '"Noto Sans Bengali", sans-serif',
                           fontSize: '0.42em',

@@ -334,3 +334,18 @@ describe('quranSearch offline cached verses & online HTML parser', () => {
     expect(merged[0]?.translationSegments).toEqual(segs);
   });
 });
+
+describe('getHighlightSegments grapheme boundaries', () => {
+  it('keeps Bangla vowel signs and conjuncts with their letter', () => {
+    const text = 'ঘুমানোর দুআ ও ঘুমের জিকির';
+    const marked = getHighlightSegments(text, 'ঘুম')
+      .filter((s) => s.highlight)
+      .map((s) => s.text);
+    expect(marked).toEqual(['ঘুমা', 'ঘুমে']);
+    expect(
+      getHighlightSegments(text, 'ঘুম')
+        .map((s) => s.text)
+        .join('')
+    ).toBe(text);
+  });
+});

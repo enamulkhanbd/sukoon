@@ -106,13 +106,9 @@ export function PageReaderView({
         ) {
           getPageFromQuranCom(pageNumber + 1).catch(() => {});
         }
-      } catch (err) {
+      } catch {
         if (signal?.aborted) return;
-        setError(
-          err instanceof Error
-            ? err.message
-            : 'পৃষ্ঠা লোড করা যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।'
-        );
+        setError('পৃষ্ঠা লোড করা যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।');
       } finally {
         if (!signal?.aborted) {
           setLoading(false);

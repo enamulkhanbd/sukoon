@@ -385,7 +385,7 @@ export function QazaView({ settings, onBack, onOpenQazaRoutine }: QazaViewProps)
                   divided
                   leading={<Edit3 className="w-4 h-4 text-accent" />}
                   title="কাজা হিসাব এডিট করুন"
-                  subtitle="বাকি সংখ্যা, বিতর/ফজরের সুন্নত বা পুনরায় ক্যালকুলেট"
+                  subtitle="বাকি সংখ্যা, বিতর বা পুনরায় ক্যালকুলেট"
                   trailing={<ChevronRight className="w-4 h-4 text-muted" />}
                   onClick={() => setSetupOpen(true)}
                 />

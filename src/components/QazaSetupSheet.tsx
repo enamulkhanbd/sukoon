@@ -70,7 +70,6 @@ export function QazaSetupSheet({
   const [enableSistersExemption, setEnableSistersExemption] = useState(false);
   const [menstruationDays, setMenstruationDays] = useState(6);
   const [includeWitr, setIncludeWitr] = useState(true);
-  const [includeFajrSunnat, setIncludeFajrSunnat] = useState(false);
   const [dailyTargetWaqt, setDailyTargetWaqt] = useState(6);
   const [manualExpanded, setManualExpanded] = useState(false);
   const [manualOverrideActive, setManualOverrideActive] = useState(false);
@@ -85,7 +84,6 @@ export function QazaSetupSheet({
       setEditView('manual');
       setYearBasis(existingProfile.yearBasis);
       setIncludeWitr(existingProfile.includeWitr);
-      setIncludeFajrSunnat(existingProfile.includeFajrSunnat === true);
       setDailyTargetWaqt(existingProfile.dailyTargetWaqt);
       setManualCounts({
         ...createEmptyWaqtCounts(),
@@ -106,7 +104,6 @@ export function QazaSetupSheet({
       setEnableSistersExemption(false);
       setMenstruationDays(6);
       setIncludeWitr(true);
-      setIncludeFajrSunnat(false);
       setDailyTargetWaqt(6);
       setManualExpanded(false);
       setManualOverrideActive(false);
@@ -114,8 +111,7 @@ export function QazaSetupSheet({
     }
   }, [open, existingProfile]);
 
-  const defaultDayWaqtCount =
-    5 + (includeWitr ? 1 : 0) + (includeFajrSunnat ? 1 : 0);
+  const defaultDayWaqtCount = 5 + (includeWitr ? 1 : 0);
 
   const calcResult = useMemo(() => {
     return calculateSmartQazaDays({
@@ -129,7 +125,7 @@ export function QazaSetupSheet({
       missedPercent,
       menstruationDaysPerMonth: enableSistersExemption ? menstruationDays : 0,
       includeWitr,
-      includeFajrSunnat,
+      includeFajrSunnat: false,
     });
   }, [
     mode,
@@ -143,7 +139,6 @@ export function QazaSetupSheet({
     enableSistersExemption,
     menstruationDays,
     includeWitr,
-    includeFajrSunnat,
   ]);
 
   const usingManualCounts =
@@ -154,22 +149,22 @@ export function QazaSetupSheet({
     return {
       ...base,
       witr: includeWitr ? base.witr : 0,
-      fajrSunnat: includeFajrSunnat ? (base.fajrSunnat ?? 0) : 0,
+      fajrSunnat: 0,
     };
-  }, [usingManualCounts, manualCounts, calcResult.counts, includeWitr, includeFajrSunnat]);
+  }, [usingManualCounts, manualCounts, calcResult.counts, includeWitr]);
 
   const activeWaqts = useMemo(
-    () => getActiveWaqtMeta(includeWitr, includeFajrSunnat),
-    [includeWitr, includeFajrSunnat]
+    () => getActiveWaqtMeta(includeWitr, false),
+    [includeWitr]
   );
 
   const totalWaqt = useMemo(
-    () => sumWaqtCounts(effectiveCounts, includeWitr, includeFajrSunnat),
-    [effectiveCounts, includeWitr, includeFajrSunnat]
+    () => sumWaqtCounts(effectiveCounts, includeWitr, false),
+    [effectiveCounts, includeWitr]
   );
   const totalRakat = useMemo(
-    () => sumWaqtRakats(effectiveCounts, includeWitr, includeFajrSunnat),
-    [effectiveCounts, includeWitr, includeFajrSunnat]
+    () => sumWaqtRakats(effectiveCounts, includeWitr, false),
+    [effectiveCounts, includeWitr]
   );
 
   const etaInfo = useMemo(() => {
@@ -183,24 +178,13 @@ export function QazaSetupSheet({
   }, [totalWaqt, dailyTargetWaqt]);
 
   const handleToggleWitr = () => {
-    const prevDayCount = 5 + (includeWitr ? 1 : 0) + (includeFajrSunnat ? 1 : 0);
+    const prevDayCount = 5 + (includeWitr ? 1 : 0);
     const next = !includeWitr;
-    const nextDayCount = 5 + (next ? 1 : 0) + (includeFajrSunnat ? 1 : 0);
+    const nextDayCount = 5 + (next ? 1 : 0);
     setIncludeWitr(next);
     if (dailyTargetWaqt === prevDayCount) setDailyTargetWaqt(nextDayCount);
     if (next && usingManualCounts && manualCounts.witr === 0) {
       setManualCounts((prev) => ({ ...prev, witr: prev.fajr }));
-    }
-  };
-
-  const handleToggleFajrSunnat = () => {
-    const prevDayCount = 5 + (includeWitr ? 1 : 0) + (includeFajrSunnat ? 1 : 0);
-    const next = !includeFajrSunnat;
-    const nextDayCount = 5 + (includeWitr ? 1 : 0) + (next ? 1 : 0);
-    setIncludeFajrSunnat(next);
-    if (dailyTargetWaqt === prevDayCount) setDailyTargetWaqt(nextDayCount);
-    if (next && usingManualCounts && (manualCounts.fajrSunnat ?? 0) === 0) {
-      setManualCounts((prev) => ({ ...prev, fajrSunnat: prev.fajr }));
     }
   };
 
@@ -228,7 +212,7 @@ export function QazaSetupSheet({
       const saved = await saveQazaProfileSetup({
         counts: effectiveCounts,
         includeWitr,
-        includeFajrSunnat,
+        includeFajrSunnat: false,
         yearBasis,
         dailyTargetWaqt,
         preserveCompletedProgress: Boolean(isEditing && editView === 'manual'),
@@ -255,9 +239,9 @@ export function QazaSetupSheet({
       onClose={onClose}
       title={isEditing ? 'কাজা হিসাব এডিট করুন' : 'কাজা নামাজের হিসাব সেটআপ'}
       subtitle={
-        includeFajrSunnat
-          ? '৫ ওয়াক্ত ফরজ + ফজরের সুন্নত + বিতর'
-          : '৫ ওয়াক্ত ফরজ + বিতর (মোট ২০ রাকাত)'
+        includeWitr
+          ? '৫ ওয়াক্ত ফরজ + বিতর (মোট ২০ রাকাত)'
+          : '৫ ওয়াক্ত ফরজ (মোট ১৭ রাকাত)'
       }
       icon={isEditing ? <Edit3 className="w-4 h-4" /> : <Calculator className="w-4 h-4" />}
       footer={
@@ -478,25 +462,6 @@ export function QazaSetupSheet({
             </p>
           </div>
           <Switch checked={includeWitr} onChange={handleToggleWitr} ariaLabel="বিতর যুক্ত রাখুন" />
-        </div>
-
-        <div className="sukoon-hairline mx-3.5" />
-
-        <div className="p-3.5 flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <div className="text-sm sm:text-xs font-medium">
-              ফজরের সুন্নত (২ রাকাত) যুক্ত রাখুন{' '}
-              <span className="text-xs sm:text-[10px] font-normal text-muted">(ঐচ্ছিক)</span>
-            </div>
-            <p className="text-[13px] sm:text-[11px] text-muted">
-              চাইলে ফজরের ২ রাকাত সুন্নত আলাদাভাবে ট্র্যাক করতে পারেন
-            </p>
-          </div>
-          <Switch
-            checked={includeFajrSunnat}
-            onChange={handleToggleFajrSunnat}
-            ariaLabel="ফজরের সুন্নত যুক্ত রাখুন"
-          />
         </div>
 
         {showCalculator && (

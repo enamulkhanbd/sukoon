@@ -38,9 +38,11 @@ import {
   QAZA_WAQT_KEYS,
   createDefaultQazaProfile,
   createEmptyWaqtCounts,
+  createQazaLog,
   getActiveWaqtMeta,
   sanitizeWaqtCount,
   sanitizeWaqtCounts,
+  trackQazaChange,
   type QazaProfile,
   type QazaWaqtCounts,
   type QazaWaqtKey,
@@ -2545,8 +2547,9 @@ export async function saveQazaProfileSetup(params: {
       createdAt: existing?.createdAt && existing.createdAt > 0 ? existing.createdAt : now,
       updatedAt: now,
     };
-    await db.qazaProfile.put(next);
-    return next;
+    const withLog: QazaProfile = { ...next, log: createQazaLog(next, now) };
+    await db.qazaProfile.put(withLog);
+    return withLog;
   });
 }
 
@@ -2577,7 +2580,8 @@ export async function completeQazaWaqt(
       totalCompleted: Math.min(1000000, Math.max(0, Math.floor(existing.totalCompleted ?? 0)) + applied),
       updatedAt: now,
     };
-    await db.qazaProfile.put(updatedProfile);
+    const tracked = trackQazaChange(existing, updatedProfile, 'complete');
+    await db.qazaProfile.put(tracked);
 
     const existingHistory = await db.readingHistory.get(dateKey);
     const record = normalizeHistoryRecord(dateKey, existingHistory);
@@ -2590,7 +2594,7 @@ export async function completeQazaWaqt(
       qazaByWaqt: nextQazaByWaqt,
     });
 
-    return { applied, profile: updatedProfile };
+    return { applied, profile: tracked };
   });
 }
 
@@ -2614,7 +2618,8 @@ export async function undoQazaWaqtCompletion(
       totalCompleted: Math.max(0, Math.floor(existing.totalCompleted ?? 0) - safeCount),
       updatedAt: now,
     };
-    await db.qazaProfile.put(updatedProfile);
+    const trackedUndo = trackQazaChange(existing, updatedProfile, 'undo');
+    await db.qazaProfile.put(trackedUndo);
 
     const existingHistory = await db.readingHistory.get(dateKey);
     if (existingHistory) {
@@ -2642,7 +2647,7 @@ export async function undoQazaWaqtCompletion(
       await db.readingHistory.put(nextRecord);
     }
 
-    return updatedProfile;
+    return trackedUndo;
   });
 }
 
@@ -2683,7 +2688,8 @@ export async function completeFullDayQaza(
       totalCompleted: Math.min(1000000, Math.max(0, Math.floor(existing.totalCompleted ?? 0)) + appliedTotal),
       updatedAt: now,
     };
-    await db.qazaProfile.put(updatedProfile);
+    const trackedFullDay = trackQazaChange(existing, updatedProfile, 'complete');
+    await db.qazaProfile.put(trackedFullDay);
 
     const existingHistory = await db.readingHistory.get(dateKey);
     const record = normalizeHistoryRecord(dateKey, existingHistory);
@@ -2697,7 +2703,7 @@ export async function completeFullDayQaza(
       qazaByWaqt: nextQazaByWaqt,
     });
 
-    return { appliedDeltas, appliedTotal, profile: updatedProfile };
+    return { appliedDeltas, appliedTotal, profile: trackedFullDay };
   });
 }
 
@@ -2727,7 +2733,8 @@ export async function undoFullDayQaza(
       totalCompleted: Math.max(0, Math.floor(existing.totalCompleted ?? 0) - totalUndo),
       updatedAt: Date.now(),
     };
-    await db.qazaProfile.put(updatedProfile);
+    const trackedFullUndo = trackQazaChange(existing, updatedProfile, 'undo');
+    await db.qazaProfile.put(trackedFullUndo);
 
     const existingHistory = await db.readingHistory.get(dateKey);
     if (existingHistory) {
@@ -2756,7 +2763,7 @@ export async function undoFullDayQaza(
       await db.readingHistory.put(nextRecord);
     }
 
-    return updatedProfile;
+    return trackedFullUndo;
   });
 }
 
@@ -2798,8 +2805,11 @@ export async function addMissedQaza(
       createdAt: existing.createdAt > 0 ? existing.createdAt : now,
       updatedAt: now,
     };
-    await db.qazaProfile.put(updatedProfile);
-    return { addedTotal, profile: updatedProfile };
+    const trackedAdd = existing.configured
+      ? trackQazaChange(existing, updatedProfile, 'add')
+      : { ...updatedProfile, log: createQazaLog(updatedProfile, now) };
+    await db.qazaProfile.put(trackedAdd);
+    return { addedTotal, profile: trackedAdd };
   });
 }
 

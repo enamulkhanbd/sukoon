@@ -1,12 +1,15 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   CheckCircle2,
+  Cloud,
   CloudDownload,
   Download,
   Loader2,
+  LogOut,
   RefreshCw,
   Smartphone,
+  Trash2,
   Upload,
   X,
 } from 'lucide-react';
@@ -17,6 +20,14 @@ import {
   type Settings,
 } from '../db/database';
 import { usePwaInstall } from '../hooks/usePwaInstall';
+import {
+  deleteCloudDataForActiveUser,
+  getCloudSyncState,
+  signInWithGoogleForSync,
+  signOutCloudSync,
+  triggerManualCloudSync,
+  useCloudSyncState,
+} from '../services/cloudSyncService';
 import {
   syncCmsFromFirestore,
   useCmsSyncStatus,
@@ -30,6 +41,10 @@ import {
   countCompleteCachedSurahs,
   countOutdatedCachedSurahs,
 } from '../services/quranApi';
+import {
+  isTelemetryEnabled,
+  setTelemetryEnabled,
+} from '../services/userTelemetry';
 import {
   AUTO_SCROLL_SPEEDS,
   formatRelativeTimeBn,
@@ -46,7 +61,13 @@ import {
 } from './NavigationChrome';
 import { RamadanPrayerSettings } from './RamadanPrayerSettings';
 import { useToast } from './ToastProvider';
-import { Badge, Button, SegmentedControl, Switch } from './ui';
+import {
+  Badge,
+  Button,
+  ConfirmDialog,
+  SegmentedControl,
+  Switch,
+} from './ui';
 
 interface SettingsViewProps {
   settings: Settings;
@@ -69,6 +90,48 @@ export function SettingsView({
   const cmsSync = useCmsSyncStatus();
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const cloud = useCloudSyncState();
+  const [telemetryOn, setTelemetryOn] = useState(isTelemetryEnabled);
+  const [confirmDeleteCloud, setConfirmDeleteCloud] = useState(false);
+  const [deletingCloud, setDeletingCloud] = useState(false);
+
+  const handleGoogleSignIn = async () => {
+    const res = await signInWithGoogleForSync();
+    if (res.ok) {
+      toast.success('Gmail সংযুক্ত হয়েছে • অটো সিংক চালু হয়েছে');
+    } else if (!res.cancelled && res.error) {
+      toast.error(res.error);
+    }
+  };
+
+  const handleManualSync = async () => {
+    const ok = await triggerManualCloudSync();
+    if (ok) {
+      toast.success('ক্লাউড সিংক সম্পন্ন হয়েছে');
+    } else {
+      const latestError = getCloudSyncState().error;
+      if (latestError) toast.warning(latestError);
+    }
+  };
+
+  const handleSignOut = async () => {
+    await signOutCloudSync();
+    toast.info('লগআউট করা হয়েছে • আপনার লোকাল ডেটা ডিভাইসে সুরক্ষিত আছে');
+  };
+
+  const handleDeleteCloud = async () => {
+    setDeletingCloud(true);
+    const res = await deleteCloudDataForActiveUser();
+    setDeletingCloud(false);
+    setConfirmDeleteCloud(false);
+    if (res.ok) {
+      toast.success(
+        'ক্লাউড ডেটা মুছে ফেলা হয়েছে • এই ডিভাইসের ডেটা অক্ষত আছে, সিংক বন্ধ হয়েছে'
+      );
+    } else if (res.error) {
+      toast.error(res.error);
+    }
+  };
 
   const handleDownloadAll = () => {
     void startOfflineSync(toast);
@@ -438,6 +501,107 @@ export function SettingsView({
           </section>
         )}
 
+        {/* Account & cloud sync */}
+        {cloud.configured && (
+          <section
+            className="pt-6 border-t space-y-4"
+            style={{
+              borderColor:
+                'color-mix(in srgb, var(--border-subtle) 70%, transparent)',
+            }}
+          >
+            <div className="flex items-start gap-3">
+              <span
+                className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 mt-0.5"
+                style={{
+                  backgroundColor: 'var(--accent-soft)',
+                  color: 'var(--accent)',
+                }}
+              >
+                <Cloud className="w-4 h-4" />
+              </span>
+              <div className="min-w-0">
+                <h3 className="text-base sm:text-sm font-semibold">
+                  অ্যাকাউন্ট ও ক্লাউড সিংক
+                </h3>
+                <p
+                  className="text-[13px] sm:text-xs mt-1 leading-relaxed"
+                  style={{ color: 'var(--text-muted)' }}
+                >
+                  {cloud.user
+                    ? `${cloud.user.email ?? 'Gmail'} দিয়ে যুক্ত • ${
+                        cloud.syncing
+                          ? 'সিংক হচ্ছে...'
+                          : cloud.lastSyncedAt
+                            ? `সর্বশেষ সিংক: ${formatRelativeTimeBn(cloud.lastSyncedAt)}`
+                            : 'এখনো সিংক হয়নি'
+                      }`
+                    : 'ঐচ্ছিক। Gmail যুক্ত করলে রুটিন, ইতিহাস, কাজা, বুকমার্ক ও সেটিংস ক্লাউডে সংরক্ষিত হয় এবং অন্য ডিভাইসেও পাবেন। যুক্ত না করলে সব ডেটা শুধু এই ডিভাইসে থাকবে।'}
+                </p>
+              </div>
+            </div>
+
+            {cloud.error && (
+              <p
+                className="text-[13px] sm:text-xs leading-snug"
+                style={{ color: 'var(--danger)' }}
+              >
+                {cloud.error}
+              </p>
+            )}
+
+            {cloud.user ? (
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="primary"
+                    shape="pill"
+                    disabled={cloud.syncing}
+                    onClick={() => void handleManualSync()}
+                  >
+                    <RefreshCw
+                      className={`w-4 h-4 ${cloud.syncing ? 'animate-spin' : ''}`}
+                    />
+                    এখনই সিংক করুন
+                  </Button>
+                  <Button
+                    variant="outline"
+                    shape="pill"
+                    onClick={() => void handleSignOut()}
+                  >
+                    <LogOut className="w-4 h-4" />
+                    লগআউট
+                  </Button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteCloud(true)}
+                  disabled={cloud.syncing}
+                  className="inline-flex items-center gap-1.5 min-h-[40px] text-[13px] sm:text-xs font-medium cursor-pointer disabled:opacity-50"
+                  style={{ color: 'var(--danger)' }}
+                >
+                  <Trash2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+                  ক্লাউডে রাখা আমার ডেটা মুছে ফেলুন
+                </button>
+              </div>
+            ) : (
+              <Button
+                variant="outline"
+                shape="pill"
+                disabled={cloud.signingIn}
+                onClick={() => void handleGoogleSignIn()}
+              >
+                {cloud.signingIn ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Cloud className="w-4 h-4 text-accent" />
+                )}
+                {cloud.signingIn ? 'সংযুক্ত হচ্ছে...' : 'Gmail অ্যাকাউন্ট যুক্ত করুন'}
+              </Button>
+            )}
+          </section>
+        )}
+
         {/* 4. Data Portability & Backup */}
         <section
           className="pt-6 border-t space-y-4"
@@ -452,7 +616,9 @@ export function SettingsView({
               className="text-[13px] sm:text-xs mt-1 leading-relaxed"
               style={{ color: 'var(--text-muted)' }}
             >
-              আপনার রুটিন, পরিসংখ্যান ও সব ডেটা ডিভাইসেই সুরক্ষিত। চাইলে JSON ফাইল হিসেবে ব্যাকআপ বা রিস্টোর করুন।
+              {cloud.user
+                ? 'আপনার ডেটা এই ডিভাইসে এবং সিংক করা Gmail অ্যাকাউন্টের ক্লাউডে সংরক্ষিত আছে। এর বাইরে চাইলে JSON ফাইল হিসেবেও ব্যাকআপ বা রিস্টোর করতে পারেন।'
+                : 'আপনার রুটিন, পরিসংখ্যান ও সব ডেটা এই ডিভাইসেই সুরক্ষিত। চাইলে JSON ফাইল হিসেবে ব্যাকআপ বা রিস্টোর করুন।'}
             </p>
           </div>
 
@@ -484,6 +650,47 @@ export function SettingsView({
               accept="application/json,.json"
               onChange={handleImportJson}
               className="hidden"
+            />
+          </div>
+        </section>
+
+        {/* Privacy */}
+        <section
+          className="pt-6 border-t space-y-3"
+          style={{
+            borderColor:
+              'color-mix(in srgb, var(--border-subtle) 70%, transparent)',
+          }}
+        >
+          <h3 className="text-base sm:text-sm font-semibold">গোপনীয়তা</h3>
+          <div className="flex items-center justify-between gap-4">
+            <div className="min-w-0">
+              <div className="text-sm sm:text-xs font-medium">
+                বেনামী ব্যবহার-পরিসংখ্যান পাঠান
+              </div>
+              <div
+                className="text-[13px] sm:text-[11px] mt-0.5 leading-relaxed"
+                style={{ color: 'var(--text-muted)' }}
+              >
+                দিনে একবার একটি এলোমেলো ইনস্টল আইডি, প্ল্যাটফর্ম (Android, iOS বা
+                ডেস্কটপ), থিম ও অ্যাপ ইনস্টল করা আছে কিনা পাঠানো হয়। নাম, ইমেইল,
+                অবস্থান বা আপনার আমলের কোনো তথ্য নয়। শুধু কতজন অ্যাপ ব্যবহার করছেন তা
+                বুঝতে কাজে লাগে।
+              </div>
+            </div>
+            <Switch
+              checked={telemetryOn}
+              ariaLabel="বেনামী ব্যবহার-পরিসংখ্যান পাঠান"
+              onChange={() => {
+                const next = !telemetryOn;
+                setTelemetryEnabled(next);
+                setTelemetryOn(next);
+                toast.info(
+                  next
+                    ? 'বেনামী পরিসংখ্যান চালু হয়েছে'
+                    : 'বেনামী পরিসংখ্যান বন্ধ করা হয়েছে'
+                );
+              }}
             />
           </div>
         </section>
@@ -537,6 +744,17 @@ export function SettingsView({
           )}
         </section>
       </main>
+
+      <ConfirmDialog
+        open={confirmDeleteCloud}
+        title="ক্লাউডের ডেটা মুছে ফেলবেন?"
+        description="সিংক করা আপনার রুটিন, ইতিহাস, কাজা, বুকমার্ক ও সেটিংসের ক্লাউড কপি স্থায়ীভাবে মুছে যাবে এবং এই ডিভাইসে সিংক বন্ধ হয়ে যাবে। এই ডিভাইসের ডেটা মুছবে না। অন্য ডিভাইসে লগইন থাকলে সেখান থেকে আবার আপলোড হতে পারে, তাই সেগুলোতেও লগআউট করুন।"
+        confirmLabel="হ্যাঁ, ক্লাউড ডেটা মুছুন"
+        busy={deletingCloud}
+        busyLabel="মোছা হচ্ছে..."
+        onConfirm={handleDeleteCloud}
+        onCancel={() => setConfirmDeleteCloud(false)}
+      />
     </div>
   );
 }

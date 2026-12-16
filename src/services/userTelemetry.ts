@@ -31,6 +31,28 @@ const TELEMETRY_DAY_KEY = 'sukoon-telemetry-day';
 const TELEMETRY_REGISTERED_KEY = 'sukoon-telemetry-registered';
 const APP_VERSION = '1.0.0';
 const APP_USERS_COLLECTION = 'appUsers';
+const TELEMETRY_DISABLED_KEY = 'sukoon-telemetry-disabled';
+
+/** Anonymous usage statistics are on unless the user switched them off on this device. */
+export function isTelemetryEnabled(): boolean {
+  try {
+    return window.localStorage.getItem(TELEMETRY_DISABLED_KEY) !== '1';
+  } catch {
+    return true;
+  }
+}
+
+export function setTelemetryEnabled(enabled: boolean): void {
+  try {
+    if (enabled) {
+      window.localStorage.removeItem(TELEMETRY_DISABLED_KEY);
+    } else {
+      window.localStorage.setItem(TELEMETRY_DISABLED_KEY, '1');
+    }
+  } catch {
+    // Ignore storage errors (private browsing / quota)
+  }
+}
 
 /** Formats a Date into local YYYY-MM-DD for daily active user buckets. */
 export function formatLocalDayKey(date: Date = new Date()): string {
@@ -107,6 +129,7 @@ export function shouldSendHeartbeatForDay(
  */
 export async function recordDailyUserHeartbeat(theme: ThemeMode = 'paper'): Promise<void> {
   if (!isFirebaseConfigured()) return;
+  if (!isTelemetryEnabled()) return;
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
 
   const todayKey = formatLocalDayKey();

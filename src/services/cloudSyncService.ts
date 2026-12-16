@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import {
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -1423,6 +1424,72 @@ export async function signOutCloudSync(): Promise<void> {
     pendingAccountConflict: null,
     error: null,
   });
+}
+
+/**
+ * Permanently deletes the signed-in user's cloud copy (root document and the
+ * customDuas / routines / readingHistory sub-collections), then signs out so
+ * auto-sync cannot upload the local data again. Local data on this device is
+ * kept. The Google account itself is not deleted.
+ */
+export async function deleteCloudDataForActiveUser(): Promise<{
+  ok: boolean;
+  error?: string;
+}> {
+  const activeUser = state.user;
+  const firestore = getFirestoreDb();
+  if (!activeUser || !firestore || !isFirebaseConfigured()) {
+    return { ok: false, error: 'ক্লাউড ডেটা মুছতে আগে Gmail দিয়ে সাইন-ইন করুন।' };
+  }
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return { ok: false, error: 'ইন্টারনেট সংযোগ নেই। অনলাইনে এসে আবার চেষ্টা করুন।' };
+  }
+  if (syncInFlight || autoCheckInFlight) {
+    return { ok: false, error: 'সিংক চলছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।' };
+  }
+
+  syncInFlight = true;
+  clearDirtyFlushTimer();
+  updateState({ syncing: true, error: null });
+  try {
+    const uid = activeUser.uid;
+    for (const sub of ['customDuas', 'routines', 'readingHistory'] as const) {
+      const snap = await withSyncTimeout(
+        getDocs(collection(firestore, 'userSync', uid, sub)),
+        `delete-list-${sub}`
+      );
+      for (let i = 0; i < snap.docs.length; i += 400) {
+        const batch = writeBatch(firestore);
+        for (const d of snap.docs.slice(i, i + 400)) {
+          batch.delete(d.ref);
+        }
+        await withSyncTimeout(batch.commit(), `delete-batch-${sub}`);
+      }
+    }
+    await withSyncTimeout(
+      deleteDoc(doc(firestore, 'userSync', uid)),
+      'delete-root'
+    );
+  } catch (err) {
+    const code = getFirebaseErrorCode(err);
+    syncInFlight = false;
+    updateState({
+      syncing: false,
+      error: 'ক্লাউড ডেটা মোছা সম্পূর্ণ হয়নি। আবার চেষ্টা করুন।',
+    });
+    return {
+      ok: false,
+      error: `ক্লাউড ডেটা মোছা সম্পূর্ণ হয়নি (${code})। আবার চেষ্টা করুন।`,
+    };
+  }
+
+  // Forget everything about the deleted cloud copy, then stop syncing.
+  syncMeta = defaultSyncMeta();
+  saveSyncMeta(syncMeta);
+  syncInFlight = false;
+  await signOutCloudSync();
+  updateState({ lastSyncedAt: null, lastSyncedEmail: null });
+  return { ok: true };
 }
 
 async function resolveSyncDecisionForActiveUser(): Promise<

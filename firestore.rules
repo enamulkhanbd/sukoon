@@ -5,9 +5,10 @@ rules_version = '2';
 // ===============================================================
 //
 // Access Architecture:
-//   - Regular Sukoon PWA users do NOT authenticate; they delta-sync
-//     the 6 public, non-PII CMS collections into local IndexedDB
-//     using `updatedAt` server-timestamp cursors.
+//   - Regular Sukoon PWA users read the 6 public, non-PII CMS collections
+//     without signing in (delta-sync into local IndexedDB using `updatedAt`
+//     server-timestamp cursors). Signing in is optional and only enables
+//     personal backup/sync of the owner's own `userSync/{uid}` data.
 //   - CMS writes (create, update, delete) are restricted exclusively
 //     to the single verified admin account (`anamul.ipa@gmail.com`).
 //   - For `/appUsers/{installId}` (privacy-first anonymous device

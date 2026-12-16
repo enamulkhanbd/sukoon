@@ -193,7 +193,7 @@ export function TasbihCounterSheet({
 
               <IconButton
                 label="গণনা রিসেট"
-                title="রিসেট"
+                title="গণনা রিসেট"
                 disabled={count === 0}
                 onClick={onReset}
               >

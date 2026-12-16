@@ -17,6 +17,7 @@ import {
   ISHRAQ_START_AFTER_SUNRISE_MINUTES,
   JUMMAH_SURAH_ID,
   resolveContextualNaflPrayerWindow,
+  resolveAsrMadhab,
   resolvePrayerCardState,
   resolveIslamicDayContext,
 } from '../islamicTime';
@@ -611,5 +612,33 @@ describe('islamicTime — Prayer Times card state', () => {
     expect(windows[0].isActive).toBe(false);
     expect(windows[1].isActive).toBe(true);
     expect(windows[2].isActive).toBe(false);
+  });
+});
+
+describe('Asr madhab preference', () => {
+  const day = new Date(2026, 10, 19, 12, 0, 0, 0);
+
+  it('auto keeps Hanafi for Karachi and Shafi for other methods', () => {
+    expect(resolveAsrMadhab('karachi')).toBe('hanafi');
+    expect(resolveAsrMadhab('mwl')).toBe('shafi');
+    expect(resolveAsrMadhab('mwl', 'auto')).toBe('shafi');
+  });
+
+  it('an explicit choice wins over the calculation method', () => {
+    expect(resolveAsrMadhab('mwl', 'hanafi')).toBe('hanafi');
+    expect(resolveAsrMadhab('karachi', 'shafi')).toBe('shafi');
+  });
+
+  it('Hanafi Asr is later than Shafi Asr and only Asr changes', () => {
+    const loc = DEFAULT_FASTING_LOCATION;
+    const shafi = computeDailyWaqtTimes(day, loc, 'mwl', 'shafi');
+    const hanafi = computeDailyWaqtTimes(day, loc, 'mwl', 'hanafi');
+    expect(hanafi.asr.getTime()).toBeGreaterThan(shafi.asr.getTime());
+    expect(hanafi.fajr.getTime()).toBe(shafi.fajr.getTime());
+    expect(hanafi.maghrib.getTime()).toBe(shafi.maghrib.getTime());
+    // default argument preserves previous behaviour
+    expect(computeDailyWaqtTimes(day, loc, 'karachi').asr.getTime()).toBe(
+      computeDailyWaqtTimes(day, loc, 'karachi', 'hanafi').asr.getTime()
+    );
   });
 });

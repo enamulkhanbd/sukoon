@@ -147,6 +147,7 @@ export function PrayerTimesView({
   const liveNow = useLiveSecondNow(true, getCurrentNow());
   const location = settings.fastingLocation ?? DEFAULT_FASTING_LOCATION;
   const method = settings.fastingMethod ?? 'karachi';
+  const asrMadhab = settings.asrMadhab ?? 'auto';
   const timeFormat = settings.fastingTimeFormat ?? '12h';
   const timeZone = location.timeZone;
 
@@ -160,12 +161,12 @@ export function PrayerTimesView({
       ? calendarDate
       : toZonedCalendarDate(new Date(), timeZone);
     return {
-      yesterday: computeDailyWaqtTimes(addDays(base, -1), location, method),
-      today: computeDailyWaqtTimes(base, location, method),
-      tomorrow: computeDailyWaqtTimes(addDays(base, 1), location, method),
+      yesterday: computeDailyWaqtTimes(addDays(base, -1), location, method, asrMadhab),
+      today: computeDailyWaqtTimes(base, location, method, asrMadhab),
+      tomorrow: computeDailyWaqtTimes(addDays(base, 1), location, method, asrMadhab),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dateKey, location, method, timeZone]);
+  }, [dateKey, location, method, asrMadhab, timeZone]);
 
   const activeForbidden = getActiveForbiddenPrayerWindow(
     liveNow,

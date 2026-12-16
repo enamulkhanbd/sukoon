@@ -24,6 +24,12 @@ export type FastingCalculationMethod =
   | 'isna'
   | 'egyptian';
 
+/**
+ * Asr juristic method. `auto` keeps the historical behaviour: Hanafi for the
+ * Karachi method, Shafi'i for every other calculation method.
+ */
+export type AsrMadhabPreference = 'auto' | 'hanafi' | 'shafi';
+
 export type HijriOffsetMode = 'auto' | 'manual';
 export type HijriCalendarRegion = 'bd' | 'sa' | 'default';
 

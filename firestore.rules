@@ -661,8 +661,21 @@ service cloud.firestore {
         s.dismissedFeaturedCardIds is list && s.dismissedFeaturedCardIds.size() <= 500;
     }
 
+    // Optional per-waqt counters that let two devices merge Qaza progress (see src/utils/qaza.ts).
+    function isValidQazaLog(l) {
+      return l is map && l.size() <= 7 &&
+        l.epoch is int && l.epoch >= 1 &&
+        l.baseCompleted is int && l.baseCompleted >= 0 && l.baseCompleted <= 1000000 &&
+        l.baseAdded is int && l.baseAdded >= 0 && l.baseAdded <= 1000000 &&
+        l.base is map && l.base.size() <= 7 &&
+        l.added is map && l.added.size() <= 7 &&
+        l.done is map && l.done.size() <= 7 &&
+        l.undone is map && l.undone.size() <= 7;
+    }
+
     function isValidUserQazaProfile(q) {
-      return q is map && q.size() <= 12 &&
+      return q is map && q.size() <= 13 &&
+        (!('log' in q) || isValidQazaLog(q.log)) &&
         q.configured is bool && q.includeWitr is bool &&
         q.yearBasis is int && q.yearBasis in [354, 365] &&
         q.dailyTargetWaqt is int && q.dailyTargetWaqt >= 1 && q.dailyTargetWaqt <= 60 &&

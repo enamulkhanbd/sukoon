@@ -81,6 +81,27 @@ export interface QazaProfile {
   setupDismissedOnHome?: boolean;
   createdAt: number;
   updatedAt: number;
+  /**
+   * Per-waqt counters used only so two devices can merge Qaza progress without
+   * losing either side's changes. Optional: legacy profiles have none.
+   */
+  log?: QazaLog;
+}
+
+/**
+ * Convergent counters for Qaza. All counters only ever grow, so merging two
+ * copies from the same epoch is a per-counter `max` and no device's work is lost.
+ * remaining[w] = base[w] + added[w] - done[w] + undone[w]
+ */
+export interface QazaLog {
+  /** Starts a new counting period (set on setup). Different epochs never merge by counter. */
+  epoch: number;
+  base: QazaWaqtCounts;
+  baseCompleted: number;
+  baseAdded: number;
+  added: QazaWaqtCounts;
+  done: QazaWaqtCounts;
+  undone: QazaWaqtCounts;
 }
 
 export interface SmartQazaCalculationInput {
@@ -416,5 +437,128 @@ export function createDefaultQazaProfile(now = Date.now()): QazaProfile {
     setupDismissedOnHome: false,
     createdAt: now,
     updatedAt: now,
+  };
+}
+
+const MAX_QAZA_LOG_COUNTER = 1_000_000;
+
+function sanitizeLogCounter(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 0;
+  return Math.max(0, Math.min(MAX_QAZA_LOG_COUNTER, Math.floor(value)));
+}
+
+function sanitizeLogCounters(
+  raw?: Partial<Record<QazaWaqtKey, unknown>> | null
+): QazaWaqtCounts {
+  const out = createEmptyWaqtCounts();
+  for (const key of QAZA_WAQT_KEYS) {
+    out[key] = sanitizeLogCounter(raw?.[key]);
+  }
+  return out;
+}
+
+export function sanitizeQazaLog(raw: unknown): QazaLog | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const r = raw as Partial<Record<keyof QazaLog, unknown>>;
+  if (typeof r.epoch !== 'number' || !Number.isFinite(r.epoch) || r.epoch < 1) {
+    return undefined;
+  }
+  return {
+    epoch: Math.floor(r.epoch),
+    base: sanitizeLogCounters(r.base as Partial<Record<QazaWaqtKey, unknown>>),
+    baseCompleted: sanitizeLogCounter(r.baseCompleted),
+    baseAdded: sanitizeLogCounter(r.baseAdded),
+    added: sanitizeLogCounters(r.added as Partial<Record<QazaWaqtKey, unknown>>),
+    done: sanitizeLogCounters(r.done as Partial<Record<QazaWaqtKey, unknown>>),
+    undone: sanitizeLogCounters(r.undone as Partial<Record<QazaWaqtKey, unknown>>),
+  };
+}
+
+/** Starts a fresh log whose base is the profile's current numbers. */
+export function createQazaLog(profile: QazaProfile, epoch: number): QazaLog {
+  return {
+    epoch: Math.max(1, Math.floor(epoch)),
+    base: sanitizeWaqtCounts(profile.remainingCounts),
+    baseCompleted: sanitizeLogCounter(profile.totalCompleted),
+    baseAdded: sanitizeLogCounter(profile.totalAddedAfterSetup),
+    added: createEmptyWaqtCounts(),
+    done: createEmptyWaqtCounts(),
+    undone: createEmptyWaqtCounts(),
+  };
+}
+
+/** Recomputes remaining and totals from a log. */
+export function applyQazaLog(profile: QazaProfile, log: QazaLog): QazaProfile {
+  const remaining = createEmptyWaqtCounts();
+  let done = 0;
+  let undone = 0;
+  let added = 0;
+  for (const key of QAZA_WAQT_KEYS) {
+    const base = log.base[key] ?? 0;
+    remaining[key] = sanitizeWaqtCount(
+      base + (log.added[key] ?? 0) - (log.done[key] ?? 0) + (log.undone[key] ?? 0)
+    );
+    done += log.done[key] ?? 0;
+    undone += log.undone[key] ?? 0;
+    added += log.added[key] ?? 0;
+  }
+  return {
+    ...profile,
+    log,
+    remainingCounts: remaining,
+    totalCompleted: Math.min(1_000_000, Math.max(0, log.baseCompleted + done - undone)),
+    totalAddedAfterSetup: Math.min(1_000_000, log.baseAdded + added),
+  };
+}
+
+/**
+ * Records how `next.remainingCounts` differs from `prev.remainingCounts` in the
+ * log, under the given kind of change. Starts a log on first use for legacy profiles.
+ */
+export function trackQazaChange(
+  prev: QazaProfile,
+  next: QazaProfile,
+  kind: 'complete' | 'undo' | 'add'
+): QazaProfile {
+  const log = prev.log
+    ? {
+        ...prev.log,
+        added: { ...prev.log.added },
+        done: { ...prev.log.done },
+        undone: { ...prev.log.undone },
+      }
+    : createQazaLog(prev, Date.now());
+  const bucket = kind === 'complete' ? log.done : kind === 'undo' ? log.undone : log.added;
+  for (const key of QAZA_WAQT_KEYS) {
+    const before = sanitizeWaqtCount(prev.remainingCounts[key]);
+    const after = sanitizeWaqtCount(next.remainingCounts[key]);
+    const diff = kind === 'complete' ? before - after : after - before;
+    if (diff > 0) {
+      bucket[key] = Math.min(MAX_QAZA_LOG_COUNTER, (bucket[key] ?? 0) + diff);
+    }
+  }
+  return { ...next, log };
+}
+
+/**
+ * Merges two logs of the same epoch by per-counter max. Returns null when the
+ * logs cannot be merged this way (missing or different epoch).
+ */
+export function mergeQazaLogs(a?: QazaLog, b?: QazaLog): QazaLog | null {
+  if (!a || !b || a.epoch !== b.epoch) return null;
+  const maxCounts = (x: QazaWaqtCounts, y: QazaWaqtCounts): QazaWaqtCounts => {
+    const out = createEmptyWaqtCounts();
+    for (const key of QAZA_WAQT_KEYS) out[key] = Math.max(x[key] ?? 0, y[key] ?? 0);
+    return out;
+  };
+  return {
+    epoch: a.epoch,
+    // base and base totals are fixed when an epoch starts; take a side deterministically.
+    base: a.base,
+    baseCompleted: Math.max(a.baseCompleted, b.baseCompleted),
+    baseAdded: Math.max(a.baseAdded, b.baseAdded),
+    added: maxCounts(a.added, b.added),
+    done: maxCounts(a.done, b.done),
+    undone: maxCounts(a.undone, b.undone),
   };
 }

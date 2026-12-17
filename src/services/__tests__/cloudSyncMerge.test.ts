@@ -14,6 +14,8 @@ import {
   mergeCustomDuas,
   mergeGlobalLastRead,
   mergeQazaProfile,
+  sanitizeCloudQazaProfile,
+  toCloudQazaPayload,
   mergeReadingHistory,
   mergeRoutines,
   mergeSettings,
@@ -22,6 +24,7 @@ import {
   shouldSkipFullSyncFromRootGate,
   stripUndefinedDeep,
 } from '../cloudSyncMerge';
+import { trackQazaChange } from '../../utils/qaza';
 import type { CustomDua } from '../customDuaSnapshot';
 
 describe('cloudSyncMerge — smart-merge, tombstones & multi-account safety', () => {
@@ -699,6 +702,68 @@ describe('cloudSyncMerge — smart-merge, tombstones & multi-account safety', ()
     expect(fourth.scheduleAutoRetry).toBe(true);
     expect(fourth.pauseMs).toBeGreaterThan(second.pauseMs);
     expect(fifth.scheduleAutoRetry).toBe(false);
+  });
+});
+
+describe('mergeQazaProfile with per-waqt log', () => {
+  const base = sanitizeCloudQazaProfile({
+    configured: true,
+    includeWitr: true,
+    yearBasis: 365,
+    dailyTargetWaqt: 6,
+    initialCounts: { fajr: 100, dhuhr: 100, asr: 100, maghrib: 100, isha: 100, witr: 100 },
+    remainingCounts: { fajr: 100, dhuhr: 100, asr: 100, maghrib: 100, isha: 100, witr: 100 },
+    totalCompleted: 0,
+    totalAddedAfterSetup: 0,
+    createdAt: 1000,
+    updatedAt: 1000,
+  })!;
+  const start = trackQazaChange(base, { ...base, updatedAt: 1001 }, 'complete');
+
+  it('keeps progress made on both devices instead of dropping the older one', () => {
+    const device = (waqt: 'fajr' | 'asr', n: number, at: number) => {
+      const next = {
+        ...start,
+        remainingCounts: { ...start.remainingCounts, [waqt]: start.remainingCounts[waqt] - n },
+        updatedAt: at,
+      };
+      return trackQazaChange(start, next, 'complete');
+    };
+    const a = device('fajr', 5, 2000);
+    const b = device('asr', 3, 3000);
+    const merged = mergeQazaProfile(a, b)!;
+    expect(merged.remainingCounts.fajr).toBe(95);
+    expect(merged.remainingCounts.asr).toBe(97);
+    expect(merged.totalCompleted).toBe(8);
+    // Same result regardless of which side is local
+    expect(mergeQazaProfile(b, a)!.remainingCounts).toEqual(merged.remainingCounts);
+  });
+
+  it('keeps an add on one device and a completion on another', () => {
+    const added = trackQazaChange(
+      start,
+      { ...start, remainingCounts: { ...start.remainingCounts, fajr: 110 }, updatedAt: 2000 },
+      'add'
+    );
+    const done = trackQazaChange(
+      start,
+      { ...start, remainingCounts: { ...start.remainingCounts, fajr: 99 }, updatedAt: 3000 },
+      'complete'
+    );
+    const merged = mergeQazaProfile(added, done)!;
+    expect(merged.remainingCounts.fajr).toBe(109);
+    expect(merged.totalAddedAfterSetup).toBe(10);
+  });
+
+  it('falls back to last-write-wins when only one side has a log', () => {
+    const legacy = { ...base, remainingCounts: { ...base.remainingCounts, fajr: 50 }, updatedAt: 9000 };
+    const merged = mergeQazaProfile(start, legacy)!;
+    expect(merged.remainingCounts.fajr).toBe(50);
+  });
+
+  it('round-trips the log through the cloud payload', () => {
+    const payload = toCloudQazaPayload(start);
+    expect(sanitizeCloudQazaProfile(payload)!.log?.epoch).toBe(start.log!.epoch);
   });
 });
 

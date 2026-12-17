@@ -24,7 +24,11 @@ import {
 } from './customDuaSnapshot';
 import {
   QAZA_WAQT_KEYS,
+  applyQazaLog,
+  mergeQazaLogs,
+  sanitizeQazaLog,
   sanitizeWaqtCounts,
+  type QazaLog,
   type QazaProfile,
   type QazaWaqtCounts,
 } from '../utils/qaza';
@@ -97,6 +101,7 @@ export interface CloudQazaProfilePayload {
   setupDismissedOnHome?: boolean;
   createdAt: number;
   updatedAt: number;
+  log?: QazaLog;
 }
 
 export interface CloudRootDoc {
@@ -1316,6 +1321,7 @@ export function sanitizeCloudQazaProfile(
       : {}),
     createdAt,
     updatedAt,
+    ...(sanitizeQazaLog(raw.log) ? { log: sanitizeQazaLog(raw.log) } : {}),
   };
 }
 
@@ -1340,6 +1346,7 @@ export function toCloudQazaPayload(
       : {}),
     createdAt: Math.max(1, Math.floor(safe.createdAt)),
     updatedAt: Math.max(1, Math.floor(safe.updatedAt)),
+    ...(safe.log ? { log: safe.log } : {}),
   };
 }
 
@@ -1358,6 +1365,17 @@ export function mergeQazaProfile(
   // otherwise last-write-wins by updatedAt (preserving earliest createdAt).
   const winner =
     safeLocal!.updatedAt >= safeCloud!.updatedAt ? safeLocal! : safeCloud!;
+
+  // Same counting period on both sides: merge the per-waqt counters so progress
+  // made on either device survives. Settings come from the newer side.
+  const mergedLog = mergeQazaLogs(safeLocal!.log, safeCloud!.log);
+  if (mergedLog) {
+    return {
+      ...applyQazaLog(winner, mergedLog),
+      createdAt: Math.min(safeLocal!.createdAt, safeCloud!.createdAt),
+      updatedAt: Math.max(safeLocal!.updatedAt, safeCloud!.updatedAt),
+    };
+  }
   return {
     ...winner,
     createdAt: Math.min(safeLocal!.createdAt, safeCloud!.createdAt),

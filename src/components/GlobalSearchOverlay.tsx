@@ -348,8 +348,20 @@ export function GlobalSearchOverlay({
   const catalogVersion = useCatalog().version;
   const trimmed = query.trim();
   const onlineQuery = useMemo(() => buildOnlineQuranQuery(trimmed), [trimmed]);
-  const isOffline =
-    typeof navigator !== 'undefined' && navigator.onLine === false;
+  // Reactive so the offline hint and online search follow connectivity changes
+  const [isOffline, setIsOffline] = useState(
+    () => typeof navigator !== 'undefined' && navigator.onLine === false
+  );
+  useEffect(() => {
+    const update = () => setIsOffline(navigator.onLine === false);
+    window.addEventListener('online', update);
+    window.addEventListener('offline', update);
+    update();
+    return () => {
+      window.removeEventListener('online', update);
+      window.removeEventListener('offline', update);
+    };
+  }, []);
 
   // Reset selected tab & keyboard cursor whenever query changes
   useEffect(() => {

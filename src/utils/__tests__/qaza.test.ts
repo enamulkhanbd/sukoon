@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
+  applyQazaLog,
   calculateSmartQazaDays,
   computeQazaSummary,
   createDefaultQazaProfile,
+  createQazaLog,
   formatDurationBn,
+  MAX_QAZA_LOG_DEVICES,
+  mergeQazaLogs,
+  sanitizeQazaLog,
   sumWaqtCounts,
   sumWaqtRakats,
+  trackQazaChange,
 } from '../qaza';
 
 describe('qaza calculation engine', () => {
@@ -187,5 +193,97 @@ describe('qaza calculation engine', () => {
     expect(sumWaqtCounts(counts, true)).toBe(6);
     expect(sumWaqtRakats(counts, true)).toBe(20);
     expect(sumWaqtRakats(counts, false)).toBe(17);
+  });
+
+  it('merges concurrent offline completions on the SAME waqt across two devices without loss', () => {
+    const initial = {
+      ...createDefaultQazaProfile(1000),
+      configured: true,
+      initialCounts: { fajr: 100, dhuhr: 100, asr: 100, maghrib: 100, isha: 100, witr: 100 },
+      remainingCounts: { fajr: 100, dhuhr: 100, asr: 100, maghrib: 100, isha: 100, witr: 100 },
+    };
+    const synced = { ...initial, log: createQazaLog(initial, 1000) };
+
+    // Device A completes 1 Fajr offline
+    const devANext = {
+      ...synced,
+      remainingCounts: { ...synced.remainingCounts, fajr: 99 },
+      totalCompleted: 1,
+    };
+    const devA = trackQazaChange(synced, devANext, 'complete', 'dev_a');
+
+    // Device B ALSO completes 1 Fajr offline (same waqt!)
+    const devBNext = {
+      ...synced,
+      remainingCounts: { ...synced.remainingCounts, fajr: 99 },
+      totalCompleted: 1,
+    };
+    const devB = trackQazaChange(synced, devBNext, 'complete', 'dev_b');
+
+    // Merge A & B -> both Fajr completions survive (98 remaining, 2 totalCompleted)
+    const mergedLog = mergeQazaLogs(devA.log, devB.log);
+    expect(mergedLog).not.toBeNull();
+    expect(mergedLog!.done.fajr).toBe(2);
+
+    const applied = applyQazaLog(synced, mergedLog!);
+    expect(applied.remainingCounts.fajr).toBe(98);
+    expect(applied.totalCompleted).toBe(2);
+
+    // Idempotent: merging mergedLog with devA again stays 2 (no double-counting)
+    const mergedAgain = mergeQazaLogs(mergedLog!, devA.log);
+    expect(mergedAgain!.done.fajr).toBe(2);
+  });
+
+  it('preserves legacy log counts without double-counting when migrating two offline devices', () => {
+    const baseProfile = {
+      ...createDefaultQazaProfile(1000),
+      configured: true,
+      initialCounts: { fajr: 100, dhuhr: 100, asr: 100, maghrib: 100, isha: 100, witr: 100 },
+      remainingCounts: { fajr: 95, dhuhr: 100, asr: 100, maghrib: 100, isha: 100, witr: 100 },
+      totalCompleted: 5,
+    };
+    // Legacy log without `byDevice` (5 Fajr already done)
+    const legacyLog = {
+      ...createQazaLog({ ...baseProfile, remainingCounts: { ...baseProfile.remainingCounts, fajr: 100 }, totalCompleted: 0 }, 1000),
+      done: { fajr: 5, fajrSunnat: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0, witr: 0 },
+    };
+    const legacyProfile = { ...baseProfile, log: legacyLog };
+
+    const devA = trackQazaChange(
+      legacyProfile,
+      { ...legacyProfile, remainingCounts: { ...legacyProfile.remainingCounts, fajr: 94 }, totalCompleted: 6 },
+      'complete',
+      'dev_a'
+    );
+    const devB = trackQazaChange(
+      legacyProfile,
+      { ...legacyProfile, remainingCounts: { ...legacyProfile.remainingCounts, fajr: 94 }, totalCompleted: 6 },
+      'complete',
+      'dev_b'
+    );
+
+    const merged = mergeQazaLogs(devA.log, devB.log)!;
+    // 5 legacy + 1 devA + 1 devB = 7
+    expect(merged.done.fajr).toBe(7);
+    expect(applyQazaLog(legacyProfile, merged).remainingCounts.fajr).toBe(93);
+  });
+
+  it('caps byDevice entries strictly at MAX_QAZA_LOG_DEVICES by folding overflow into legacy', () => {
+    const byDevice: Record<string, { added: Record<string, number>; done: Record<string, number>; undone: Record<string, number> }> = {};
+    for (let i = 0; i < MAX_QAZA_LOG_DEVICES + 5; i++) {
+      byDevice[`dev_${i}`] = { added: {}, done: { fajr: 1 }, undone: {} };
+    }
+    const sanitized = sanitizeQazaLog({
+      epoch: 1000,
+      base: { fajr: 100 },
+      baseCompleted: 0,
+      baseAdded: 0,
+      added: {},
+      done: {},
+      undone: {},
+      byDevice,
+    })!;
+    expect(Object.keys(sanitized.byDevice!).length).toBeLessThanOrEqual(MAX_QAZA_LOG_DEVICES);
+    expect(sanitized.done.fajr).toBe(MAX_QAZA_LOG_DEVICES + 5);
   });
 });

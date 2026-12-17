@@ -41,6 +41,7 @@ import {
   createEmptyWaqtCounts,
   createQazaLog,
   getActiveWaqtMeta,
+  sanitizeQazaLog,
   sanitizeWaqtCount,
   sanitizeWaqtCounts,
   trackQazaChange,
@@ -2395,6 +2396,7 @@ export async function importUserData(raw: unknown): Promise<{
               ? Math.floor(qazaProfile.createdAt)
               : now,
           updatedAt: now,
+          ...(sanitizeQazaLog(qazaProfile.log) ? { log: sanitizeQazaLog(qazaProfile.log) } : {}),
         });
       }
 

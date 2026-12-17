@@ -88,9 +88,17 @@ export interface QazaProfile {
   log?: QazaLog;
 }
 
+export interface QazaDeviceCounters {
+  added: QazaWaqtCounts;
+  done: QazaWaqtCounts;
+  undone: QazaWaqtCounts;
+}
+
 /**
  * Convergent counters for Qaza. All counters only ever grow, so merging two
- * copies from the same epoch is a per-counter `max` and no device's work is lost.
+ * copies from the same epoch never loses either device's offline progress.
+ * When `byDevice` is present, each device owns its own monotonic G-Counter and
+ * `added`/`done`/`undone` store the sum across devices (for backward compatibility).
  * remaining[w] = base[w] + added[w] - done[w] + undone[w]
  */
 export interface QazaLog {
@@ -102,6 +110,8 @@ export interface QazaLog {
   added: QazaWaqtCounts;
   done: QazaWaqtCounts;
   undone: QazaWaqtCounts;
+  /** Optional per-device G-Counter breakdown so concurrent offline edits on the same waqt sum. */
+  byDevice?: Record<string, QazaDeviceCounters>;
 }
 
 export interface SmartQazaCalculationInput {
@@ -441,6 +451,34 @@ export function createDefaultQazaProfile(now = Date.now()): QazaProfile {
 }
 
 const MAX_QAZA_LOG_COUNTER = 1_000_000;
+export const MAX_QAZA_LOG_DEVICES = 32;
+const LEGACY_QAZA_DEVICE_ID = 'legacy';
+const QAZA_DEVICE_ID_STORAGE_KEY = 'sukoon-qaza-device-id';
+const QAZA_DEVICE_ID_RE = /^[a-zA-Z0-9_-]{1,64}$/;
+let fallbackQazaDeviceId: string | null = null;
+
+export function getLocalQazaDeviceId(): string {
+  try {
+    if (typeof window !== 'undefined' && typeof window.localStorage !== 'undefined') {
+      const existing = window.localStorage.getItem(QAZA_DEVICE_ID_STORAGE_KEY);
+      if (existing && QAZA_DEVICE_ID_RE.test(existing) && existing !== LEGACY_QAZA_DEVICE_ID) {
+        return existing;
+      }
+      const generated =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? `d_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`
+          : `d_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+      window.localStorage.setItem(QAZA_DEVICE_ID_STORAGE_KEY, generated);
+      return generated;
+    }
+  } catch {
+    // Ignore storage access errors (private browsing / SSR)
+  }
+  if (!fallbackQazaDeviceId) {
+    fallbackQazaDeviceId = `d_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+  }
+  return fallbackQazaDeviceId;
+}
 
 function sanitizeLogCounter(value: unknown): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) return 0;
@@ -457,11 +495,108 @@ function sanitizeLogCounters(
   return out;
 }
 
+function createEmptyDeviceCounters(): QazaDeviceCounters {
+  return {
+    added: createEmptyWaqtCounts(),
+    done: createEmptyWaqtCounts(),
+    undone: createEmptyWaqtCounts(),
+  };
+}
+
+function hasAnyNonZeroCounters(c: QazaDeviceCounters): boolean {
+  for (const key of QAZA_WAQT_KEYS) {
+    if ((c.added[key] ?? 0) > 0 || (c.done[key] ?? 0) > 0 || (c.undone[key] ?? 0) > 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function sumDeviceCounters(byDevice: Record<string, QazaDeviceCounters>): QazaDeviceCounters {
+  const total = createEmptyDeviceCounters();
+  for (const entry of Object.values(byDevice)) {
+    for (const key of QAZA_WAQT_KEYS) {
+      total.added[key] = Math.min(MAX_QAZA_LOG_COUNTER, (total.added[key] ?? 0) + (entry.added[key] ?? 0));
+      total.done[key] = Math.min(MAX_QAZA_LOG_COUNTER, (total.done[key] ?? 0) + (entry.done[key] ?? 0));
+      total.undone[key] = Math.min(MAX_QAZA_LOG_COUNTER, (total.undone[key] ?? 0) + (entry.undone[key] ?? 0));
+    }
+  }
+  return total;
+}
+
+function sanitizeByDevice(raw: unknown): Record<string, QazaDeviceCounters> | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const out: Record<string, QazaDeviceCounters> = {};
+  for (const [deviceId, val] of Object.entries(raw as Record<string, unknown>)) {
+    if (!QAZA_DEVICE_ID_RE.test(deviceId)) continue;
+    if (!val || typeof val !== 'object') continue;
+    const v = val as Partial<Record<keyof QazaDeviceCounters, unknown>>;
+    const clean: QazaDeviceCounters = {
+      added: sanitizeLogCounters(v.added as Partial<Record<QazaWaqtKey, unknown>>),
+      done: sanitizeLogCounters(v.done as Partial<Record<QazaWaqtKey, unknown>>),
+      undone: sanitizeLogCounters(v.undone as Partial<Record<QazaWaqtKey, unknown>>),
+    };
+    if (!hasAnyNonZeroCounters(clean)) continue;
+    const keysCount = Object.keys(out).length;
+    const canAddDirectly =
+      deviceId === LEGACY_QAZA_DEVICE_ID
+        ? !out[LEGACY_QAZA_DEVICE_ID] && keysCount < MAX_QAZA_LOG_DEVICES
+        : keysCount < (out[LEGACY_QAZA_DEVICE_ID] ? MAX_QAZA_LOG_DEVICES : MAX_QAZA_LOG_DEVICES - 1);
+    if (canAddDirectly) {
+      out[deviceId] = clean;
+    } else {
+      // Fold overflow device entries into `legacy` so `out` stays strictly <= MAX_QAZA_LOG_DEVICES.
+      const legacy = out[LEGACY_QAZA_DEVICE_ID] ?? createEmptyDeviceCounters();
+      for (const key of QAZA_WAQT_KEYS) {
+        legacy.added[key] = Math.min(MAX_QAZA_LOG_COUNTER, (legacy.added[key] ?? 0) + (clean.added[key] ?? 0));
+        legacy.done[key] = Math.min(MAX_QAZA_LOG_COUNTER, (legacy.done[key] ?? 0) + (clean.done[key] ?? 0));
+        legacy.undone[key] = Math.min(MAX_QAZA_LOG_COUNTER, (legacy.undone[key] ?? 0) + (clean.undone[key] ?? 0));
+      }
+      out[LEGACY_QAZA_DEVICE_ID] = legacy;
+    }
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+function extractByDevice(log: QazaLog): Record<string, QazaDeviceCounters> {
+  if (log.byDevice && Object.keys(log.byDevice).length > 0) {
+    const clone: Record<string, QazaDeviceCounters> = {};
+    for (const [id, entry] of Object.entries(log.byDevice)) {
+      clone[id] = {
+        added: { ...entry.added },
+        done: { ...entry.done },
+        undone: { ...entry.undone },
+      };
+    }
+    return clone;
+  }
+  const legacy: QazaDeviceCounters = {
+    added: { ...log.added },
+    done: { ...log.done },
+    undone: { ...log.undone },
+  };
+  return hasAnyNonZeroCounters(legacy) ? { [LEGACY_QAZA_DEVICE_ID]: legacy } : {};
+}
+
 export function sanitizeQazaLog(raw: unknown): QazaLog | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
   const r = raw as Partial<Record<keyof QazaLog, unknown>>;
   if (typeof r.epoch !== 'number' || !Number.isFinite(r.epoch) || r.epoch < 1) {
     return undefined;
+  }
+  const byDevice = sanitizeByDevice(r.byDevice);
+  if (byDevice) {
+    const totals = sumDeviceCounters(byDevice);
+    return {
+      epoch: Math.floor(r.epoch),
+      base: sanitizeLogCounters(r.base as Partial<Record<QazaWaqtKey, unknown>>),
+      baseCompleted: sanitizeLogCounter(r.baseCompleted),
+      baseAdded: sanitizeLogCounter(r.baseAdded),
+      added: totals.added,
+      done: totals.done,
+      undone: totals.undone,
+      byDevice,
+    };
   }
   return {
     epoch: Math.floor(r.epoch),
@@ -518,47 +653,92 @@ export function applyQazaLog(profile: QazaProfile, log: QazaLog): QazaProfile {
 export function trackQazaChange(
   prev: QazaProfile,
   next: QazaProfile,
-  kind: 'complete' | 'undo' | 'add'
+  kind: 'complete' | 'undo' | 'add',
+  deviceId = getLocalQazaDeviceId()
 ): QazaProfile {
-  const log = prev.log
-    ? {
-        ...prev.log,
-        added: { ...prev.log.added },
-        done: { ...prev.log.done },
-        undone: { ...prev.log.undone },
-      }
-    : createQazaLog(prev, Date.now());
-  const bucket = kind === 'complete' ? log.done : kind === 'undo' ? log.undone : log.added;
+  const safeDeviceId =
+    QAZA_DEVICE_ID_RE.test(deviceId) && deviceId !== LEGACY_QAZA_DEVICE_ID
+      ? deviceId
+      : getLocalQazaDeviceId();
+  const baseLog = prev.log ?? createQazaLog(prev, Date.now());
+  const byDevice = extractByDevice(baseLog);
+  const devEntry = byDevice[safeDeviceId] ?? createEmptyDeviceCounters();
+  const devBucket =
+    kind === 'complete' ? devEntry.done : kind === 'undo' ? devEntry.undone : devEntry.added;
+
+  let changed = false;
   for (const key of QAZA_WAQT_KEYS) {
     const before = sanitizeWaqtCount(prev.remainingCounts[key]);
     const after = sanitizeWaqtCount(next.remainingCounts[key]);
     const diff = kind === 'complete' ? before - after : after - before;
     if (diff > 0) {
-      bucket[key] = Math.min(MAX_QAZA_LOG_COUNTER, (bucket[key] ?? 0) + diff);
+      devBucket[key] = Math.min(MAX_QAZA_LOG_COUNTER, (devBucket[key] ?? 0) + diff);
+      changed = true;
     }
   }
+  if (changed) {
+    byDevice[safeDeviceId] = devEntry;
+  }
+  const boundedByDevice = sanitizeByDevice(byDevice);
+  const totals = boundedByDevice ? sumDeviceCounters(boundedByDevice) : createEmptyDeviceCounters();
+  const log: QazaLog = {
+    epoch: baseLog.epoch,
+    base: baseLog.base,
+    baseCompleted: baseLog.baseCompleted,
+    baseAdded: baseLog.baseAdded,
+    added: totals.added,
+    done: totals.done,
+    undone: totals.undone,
+    ...(boundedByDevice ? { byDevice: boundedByDevice } : {}),
+  };
   return { ...next, log };
 }
 
 /**
- * Merges two logs of the same epoch by per-counter max. Returns null when the
- * logs cannot be merged this way (missing or different epoch).
+ * Merges two logs of the same epoch using a per-device G-Counter:
+ * - For each device ID, take per-waqt `max` of `added`, `done`, `undone`.
+ * - Sum across all devices so concurrent offline completions on the SAME waqt
+ *   across different devices are both preserved without double-counting.
+ * Returns null when the logs cannot be merged (missing or different epoch).
  */
 export function mergeQazaLogs(a?: QazaLog, b?: QazaLog): QazaLog | null {
   if (!a || !b || a.epoch !== b.epoch) return null;
-  const maxCounts = (x: QazaWaqtCounts, y: QazaWaqtCounts): QazaWaqtCounts => {
+  const maxCounts = (x?: QazaWaqtCounts, y?: QazaWaqtCounts): QazaWaqtCounts => {
     const out = createEmptyWaqtCounts();
-    for (const key of QAZA_WAQT_KEYS) out[key] = Math.max(x[key] ?? 0, y[key] ?? 0);
+    for (const key of QAZA_WAQT_KEYS) out[key] = Math.max(x?.[key] ?? 0, y?.[key] ?? 0);
     return out;
   };
+
+  const devA = extractByDevice(a);
+  const devB = extractByDevice(b);
+  const allDeviceIds = new Set([...Object.keys(devA), ...Object.keys(devB)]);
+  const mergedByDeviceRaw: Record<string, QazaDeviceCounters> = {};
+
+  for (const id of allDeviceIds) {
+    const entryA = devA[id];
+    const entryB = devB[id];
+    const merged: QazaDeviceCounters = {
+      added: maxCounts(entryA?.added, entryB?.added),
+      done: maxCounts(entryA?.done, entryB?.done),
+      undone: maxCounts(entryA?.undone, entryB?.undone),
+    };
+    if (hasAnyNonZeroCounters(merged)) {
+      mergedByDeviceRaw[id] = merged;
+    }
+  }
+
+  const mergedByDevice = sanitizeByDevice(mergedByDeviceRaw);
+  const totals = mergedByDevice ? sumDeviceCounters(mergedByDevice) : createEmptyDeviceCounters();
+
   return {
     epoch: a.epoch,
     // base and base totals are fixed when an epoch starts; take a side deterministically.
     base: a.base,
     baseCompleted: Math.max(a.baseCompleted, b.baseCompleted),
     baseAdded: Math.max(a.baseAdded, b.baseAdded),
-    added: maxCounts(a.added, b.added),
-    done: maxCounts(a.done, b.done),
-    undone: maxCounts(a.undone, b.undone),
+    added: totals.added,
+    done: totals.done,
+    undone: totals.undone,
+    ...(mergedByDevice ? { byDevice: mergedByDevice } : {}),
   };
 }

@@ -663,14 +663,15 @@ service cloud.firestore {
 
     // Optional per-waqt counters that let two devices merge Qaza progress (see src/utils/qaza.ts).
     function isValidQazaLog(l) {
-      return l is map && l.size() <= 7 &&
+      return l is map && l.size() <= 8 &&
         l.epoch is int && l.epoch >= 1 &&
         l.baseCompleted is int && l.baseCompleted >= 0 && l.baseCompleted <= 1000000 &&
         l.baseAdded is int && l.baseAdded >= 0 && l.baseAdded <= 1000000 &&
         l.base is map && l.base.size() <= 7 &&
         l.added is map && l.added.size() <= 7 &&
         l.done is map && l.done.size() <= 7 &&
-        l.undone is map && l.undone.size() <= 7;
+        l.undone is map && l.undone.size() <= 7 &&
+        (!('byDevice' in l) || (l.byDevice is map && l.byDevice.size() <= 32));
     }
 
     function isValidUserQazaProfile(q) {

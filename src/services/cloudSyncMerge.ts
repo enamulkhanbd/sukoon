@@ -15,6 +15,7 @@ import {
 import {
   DEFAULT_FASTING_LOCATION,
   resolveHijriOffsetSettings,
+  type AsrMadhabPreference,
   type FastingCalculationMethod,
 } from '../utils/fasting';
 import {
@@ -74,6 +75,7 @@ export interface CloudRootSettingsPayload {
   memorizedAsmaIds?: string[];
   fastingLocation: NonNullable<Settings['fastingLocation']>;
   fastingMethod: FastingCalculationMethod;
+  asrMadhab?: AsrMadhabPreference;
   fastingTimeFormat: '12h' | '24h';
   hijriOffsetDays: number;
   hijriOffsetMode: NonNullable<Settings['hijriOffsetMode']>;
@@ -1054,6 +1056,11 @@ export function buildSafeLocalSettings(
       ? raw.fastingMethod
       : 'karachi';
 
+  const asrMadhab: AsrMadhabPreference =
+    raw.asrMadhab === 'hanafi' || raw.asrMadhab === 'shafi'
+      ? raw.asrMadhab
+      : 'auto';
+
   const fastingTimeFormat: '12h' | '24h' =
     raw.fastingTimeFormat === '24h' ? '24h' : '12h';
 
@@ -1101,6 +1108,7 @@ export function buildSafeLocalSettings(
     memorizedAsmaIds: dedupeStringList(raw.memorizedAsmaIds ?? [], 120),
     fastingLocation: safeLocation,
     fastingMethod,
+    asrMadhab,
     fastingTimeFormat,
     hijriOffsetDays: resolvedHijri.hijriOffsetDays,
     hijriOffsetMode: resolvedHijri.hijriOffsetMode,
@@ -1160,6 +1168,7 @@ export function toCloudSettingsPayload(
     memorizedAsmaIds: (safe.memorizedAsmaIds ?? []).slice(0, 120),
     fastingLocation: safeLocation,
     fastingMethod: safe.fastingMethod ?? 'karachi',
+    asrMadhab: safe.asrMadhab ?? 'auto',
     fastingTimeFormat: safe.fastingTimeFormat ?? '12h',
     hijriOffsetDays: Math.max(
       -5,

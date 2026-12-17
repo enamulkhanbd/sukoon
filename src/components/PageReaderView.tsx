@@ -34,6 +34,7 @@ import {
   TopBarIconButton,
 } from './NavigationChrome';
 import { useToast } from './ToastProvider';
+import { AyahActionSheet, type AyahActionTarget } from './AyahActionSheet';
 import { Button, Input, SegmentedControl } from './ui';
 
 interface PageReaderViewProps {
@@ -61,6 +62,7 @@ export function PageReaderView({
   onUpdateSettings,
 }: PageReaderViewProps) {
   const toast = useToast();
+  const [ayahActionTarget, setAyahActionTarget] = useState<AyahActionTarget | null>(null);
   const [pageData, setPageData] = useState<QuranPageData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -530,6 +532,12 @@ export function PageReaderView({
                                   verse.page_number,
                                   true
                                 );
+                                setAyahActionTarget({
+                                  surahName: section.meta?.nameBangla ?? '',
+                                  surahId: verse.surahId,
+                                  ayahNumber: verse.verse_number,
+                                  arabicText: normalizeIndoPakText(verse.text_indopak),
+                                });
                               }}
                               title={`আয়াত ${toBanglaDigits(verse.verse_number)} চিহ্নিত করুন`}
                               aria-label={`আয়াত ${toBanglaDigits(verse.verse_number)}`}
@@ -671,6 +679,11 @@ export function PageReaderView({
           </div>
         </form>
       </ReaderQuickSettingsSheet>
+
+      <AyahActionSheet
+        target={ayahActionTarget}
+        onClose={() => setAyahActionTarget(null)}
+      />
     </div>
   );
 }

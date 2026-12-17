@@ -49,6 +49,7 @@ import {
 } from './NavigationChrome';
 import { BismillahHeader } from './BismillahHeader';
 import { TasbihCounterSheet } from './TasbihCounterSheet';
+import { AyahActionSheet, type AyahActionTarget } from './AyahActionSheet';
 import { Button, Input, SegmentedControl } from './ui';
 import { useToast } from './ToastProvider';
 
@@ -149,6 +150,7 @@ export function ReaderView({
   const [chromeVisible, setChromeVisible] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [activeAyah, setActiveAyah] = useState(initialAyah);
+  const [ayahActionTarget, setAyahActionTarget] = useState<AyahActionTarget | null>(null);
   const [activePage, setActivePage] = useState(meta?.pages[0] ?? 1);
   const [activeJuz, setActiveJuz] = useState(1);
   const [autoScrollPaused, setAutoScrollPaused] = useState(false);
@@ -980,9 +982,15 @@ export function ReaderView({
                         type="button"
                         data-ayah-marker
                         dir="ltr"
-                        onClick={() =>
-                          persistAyah(verse.verse_number, verse.page_number, true)
-                        }
+                        onClick={() => {
+                          persistAyah(verse.verse_number, verse.page_number, true);
+                          setAyahActionTarget({
+                            surahName: meta.nameBangla,
+                            surahId,
+                            ayahNumber: verse.verse_number,
+                            arabicText: normalizeIndoPakText(verse.text_indopak),
+                          });
+                        }}
                         title={`আয়াত ${toBanglaDigits(verse.verse_number)} চিহ্নিত করুন`}
                         aria-label={`আয়াত ${toBanglaDigits(verse.verse_number)}`}
                         className="relative after:absolute after:-inset-2.5 after:content-[''] inline-flex items-center justify-center min-w-[1.65em] h-[1.65em] px-[0.38em] mx-1 rounded-full border align-middle font-semibold leading-none tracking-normal cursor-pointer transition-transform active:scale-90"
@@ -1313,6 +1321,11 @@ export function ReaderView({
           </form>
         )}
       </ReaderQuickSettingsSheet>
+
+      <AyahActionSheet
+        target={ayahActionTarget}
+        onClose={() => setAyahActionTarget(null)}
+      />
 
       {showTasbihPill && duaPassage && (
         <TasbihCounterSheet

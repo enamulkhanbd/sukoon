@@ -390,6 +390,7 @@ export function HomeView({
           now={now}
           location={fastingLocation}
           method={fastingMethod}
+          asrMadhab={settings.asrMadhab ?? 'auto'}
           timeFormat={fastingTimeFormat}
           onOpenPrayerTimes={onOpenPrayerTimes}
         />

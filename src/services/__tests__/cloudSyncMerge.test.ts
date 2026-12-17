@@ -3,6 +3,8 @@ import { DEFAULT_SETTINGS, type ReadingHistory, type Routine } from '../../db/da
 import {
   AUTH_BACKOFF_MS,
   AUTO_SYNC_COOLDOWN_MS,
+  buildSafeLocalSettings,
+  toCloudSettingsPayload,
   MAX_TRANSIENT_AUTO_RETRIES,
   QUOTA_BACKOFF_MS,
   computeAutoSyncFailureBackoff,
@@ -697,5 +699,22 @@ describe('cloudSyncMerge — smart-merge, tombstones & multi-account safety', ()
     expect(fourth.scheduleAutoRetry).toBe(true);
     expect(fourth.pauseMs).toBeGreaterThan(second.pauseMs);
     expect(fifth.scheduleAutoRetry).toBe(false);
+  });
+});
+
+describe('asrMadhab in cloud settings', () => {
+  it('round-trips a chosen Asr madhab and defaults to auto', () => {
+    const chosen = { ...DEFAULT_SETTINGS, asrMadhab: 'hanafi' as const };
+    expect(toCloudSettingsPayload(chosen).asrMadhab).toBe('hanafi');
+    expect(
+      buildSafeLocalSettings({ asrMadhab: 'shafi' }, false).asrMadhab
+    ).toBe('shafi');
+    expect(buildSafeLocalSettings({}, false).asrMadhab).toBe('auto');
+    expect(
+      buildSafeLocalSettings(
+        { asrMadhab: 'bogus' as unknown as 'auto' },
+        false
+      ).asrMadhab
+    ).toBe('auto');
   });
 });

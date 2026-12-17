@@ -651,7 +651,7 @@ service cloud.firestore {
     // expansions so full root writes stay well below Firestore's 1,000-expression limit.
 
     function isValidUserSyncSettings(s) {
-      return s is map && s.size() <= 20 &&
+      return s is map && s.size() <= 21 &&
         s.theme in ['paper', 'olive', 'sky'] &&
         s.colorMode in ['light', 'dark'] &&
         s.fontSize is int && s.fontSize >= 14 && s.fontSize <= 80 &&

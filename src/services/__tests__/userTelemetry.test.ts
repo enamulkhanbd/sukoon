@@ -43,3 +43,29 @@ describe('userTelemetry helpers', () => {
     expect(id).toMatch(/^[a-zA-Z0-9_-]{16,64}$/);
   });
 });
+
+describe('telemetry opt-out', () => {
+  it('is on by default and can be switched off and on again', async () => {
+    const store = new Map<string, string>();
+    const original = (globalThis as { window?: unknown }).window;
+    (globalThis as { window?: unknown }).window = {
+      localStorage: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => void store.set(k, v),
+        removeItem: (k: string) => void store.delete(k),
+      },
+    };
+    try {
+      const { isTelemetryEnabled, setTelemetryEnabled } = await import(
+        '../userTelemetry'
+      );
+      expect(isTelemetryEnabled()).toBe(true);
+      setTelemetryEnabled(false);
+      expect(isTelemetryEnabled()).toBe(false);
+      setTelemetryEnabled(true);
+      expect(isTelemetryEnabled()).toBe(true);
+    } finally {
+      (globalThis as { window?: unknown }).window = original;
+    }
+  });
+});

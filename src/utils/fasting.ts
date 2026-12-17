@@ -260,7 +260,10 @@ export function resolveHijriOffsetSettings(
 
 export function getCurrentNow(): Date {
   try {
+    // The debug clock override is a development aid only; a stray localStorage
+    // key must never shift prayer or fasting times in production.
     if (
+      import.meta.env.DEV &&
       typeof window !== 'undefined' &&
       typeof window.localStorage !== 'undefined'
     ) {

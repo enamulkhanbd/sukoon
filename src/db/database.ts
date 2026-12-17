@@ -2614,44 +2614,49 @@ export async function undoQazaWaqtCompletion(
     const existing = await db.qazaProfile.get('default');
     if (!existing || !existing.configured) return null;
 
+    const existingHistory = await db.readingHistory.get(dateKey);
+    const record = existingHistory ? normalizeHistoryRecord(dateKey, existingHistory) : null;
+    const prevWaqtVal = record?.qazaByWaqt?.[waqt] ?? 0;
+    const applied = Math.min(
+      safeCount,
+      prevWaqtVal,
+      Math.max(0, Math.floor(existing.totalCompleted ?? 0))
+    );
+    if (applied <= 0 || !record) return existing;
+
     const now = Date.now();
     const updatedProfile: QazaProfile = {
       ...existing,
       remainingCounts: {
         ...existing.remainingCounts,
-        [waqt]: sanitizeWaqtCount((existing.remainingCounts[waqt] ?? 0) + safeCount),
+        [waqt]: sanitizeWaqtCount((existing.remainingCounts[waqt] ?? 0) + applied),
       },
-      totalCompleted: Math.max(0, Math.floor(existing.totalCompleted ?? 0) - safeCount),
+      totalCompleted: Math.max(0, Math.floor(existing.totalCompleted ?? 0) - applied),
       updatedAt: now,
     };
     const trackedUndo = trackQazaChange(existing, updatedProfile, 'undo');
     await db.qazaProfile.put(trackedUndo);
 
-    const existingHistory = await db.readingHistory.get(dateKey);
-    if (existingHistory) {
-      const record = normalizeHistoryRecord(dateKey, existingHistory);
-      const nextQazaByWaqt: Partial<QazaWaqtCounts> = { ...(record.qazaByWaqt ?? {}) };
-      const prevWaqtVal = nextQazaByWaqt[waqt] ?? 0;
-      const nextWaqtVal = Math.max(0, prevWaqtVal - safeCount);
-      if (nextWaqtVal > 0) {
-        nextQazaByWaqt[waqt] = nextWaqtVal;
-      } else {
-        delete nextQazaByWaqt[waqt];
-      }
-      const nextTotal = Math.max(0, (record.qazaCompletedCount ?? 0) - safeCount);
-      const nextRecord: ReadingHistory = { ...record };
-      if (nextTotal > 0) {
-        nextRecord.qazaCompletedCount = nextTotal;
-      } else {
-        delete nextRecord.qazaCompletedCount;
-      }
-      if (Object.keys(nextQazaByWaqt).length > 0) {
-        nextRecord.qazaByWaqt = nextQazaByWaqt;
-      } else {
-        delete nextRecord.qazaByWaqt;
-      }
-      await db.readingHistory.put(nextRecord);
+    const nextQazaByWaqt: Partial<QazaWaqtCounts> = { ...(record.qazaByWaqt ?? {}) };
+    const nextWaqtVal = Math.max(0, prevWaqtVal - applied);
+    if (nextWaqtVal > 0) {
+      nextQazaByWaqt[waqt] = nextWaqtVal;
+    } else {
+      delete nextQazaByWaqt[waqt];
     }
+    const nextTotal = Math.max(0, (record.qazaCompletedCount ?? 0) - applied);
+    const nextRecord: ReadingHistory = { ...record };
+    if (nextTotal > 0) {
+      nextRecord.qazaCompletedCount = nextTotal;
+    } else {
+      delete nextRecord.qazaCompletedCount;
+    }
+    if (Object.keys(nextQazaByWaqt).length > 0) {
+      nextRecord.qazaByWaqt = nextQazaByWaqt;
+    } else {
+      delete nextRecord.qazaByWaqt;
+    }
+    await db.readingHistory.put(nextRecord);
 
     return trackedUndo;
   });
@@ -2726,12 +2731,30 @@ export async function undoFullDayQaza(
     const existing = await db.qazaProfile.get('default');
     if (!existing || !existing.configured) return null;
 
+    const existingHistory = await db.readingHistory.get(dateKey);
+    const record = existingHistory ? normalizeHistoryRecord(dateKey, existingHistory) : null;
+    if (!record) return existing;
+
     const nextRemaining: QazaWaqtCounts = { ...existing.remainingCounts };
+    const nextQazaByWaqt: Partial<QazaWaqtCounts> = { ...(record.qazaByWaqt ?? {}) };
+    let remainingUndoBudget = Math.max(0, Math.floor(existing.totalCompleted ?? 0));
     let totalUndo = 0;
     for (const [k, delta] of entries) {
-      nextRemaining[k] = sanitizeWaqtCount((nextRemaining[k] ?? 0) + delta);
-      totalUndo += delta;
+      const prevVal = nextQazaByWaqt[k] ?? 0;
+      const applied = Math.min(Math.floor(delta), prevVal, remainingUndoBudget);
+      if (applied <= 0) continue;
+      nextRemaining[k] = sanitizeWaqtCount((nextRemaining[k] ?? 0) + applied);
+      const nextVal = prevVal - applied;
+      if (nextVal > 0) {
+        nextQazaByWaqt[k] = nextVal;
+      } else {
+        delete nextQazaByWaqt[k];
+      }
+      remainingUndoBudget -= applied;
+      totalUndo += applied;
     }
+
+    if (totalUndo <= 0) return existing;
 
     const updatedProfile: QazaProfile = {
       ...existing,
@@ -2742,32 +2765,19 @@ export async function undoFullDayQaza(
     const trackedFullUndo = trackQazaChange(existing, updatedProfile, 'undo');
     await db.qazaProfile.put(trackedFullUndo);
 
-    const existingHistory = await db.readingHistory.get(dateKey);
-    if (existingHistory) {
-      const record = normalizeHistoryRecord(dateKey, existingHistory);
-      const nextQazaByWaqt: Partial<QazaWaqtCounts> = { ...(record.qazaByWaqt ?? {}) };
-      for (const [k, delta] of entries) {
-        const nextVal = Math.max(0, (nextQazaByWaqt[k] ?? 0) - delta);
-        if (nextVal > 0) {
-          nextQazaByWaqt[k] = nextVal;
-        } else {
-          delete nextQazaByWaqt[k];
-        }
-      }
-      const nextTotal = Math.max(0, (record.qazaCompletedCount ?? 0) - totalUndo);
-      const nextRecord: ReadingHistory = { ...record };
-      if (nextTotal > 0) {
-        nextRecord.qazaCompletedCount = nextTotal;
-      } else {
-        delete nextRecord.qazaCompletedCount;
-      }
-      if (Object.keys(nextQazaByWaqt).length > 0) {
-        nextRecord.qazaByWaqt = nextQazaByWaqt;
-      } else {
-        delete nextRecord.qazaByWaqt;
-      }
-      await db.readingHistory.put(nextRecord);
+    const nextTotal = Math.max(0, (record.qazaCompletedCount ?? 0) - totalUndo);
+    const nextRecord: ReadingHistory = { ...record };
+    if (nextTotal > 0) {
+      nextRecord.qazaCompletedCount = nextTotal;
+    } else {
+      delete nextRecord.qazaCompletedCount;
     }
+    if (Object.keys(nextQazaByWaqt).length > 0) {
+      nextRecord.qazaByWaqt = nextQazaByWaqt;
+    } else {
+      delete nextRecord.qazaByWaqt;
+    }
+    await db.readingHistory.put(nextRecord);
 
     return trackedFullUndo;
   });
@@ -2848,16 +2858,30 @@ export async function updateQazaSettings(patch: {
   });
 }
 
-export async function resetQazaProfile(): Promise<QazaProfile> {
-  const now = Date.now();
-  const empty: QazaProfile = {
-    ...createDefaultQazaProfile(now),
-    initialCounts: createEmptyWaqtCounts(),
-    remainingCounts: createEmptyWaqtCounts(),
-    configured: false,
-    setupDismissedOnHome: false,
-    updatedAt: now,
-  };
-  await db.qazaProfile.put(empty);
-  return empty;
+export async function resetQazaProfile(
+  dateKey = getTodayDateKey()
+): Promise<QazaProfile> {
+  return db.transaction('rw', [db.qazaProfile, db.readingHistory], async () => {
+    const now = Date.now();
+    const empty: QazaProfile = {
+      ...createDefaultQazaProfile(now),
+      initialCounts: createEmptyWaqtCounts(),
+      remainingCounts: createEmptyWaqtCounts(),
+      configured: false,
+      setupDismissedOnHome: false,
+      updatedAt: now,
+    };
+    await db.qazaProfile.put(empty);
+
+    // Clear today's Qaza log counters so starting fresh on the same day doesn't show stale today progress.
+    const existingHistory = await db.readingHistory.get(dateKey);
+    if (existingHistory && ((existingHistory.qazaCompletedCount ?? 0) > 0 || existingHistory.qazaByWaqt)) {
+      const nextRecord: ReadingHistory = { ...normalizeHistoryRecord(dateKey, existingHistory) };
+      delete nextRecord.qazaCompletedCount;
+      delete nextRecord.qazaByWaqt;
+      await db.readingHistory.put(nextRecord);
+    }
+
+    return empty;
+  });
 }

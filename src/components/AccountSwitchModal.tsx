@@ -132,7 +132,7 @@ export function AccountSwitchModal() {
                 className="text-[13px] sm:text-[11px] leading-snug"
                 style={{ color: 'var(--text-secondary)' }}
               >
-                ডিভাইসে থাকা বর্তমান দুআ, রুটিন ও ইতিহাস {nextLabel}-এর সাথে যুক্ত হবে।
+                ডিভাইসে থাকা বর্তমান দুআ, রুটিন, কাজা ও ইতিহাস {nextLabel}-এর সাথে যুক্ত হবে।
               </div>
             </div>
           </button>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Calculator, Edit3, Sparkles } from 'lucide-react';
 import { saveQazaProfileSetup } from '../db/database';
 import { toBanglaDigits } from '../utils/formatters';
@@ -77,9 +77,15 @@ export function QazaSetupSheet({
     createEmptyWaqtCounts()
   );
   const [saving, setSaving] = useState(false);
+  const wasOpenRef = useRef(false);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      wasOpenRef.current = false;
+      return;
+    }
+    if (wasOpenRef.current) return;
+    wasOpenRef.current = true;
     if (existingProfile?.configured) {
       setEditView('manual');
       setYearBasis(existingProfile.yearBasis);

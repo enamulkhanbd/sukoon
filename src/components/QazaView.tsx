@@ -78,7 +78,10 @@ export function QazaView({ settings, onBack }: QazaViewProps) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [fiqhInfoOpen]);
 
-  const profile = useLiveQuery(() => db.qazaProfile.get('default'), []);
+  const profile = useLiveQuery(
+    () => db.qazaProfile.get('default').then((r) => r ?? null),
+    []
+  );
   const allHistory = useLiveQuery(() => db.readingHistory.toArray(), []);
 
   const todayHistory = useMemo(
@@ -150,7 +153,7 @@ export function QazaView({ settings, onBack }: QazaViewProps) {
   };
 
   const handleReset = async () => {
-    await resetQazaProfile();
+    await resetQazaProfile(todayKey);
     setConfirmResetOpen(false);
     toast.info('কাজা নামাজের হিসাব রিসেট করা হয়েছে');
   };
@@ -173,7 +176,7 @@ export function QazaView({ settings, onBack }: QazaViewProps) {
       />
 
       <div className="max-w-2xl mx-auto px-5 pt-4 space-y-6">
-        {!profile?.configured || !summary ? (
+        {profile === undefined ? null : !profile?.configured || !summary ? (
           /* Plain Open Editorial Welcome State */
           <div className="space-y-6 pt-4">
             <div className="text-center space-y-3">

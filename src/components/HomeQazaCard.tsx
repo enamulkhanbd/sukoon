@@ -22,7 +22,10 @@ export function HomeQazaCard({
   onOpenQazaSetup,
   onOpenQazaRoutine,
 }: HomeQazaCardProps) {
-  const profile = useLiveQuery(() => db.qazaProfile.get('default'), []);
+  const profile = useLiveQuery(
+    () => db.qazaProfile.get('default').then((r) => r ?? null),
+    []
+  );
   const todayHistory = useLiveQuery(
     () => db.readingHistory.get(todayKey),
     [todayKey]
@@ -34,6 +37,11 @@ export function HomeQazaCard({
     if (!profile?.configured) return null;
     return computeQazaSummary(profile, todayCompleted);
   }, [profile, todayCompleted]);
+
+  // Avoid flashing the setup CTA while IndexedDB is still resolving
+  if (profile === undefined) {
+    return null;
+  }
 
   // Unconfigured state: calm setup CTA
   if (!profile?.configured) {

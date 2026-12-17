@@ -40,7 +40,10 @@ export function QazaRoutineTab({
   const toast = useToast();
   const [addMissedOpen, setAddMissedOpen] = useState(false);
 
-  const profile = useLiveQuery(() => db.qazaProfile.get('default'), []);
+  const profile = useLiveQuery(
+    () => db.qazaProfile.get('default').then((r) => r ?? null),
+    []
+  );
   const todayHistory = useLiveQuery(
     () => db.readingHistory.get(todayKey),
     [todayKey]
@@ -53,6 +56,10 @@ export function QazaRoutineTab({
     if (!profile?.configured) return null;
     return computeQazaSummary(profile, todayCompleted);
   }, [profile, todayCompleted]);
+
+  if (profile === undefined) {
+    return null;
+  }
 
   if (!profile?.configured || !summary) {
     return (

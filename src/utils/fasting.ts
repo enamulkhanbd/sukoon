@@ -24,6 +24,12 @@ export type FastingCalculationMethod =
   | 'isna'
   | 'egyptian';
 
+/**
+ * Asr juristic method. `auto` keeps the historical behaviour: Hanafi for the
+ * Karachi method, Shafi'i for every other calculation method.
+ */
+export type AsrMadhabPreference = 'auto' | 'hanafi' | 'shafi';
+
 export type HijriOffsetMode = 'auto' | 'manual';
 export type HijriCalendarRegion = 'bd' | 'sa' | 'default';
 
@@ -260,7 +266,10 @@ export function resolveHijriOffsetSettings(
 
 export function getCurrentNow(): Date {
   try {
+    // The debug clock override is a development aid only; a stray localStorage
+    // key must never shift prayer or fasting times in production.
     if (
+      import.meta.env.DEV &&
       typeof window !== 'undefined' &&
       typeof window.localStorage !== 'undefined'
     ) {

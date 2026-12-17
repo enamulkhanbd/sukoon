@@ -18,7 +18,7 @@ import {
 export function useIslamicClock(
   settings: Pick<
     Settings,
-    'fastingLocation' | 'fastingMethod' | 'fastingTimeFormat'
+    'fastingLocation' | 'fastingMethod' | 'fastingTimeFormat' | 'asrMadhab'
   >
 ): IslamicDayContext {
   const [now, setNow] = useState<Date>(() => getCurrentNow());
@@ -26,10 +26,11 @@ export function useIslamicClock(
   const location = settings.fastingLocation ?? DEFAULT_FASTING_LOCATION;
   const method = settings.fastingMethod ?? 'karachi';
   const timeFormat = settings.fastingTimeFormat ?? '12h';
+  const asrMadhab = settings.asrMadhab ?? 'auto';
 
   const context = useMemo(
-    () => resolveIslamicDayContext(now, location, method, timeFormat),
-    [now, location, method, timeFormat]
+    () => resolveIslamicDayContext(now, location, method, timeFormat, asrMadhab),
+    [now, location, method, timeFormat, asrMadhab]
   );
 
   useEffect(() => {

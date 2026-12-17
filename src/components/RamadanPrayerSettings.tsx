@@ -32,6 +32,7 @@ import {
 } from '../utils/fasting';
 import { toBanglaDigits } from '../utils/formatters';
 import { formatHijriDateBn } from '../utils/hijri';
+import { resolveAsrMadhab } from '../utils/islamicTime';
 import {
   detectLocationByIpBn,
   findNearestPlaceNameBn,
@@ -214,6 +215,7 @@ export function RamadanPrayerSettings({
   const fastingLocation = settings.fastingLocation ?? DEFAULT_FASTING_LOCATION;
   const fastingMethod = settings.fastingMethod ?? 'karachi';
   const fastingTimeFormat = settings.fastingTimeFormat ?? '12h';
+  const asrMadhab = settings.asrMadhab ?? 'auto';
   const { hijriOffsetDays, hijriOffsetMode } = resolveHijriOffsetSettings(
     fastingLocation,
     settings.hijriOffsetDays,
@@ -525,6 +527,32 @@ export function RamadanPrayerSettings({
             </Chip>
           ))}
         </div>
+      </div>
+
+      {/* Asr juristic method */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2 text-sm sm:text-xs">
+          <span className="font-medium">আসরের সময়</span>
+          <span className="text-[13px] sm:text-[11px]" style={{ color: 'var(--text-muted)' }}>
+            {asrMadhab === 'auto'
+              ? `এখন: ${resolveAsrMadhab(fastingMethod) === 'hanafi' ? 'হানাফি' : 'শাফিয়ী'} (পদ্ধতি অনুযায়ী)`
+              : asrMadhab === 'hanafi'
+                ? 'ছায়া দ্বিগুণ হলে'
+                : 'ছায়া সমান হলে'}
+          </span>
+        </div>
+        <SegmentedControl
+          ariaLabel="আসরের মাযহাব"
+          value={asrMadhab}
+          options={[
+            { value: 'auto' as const, label: 'স্বয়ংক্রিয়' },
+            { value: 'hanafi' as const, label: 'হানাফি' },
+            { value: 'shafi' as const, label: 'শাফিয়ী' },
+          ]}
+          onChange={async (val) => {
+            await onUpdateSettings({ asrMadhab: val });
+          }}
+        />
       </div>
 
       {/* Time Format */}

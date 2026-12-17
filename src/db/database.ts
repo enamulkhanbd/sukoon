@@ -21,6 +21,7 @@ import {
   getCurrentNow,
   getDefaultHijriOffsetDays,
   resolveHijriOffsetSettings,
+  type AsrMadhabPreference,
   type FastingCalculationMethod,
   type FastingLocation,
   type HijriOffsetMode,
@@ -297,6 +298,8 @@ export interface Settings {
   memorizedAsmaIds?: string[];
   fastingLocation?: FastingLocation;
   fastingMethod?: FastingCalculationMethod;
+  /** Asr juristic method; `auto` = Hanafi for Karachi, Shafi'i otherwise. */
+  asrMadhab?: AsrMadhabPreference;
   fastingTimeFormat?: '12h' | '24h';
   hijriOffsetDays?: number;
   hijriOffsetMode?: HijriOffsetMode;
@@ -336,6 +339,7 @@ export const DEFAULT_SETTINGS: Settings = {
   memorizedAsmaIds: [],
   fastingLocation: DEFAULT_FASTING_LOCATION,
   fastingMethod: 'karachi',
+  asrMadhab: 'auto',
   fastingTimeFormat: '12h',
   hijriOffsetDays: getDefaultHijriOffsetDays(DEFAULT_FASTING_LOCATION),
   hijriOffsetMode: 'auto',

@@ -9,6 +9,7 @@ import {
   formatCountdownBn,
   formatPrayerTimeBn,
   toZonedCalendarDate,
+  type AsrMadhabPreference,
   type FastingCalculationMethod,
   type FastingLocation,
 } from '../utils/fasting';
@@ -45,6 +46,7 @@ interface PrayerTimesCardProps {
   now: Date;
   location: FastingLocation;
   method: FastingCalculationMethod;
+  asrMadhab?: AsrMadhabPreference;
   timeFormat: '12h' | '24h';
   onOpenPrayerTimes?: () => void;
 }
@@ -60,6 +62,7 @@ export function PrayerTimesCard({
   now,
   location,
   method,
+  asrMadhab = 'auto',
   timeFormat,
   onOpenPrayerTimes,
 }: PrayerTimesCardProps) {
@@ -76,12 +79,12 @@ export function PrayerTimesCard({
       ? calendarDate
       : toZonedCalendarDate(new Date(), timeZone);
     return {
-      yesterday: computeDailyWaqtTimes(addDays(base, -1), location, method),
-      today: computeDailyWaqtTimes(base, location, method),
-      tomorrow: computeDailyWaqtTimes(addDays(base, 1), location, method),
+      yesterday: computeDailyWaqtTimes(addDays(base, -1), location, method, asrMadhab),
+      today: computeDailyWaqtTimes(base, location, method, asrMadhab),
+      tomorrow: computeDailyWaqtTimes(addDays(base, 1), location, method, asrMadhab),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dateKey, location, method, timeZone]);
+  }, [dateKey, location, method, asrMadhab, timeZone]);
 
   const activeForbidden = getActiveForbiddenPrayerWindow(
     liveNow,

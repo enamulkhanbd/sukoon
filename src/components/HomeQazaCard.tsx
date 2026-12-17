@@ -106,6 +106,9 @@ export function HomeQazaCard({
             </span>
           </div>
           <ProgressBar value={summary.todayGoalPercent} />
+          <p className="text-[13px] sm:text-[11px] text-muted">
+            আজকের গণনা মাগরিব থেকে মাগরিব পর্যন্ত
+          </p>
         </div>
       )}
     </section>

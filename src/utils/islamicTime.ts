@@ -12,6 +12,7 @@ import {
   getCurrentNow,
   resolveIslamicCalendarDate,
   toZonedCalendarDate,
+  type AsrMadhabPreference,
   type FastingCalculationMethod,
   type FastingLocation,
 } from './fasting';
@@ -130,9 +131,20 @@ export interface IslamicDayContext {
   nextTransitionAt: Date;
 }
 
+/** Resolves the Asr juristic method used for a calculation method and preference. */
+export function resolveAsrMadhab(
+  method: FastingCalculationMethod,
+  asrMadhab: AsrMadhabPreference = 'auto'
+): 'hanafi' | 'shafi' {
+  if (asrMadhab === 'hanafi' || asrMadhab === 'shafi') return asrMadhab;
+  // Bangladesh & South Asia follow Hanafi Asr by default for Karachi method
+  return method === 'karachi' ? 'hanafi' : 'shafi';
+}
+
 function buildAdhanParams(
   method: FastingCalculationMethod,
-  coordinates: Coordinates
+  coordinates: Coordinates,
+  asrMadhab: AsrMadhabPreference = 'auto'
 ) {
   let params;
   switch (method) {
@@ -153,8 +165,10 @@ function buildAdhanParams(
       params = CalculationMethod.Karachi();
       break;
   }
-  // Bangladesh & South Asia follow Hanafi Asr by default for Karachi method
-  params.madhab = method === 'karachi' ? Madhab.Hanafi : Madhab.Shafi;
+  params.madhab =
+    resolveAsrMadhab(method, asrMadhab) === 'hanafi'
+      ? Madhab.Hanafi
+      : Madhab.Shafi;
   params.highLatitudeRule = HighLatitudeRule.recommended(coordinates);
   params.polarCircleResolution = PolarCircleResolution.AqrabYaum;
   return params;
@@ -163,10 +177,11 @@ function buildAdhanParams(
 export function computeDailyWaqtTimes(
   calendarDate: Date,
   location: FastingLocation = DEFAULT_FASTING_LOCATION,
-  method: FastingCalculationMethod = 'karachi'
+  method: FastingCalculationMethod = 'karachi',
+  asrMadhab: AsrMadhabPreference = 'auto'
 ): DailyWaqtTimes {
   const coordinates = new Coordinates(location.latitude, location.longitude);
-  const params = buildAdhanParams(method, coordinates);
+  const params = buildAdhanParams(method, coordinates, asrMadhab);
   const pt = new PrayerTimes(coordinates, calendarDate, params);
 
   return {
@@ -212,7 +227,8 @@ export function resolveIslamicDayContext(
   now: Date = getCurrentNow(),
   location: FastingLocation = DEFAULT_FASTING_LOCATION,
   method: FastingCalculationMethod = 'karachi',
-  timeFormat: '12h' | '24h' = '12h'
+  timeFormat: '12h' | '24h' = '12h',
+  asrMadhab: AsrMadhabPreference = 'auto'
 ): IslamicDayContext {
   const effectiveTimeZone = location.timeZone;
   const { gregorianDate, islamicDate, isAfterMaghrib } =
@@ -222,16 +238,23 @@ export function resolveIslamicDayContext(
     ? gregorianDate
     : toZonedCalendarDate(new Date(), effectiveTimeZone);
 
-  const todayWaqts = computeDailyWaqtTimes(safeGregorian, location, method);
+  const todayWaqts = computeDailyWaqtTimes(
+    safeGregorian,
+    location,
+    method,
+    asrMadhab
+  );
   const yesterdayWaqts = computeDailyWaqtTimes(
     addDays(safeGregorian, -1),
     location,
-    method
+    method,
+    asrMadhab
   );
   const tomorrowWaqts = computeDailyWaqtTimes(
     addDays(safeGregorian, 1),
     location,
-    method
+    method,
+    asrMadhab
   );
 
   const nowMs = now.getTime();

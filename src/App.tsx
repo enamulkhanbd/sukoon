@@ -308,6 +308,7 @@ export function App() {
     fastingLocation: resolvedFastingLocation,
     fastingMethod:
       rawSettings?.fastingMethod ?? DEFAULT_SETTINGS.fastingMethod,
+    asrMadhab: rawSettings?.asrMadhab ?? DEFAULT_SETTINGS.asrMadhab,
     fastingTimeFormat:
       rawSettings?.fastingTimeFormat ?? DEFAULT_SETTINGS.fastingTimeFormat,
     hijriOffsetDays: resolvedHijri.hijriOffsetDays,

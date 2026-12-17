@@ -69,6 +69,17 @@ export default defineConfig({
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         runtimeCaching: [
           {
+            // Keep the Hijri calendar config available on a first offline launch,
+            // while still preferring the freshest copy when online.
+            urlPattern: /\/hijri-calendar\.json(\?.*)?$/i,
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'hijri-calendar',
+              networkTimeoutSeconds: 3,
+              expiration: { maxEntries: 2, maxAgeSeconds: 60 * 60 * 24 * 60 },
+            },
+          },
+          {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
             handler: 'CacheFirst',
             options: {

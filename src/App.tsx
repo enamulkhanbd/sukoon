@@ -2,25 +2,14 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks';
 import { AccountSwitchModal } from './components/AccountSwitchModal';
 import { AppMenuDrawer } from './components/AppMenuDrawer';
-import { AsmaUlHusnaView } from './components/AsmaUlHusnaView';
 import { BottomNav, type AppTab } from './components/BottomNav';
-import { DuaReaderView } from './components/DuaReaderView';
 import { DuasView } from './components/DuasView';
-import { FastingScheduleView } from './components/FastingScheduleView';
 import { GlobalSearchOverlay } from './components/GlobalSearchOverlay';
 import { HomeView } from './components/HomeView';
-import { PageReaderView } from './components/PageReaderView';
-import { PrayerTimesView } from './components/PrayerTimesView';
-import { ProfileView, type ProfileSection } from './components/ProfileView';
+import type { ProfileSection } from './components/ProfileView';
 import { PwaInstallPrompt } from './components/PwaInstallPrompt';
-import { QazaView } from './components/QazaView';
-import { ReaderView } from './components/ReaderView';
-import { RoutineDetailView } from './components/RoutineDetailView';
-import { RoutinesView } from './components/RoutinesView';
-import { SettingsView } from './components/SettingsView';
 import { SplashScreen } from './components/SplashScreen';
 import { SurahListView } from './components/SurahListView';
-import { TazkiyahView } from './components/TazkiyahView';
 import { useToast } from './components/ToastProvider';
 import type { DuaItem } from './data/duas';
 import {
@@ -68,6 +57,42 @@ import { applyThemeIcons } from './utils/themeIcons';
 import { getThemeVariantMeta } from './utils/themeRegistry';
 
 const LazyAdminPanelView = lazy(() => import('./components/admin/AdminPanelView'));
+const AsmaUlHusnaView = lazy(() =>
+  import('./components/AsmaUlHusnaView').then((m) => ({ default: m.AsmaUlHusnaView }))
+);
+const DuaReaderView = lazy(() =>
+  import('./components/DuaReaderView').then((m) => ({ default: m.DuaReaderView }))
+);
+const FastingScheduleView = lazy(() =>
+  import('./components/FastingScheduleView').then((m) => ({ default: m.FastingScheduleView }))
+);
+const PageReaderView = lazy(() =>
+  import('./components/PageReaderView').then((m) => ({ default: m.PageReaderView }))
+);
+const PrayerTimesView = lazy(() =>
+  import('./components/PrayerTimesView').then((m) => ({ default: m.PrayerTimesView }))
+);
+const ProfileView = lazy(() =>
+  import('./components/ProfileView').then((m) => ({ default: m.ProfileView }))
+);
+const QazaView = lazy(() =>
+  import('./components/QazaView').then((m) => ({ default: m.QazaView }))
+);
+const ReaderView = lazy(() =>
+  import('./components/ReaderView').then((m) => ({ default: m.ReaderView }))
+);
+const RoutineDetailView = lazy(() =>
+  import('./components/RoutineDetailView').then((m) => ({ default: m.RoutineDetailView }))
+);
+const RoutinesView = lazy(() =>
+  import('./components/RoutinesView').then((m) => ({ default: m.RoutinesView }))
+);
+const SettingsView = lazy(() =>
+  import('./components/SettingsView').then((m) => ({ default: m.SettingsView }))
+);
+const TazkiyahView = lazy(() =>
+  import('./components/TazkiyahView').then((m) => ({ default: m.TazkiyahView }))
+);
 import {
   DEFAULT_FASTING_LOCATION,
   resolveHijriOffsetSettings,
@@ -1353,43 +1378,45 @@ export function App() {
           onToggleBookmark={handleToggleDuaBookmark}
         />
       )}
-      {activeTab === 'routines' && (
-        <RoutinesView
-          settings={settings}
-          menuOpen={menuOpen}
-          onOpenMenu={() => setMenuOpen(true)}
-          onOpenRoutineDetails={openRoutineDetails}
-          onOpenQaza={() => navigate({ type: 'qaza' })}
-          activeSubTab={activeRoutineSubTab}
-          onChangeSubTab={(subTab) =>
-            navigate(
-              {
-                type: 'tab',
-                tab: 'routines',
-                ...(subTab ? { routineSubTab: subTab } : {}),
-              },
-              { replace: true }
-            )
-          }
-          shouldOpenCreate={openCreateRoutine}
-          onHandledCreate={() => setOpenCreateRoutine(false)}
-          highlightTemplateId={highlightTemplateId}
-          onClearHighlightTemplate={() => setHighlightTemplateId(null)}
-        />
-      )}
-      {activeTab === 'profile' && (
-        <ProfileView
-          settings={settings}
-          activeSection={profileSection}
-          menuOpen={menuOpen}
-          onOpenMenu={() => setMenuOpen(true)}
-          onChangeSection={setProfileSection}
-          onUpdateSettings={handleUpdateSettings}
-          onOpenFastingSchedule={openRamadanSchedule}
-          onOpenQaza={() => navigate({ type: 'qaza' })}
-          onStartReading={() => handleTabChange('surahs')}
-        />
-      )}
+      <Suspense fallback={<div className="min-h-dvh paper-frame" />}>
+        {activeTab === 'routines' && (
+          <RoutinesView
+            settings={settings}
+            menuOpen={menuOpen}
+            onOpenMenu={() => setMenuOpen(true)}
+            onOpenRoutineDetails={openRoutineDetails}
+            onOpenQaza={() => navigate({ type: 'qaza' })}
+            activeSubTab={activeRoutineSubTab}
+            onChangeSubTab={(subTab) =>
+              navigate(
+                {
+                  type: 'tab',
+                  tab: 'routines',
+                  ...(subTab ? { routineSubTab: subTab } : {}),
+                },
+                { replace: true }
+              )
+            }
+            shouldOpenCreate={openCreateRoutine}
+            onHandledCreate={() => setOpenCreateRoutine(false)}
+            highlightTemplateId={highlightTemplateId}
+            onClearHighlightTemplate={() => setHighlightTemplateId(null)}
+          />
+        )}
+        {activeTab === 'profile' && (
+          <ProfileView
+            settings={settings}
+            activeSection={profileSection}
+            menuOpen={menuOpen}
+            onOpenMenu={() => setMenuOpen(true)}
+            onChangeSection={setProfileSection}
+            onUpdateSettings={handleUpdateSettings}
+            onOpenFastingSchedule={openRamadanSchedule}
+            onOpenQaza={() => navigate({ type: 'qaza' })}
+            onStartReading={() => handleTabChange('surahs')}
+          />
+        )}
+      </Suspense>
 
       {!hidesBottomNav(route) && (
         <BottomNav activeTab={activeTab} onChange={handleTabChange} />

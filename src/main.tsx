@@ -1,4 +1,4 @@
-import { StrictMode } from 'react';
+import { StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import App from './App';
@@ -10,7 +10,9 @@ registerSW({ immediate: true });
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ToastProvider>
-      <App />
+      <Suspense fallback={<div className="min-h-dvh paper-frame" />}>
+        <App />
+      </Suspense>
     </ToastProvider>
   </StrictMode>
 );

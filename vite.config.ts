@@ -33,8 +33,21 @@ export default defineConfig({
               return 'vendor-libs';
             }
           }
+          if (
+            normalized.includes('/src/components/ui/') ||
+            normalized.endsWith('/src/components/NavigationChrome.tsx')
+          ) {
+            return 'ui-core';
+          }
           if (normalized.includes('/src/data/duas')) {
             return 'data-duas';
+          }
+          if (
+            normalized.includes('/src/data/asmaUlHusna') ||
+            normalized.includes('/src/data/tazkiyahGuide') ||
+            normalized.includes('/src/data/muhasabah')
+          ) {
+            return 'data-content';
           }
           if (
             normalized.includes('/src/data/surahs') ||

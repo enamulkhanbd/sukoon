@@ -106,7 +106,7 @@ export function PageReaderView({
           typeof navigator !== 'undefined' &&
           navigator.onLine
         ) {
-          getPageFromQuranCom(pageNumber + 1).catch(() => {});
+          getPageFromQuranCom(pageNumber + 1).catch(() => { });
         }
       } catch {
         if (signal?.aborted) return;
@@ -180,7 +180,7 @@ export function PageReaderView({
         ayahNumber: ayahNum,
         pageNumber: pageNum,
         incrementTodayAyahs: increment,
-      }).catch(() => {});
+      }).catch(() => { });
 
       if (explicit) {
         const surahName = SURAH_MAP[surahId]?.nameBangla;
@@ -539,8 +539,8 @@ export function PageReaderView({
                                   arabicText: normalizeIndoPakText(verse.text_indopak),
                                 });
                               }}
-                              title={`আয়াত ${toBanglaDigits(verse.verse_number)} চিহ্নিত করুন`}
-                              aria-label={`আয়াত ${toBanglaDigits(verse.verse_number)}`}
+                              title={`আয়াত ${toBanglaDigits(verse.verse_number)} — চিহ্নিত, কপি বা শেয়ার করুন`}
+                              aria-label={`আয়াত ${toBanglaDigits(verse.verse_number)} — চিহ্নিত, কপি বা শেয়ার করুন`}
                               className="relative after:absolute after:-inset-2.5 after:content-[''] inline-flex items-center justify-center min-w-[1.65em] h-[1.65em] px-[0.38em] mx-1 rounded-full border align-middle font-semibold leading-none tracking-normal cursor-pointer transition-transform active:scale-90"
                               style={{
                                 fontFamily: '"Noto Sans Bengali", sans-serif',

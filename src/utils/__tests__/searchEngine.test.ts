@@ -200,6 +200,12 @@ describe('searchEngine entity search & ranking', () => {
 
     const profileEnAction = searchAppActions('profile');
     expect(profileEnAction.some((a) => a.id === 'stats')).toBe(true);
+
+    const namazGuideBn = searchAppActions('নামাজ গাইড');
+    expect(namazGuideBn.some((a) => a.id === 'namazGuide')).toBe(true);
+
+    const namazGuideEn = searchAppActions('namaz guide');
+    expect(namazGuideEn.some((a) => a.id === 'namazGuide')).toBe(true);
   });
 
   it('deep-searches Routines by title, contained Surah/Dua, and weekday', () => {

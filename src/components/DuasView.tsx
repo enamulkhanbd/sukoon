@@ -5,6 +5,7 @@ import {
   ChevronDown,
   ChevronRight,
   CloudSun,
+  Compass,
   HeartHandshake,
   MoonStar,
   Plus,
@@ -28,7 +29,7 @@ import { searchCustomDuas, useCustomDuas } from '../services/customDuas';
 import { normalizeIndoPakText, toBanglaDigits } from '../utils/formatters';
 import { searchDuas } from '../utils/searchEngine';
 import { CustomDuaFormSheet } from './CustomDuaFormSheet';
-import { EmptyState, PillButton } from './ui';
+import { Callout, EmptyState, PillButton } from './ui';
 import {
   SoftSearchInput,
   TabHeader,
@@ -49,6 +50,7 @@ interface DuasViewProps {
   onSelectChapter?: (chapterId: number | null) => void;
   onOpenDua: (dua: DuaItem) => void;
   onOpenSurah?: (surahId: number, initialAyah?: number) => void;
+  onOpenNamazGuide?: () => void;
   onToggleBookmark: (duaId: string) => void;
 }
 
@@ -65,6 +67,7 @@ export function DuasView({
   onSelectChapter,
   onOpenDua,
   onOpenSurah,
+  onOpenNamazGuide,
   onToggleBookmark,
 }: DuasViewProps) {
   const {
@@ -656,6 +659,29 @@ export function DuasView({
 
               return (
                 <div className="space-y-7">
+                  {onOpenNamazGuide && (
+                    <Callout
+                      variant="accent"
+                      icon={<Compass className="w-4 h-4" />}
+                      title="ধাপে ধাপে নামাজ গাইড"
+                    >
+                      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                        <span>
+                          তাকবীর থেকে সালাম পর্যন্ত প্রতিটি ধাপের সব সহীহ বিকল্প ও অতিরিক্ত দুআ একসাথে ধাপে ধাপে পড়ুন।
+                        </span>
+                        <PillButton
+                          variant="primary"
+                          size="sm"
+                          onClick={onOpenNamazGuide}
+                          className="self-start sm:self-auto shrink-0"
+                        >
+                          <span>গাইড খুলুন</span>
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        </PillButton>
+                      </div>
+                    </Callout>
+                  )}
+
                   {/* ভাগ ১: সকল নামাজের সাধারণ দুআ (৪টি ধাপ) */}
                   <div>
                     <div

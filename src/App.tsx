@@ -12,6 +12,7 @@ import { SplashScreen } from './components/SplashScreen';
 import { SurahListView } from './components/SurahListView';
 import { useToast } from './components/ToastProvider';
 import type { DuaItem } from './data/duas';
+import type { NamazStepId } from './data/namazGuideIds';
 import {
   DEFAULT_SETTINGS,
   GLASS_PRESET_OPACITY,
@@ -65,6 +66,9 @@ const DuaReaderView = lazy(() =>
 );
 const FastingScheduleView = lazy(() =>
   import('./components/FastingScheduleView').then((m) => ({ default: m.FastingScheduleView }))
+);
+const NamazGuideView = lazy(() =>
+  import('./components/NamazGuideView').then((m) => ({ default: m.NamazGuideView }))
 );
 const PageReaderView = lazy(() =>
   import('./components/PageReaderView').then((m) => ({ default: m.PageReaderView }))
@@ -517,6 +521,19 @@ export function App() {
     navigate({ type: 'prayers' });
   }, [navigate]);
 
+  const openNamazGuide = useCallback(
+    (options?: { stepId?: NamazStepId; replace?: boolean }) => {
+      navigate(
+        {
+          type: 'namazGuide',
+          ...(options?.stepId ? { stepId: options.stepId } : {}),
+        },
+        options?.replace ? { replace: true } : undefined
+      );
+    },
+    [navigate]
+  );
+
   const openTazkiyah = useCallback(
     (options?: {
       tab?: TazkiyahTabRoute;
@@ -621,6 +638,7 @@ export function App() {
     if (
       returnTarget.type === 'asma' ||
       returnTarget.type === 'tazkiyah' ||
+      returnTarget.type === 'namazGuide' ||
       returnTarget.type === 'dua'
     ) {
       navigate(returnTarget, { replace: true, restoreScroll: true });
@@ -866,6 +884,12 @@ export function App() {
             { replace: Boolean(opts?.replaceHistory) }
           );
         }}
+        onSelectNamazGuide={(opts) => {
+          navigate(
+            { type: 'namazGuide' },
+            { replace: Boolean(opts?.reuseOverlayHistory) }
+          );
+        }}
         onSelectTazkiyah={(opts) => {
           navigate(
             { type: 'tazkiyah' },
@@ -911,6 +935,7 @@ export function App() {
         onOpenRoutineDetails={openRoutineDetails}
         onOpenStats={openStats}
         onOpenFastingSchedule={openRamadanSchedule}
+        onOpenNamazGuide={() => openNamazGuide()}
         onOpenTazkiyah={openTazkiyah}
         onOpenAsma={openAsma}
         onOpenQaza={() => navigate({ type: 'qaza' })}
@@ -1214,6 +1239,26 @@ export function App() {
     );
   }
 
+  if (route.type === 'namazGuide') {
+    return (
+      <>
+        <NamazGuideView
+          initialStepId={route.stepId}
+          settings={settings}
+          onChangeStep={(stepId) =>
+            navigate({ type: 'namazGuide', stepId }, { replace: true })
+          }
+          onOpenSurah={handleOpenSurah}
+          onOpenAfterSalahChapter={() =>
+            navigate({ type: 'tab', tab: 'duas', duaChapterId: 13 })
+          }
+          onBack={closeSubView}
+        />
+        {globalOverlays}
+      </>
+    );
+  }
+
   if (route.type === 'tazkiyah') {
     return (
       <>
@@ -1375,6 +1420,7 @@ export function App() {
           }
           onOpenDua={handleOpenDua}
           onOpenSurah={handleOpenSurah}
+          onOpenNamazGuide={() => openNamazGuide()}
           onToggleBookmark={handleToggleDuaBookmark}
         />
       )}

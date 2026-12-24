@@ -116,6 +116,24 @@ describe('router profile & legacy URL handling', () => {
     expect(hidesBottomNav({ type: 'asma' })).toBe(true);
   });
 
+  it('parses and builds /namaz-guide and /salah-guide with optional stepId and hides BottomNav', () => {
+    expect(parseRoute('/namaz-guide', '')).toEqual({ type: 'namazGuide' });
+    expect(parseRoute('/salah-guide', '')).toEqual({ type: 'namazGuide' });
+    expect(parseRoute('/namaz-guide', '?step=qunoot')).toEqual({
+      type: 'namazGuide',
+      stepId: 'qunoot',
+    });
+    expect(parseRoute('/namaz-guide', '?step=invalid-step')).toEqual({
+      type: 'namazGuide',
+    });
+    expect(buildPath({ type: 'namazGuide' })).toBe('/namaz-guide');
+    expect(buildPath({ type: 'namazGuide', stepId: 'takbir' })).toBe('/namaz-guide');
+    expect(buildPath({ type: 'namazGuide', stepId: 'before-salam' })).toBe(
+      '/namaz-guide?step=before-salam'
+    );
+    expect(hidesBottomNav({ type: 'namazGuide' })).toBe(true);
+  });
+
   it('parses and builds /dua/:id/quran with segment param and falls back for non-Quranic duas', () => {
     expect(parseRoute('/dua/ch3-baqarah-last-2/quran', '')).toEqual({
       type: 'duaQuran',

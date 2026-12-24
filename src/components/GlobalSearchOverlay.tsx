@@ -11,6 +11,7 @@ import {
   CalendarDays,
   ChevronRight,
   Clock,
+  Compass,
   FolderOpen,
   Loader2,
   Search,
@@ -153,6 +154,7 @@ export interface GlobalSearchOverlayProps {
   onOpenRoutineDetails: (routine: Routine) => void;
   onOpenStats: () => void;
   onOpenFastingSchedule: () => void;
+  onOpenNamazGuide: () => void;
   onOpenTazkiyah: (options?: {
     tab?: TazkiyahTabRoute;
     focusItemId?: string;
@@ -178,6 +180,7 @@ export function GlobalSearchOverlay({
   onOpenRoutineDetails,
   onOpenStats,
   onOpenFastingSchedule,
+  onOpenNamazGuide,
   onOpenTazkiyah,
   onOpenAsma,
   onOpenQaza,
@@ -558,6 +561,9 @@ export function GlobalSearchOverlay({
         case 'ramadan':
           onOpenFastingSchedule();
           break;
+        case 'namazGuide':
+          onOpenNamazGuide();
+          break;
         case 'tazkiyah':
           onOpenTazkiyah();
           break;
@@ -593,6 +599,7 @@ export function GlobalSearchOverlay({
       recordRecent,
       closeForNavigation,
       onOpenFastingSchedule,
+      onOpenNamazGuide,
       onOpenTazkiyah,
       onOpenAsma,
       onOpenQaza,
@@ -869,6 +876,8 @@ export function GlobalSearchOverlay({
     switch (id) {
       case 'ramadan':
         return <CalendarDays className={cls} style={{ color: 'var(--gold)' }} />;
+      case 'namazGuide':
+        return <Compass className={cls} style={{ color: 'var(--accent)' }} />;
       case 'tazkiyah':
         return <Sparkles className={cls} style={{ color: 'var(--accent)' }} />;
       case 'asma':

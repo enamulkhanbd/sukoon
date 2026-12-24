@@ -1,5 +1,6 @@
 import type { AppTab } from './components/BottomNav';
 import { ASMA_MAP } from './data/asmaUlHusna';
+import { isNamazStepId, type NamazStepId } from './data/namazGuideIds';
 import { SURAH_MAP } from './data/surahs';
 import { TAZKIYAH_ITEM_MAP } from './data/tazkiyahGuide';
 import { getCatalogSnapshot } from './services/catalogSnapshot';
@@ -40,6 +41,7 @@ export type AppRoute =
   | { type: 'ramadan' }
   | { type: 'prayers' }
   | { type: 'qaza' }
+  | { type: 'namazGuide'; stepId?: NamazStepId }
   | { type: 'tazkiyah'; tab?: TazkiyahTabRoute; focusItemId?: string }
   | { type: 'asma'; tab?: AsmaTabRoute; focusId?: string }
   | { type: 'settings' }
@@ -138,6 +140,14 @@ export function parseRoute(
   }
   if (path === '/qaza') {
     return { type: 'qaza' };
+  }
+  if (path === '/namaz-guide' || path === '/salah-guide') {
+    const rawStep = params.get('step');
+    const stepId = isNamazStepId(rawStep) ? rawStep : undefined;
+    return {
+      type: 'namazGuide',
+      ...(stepId ? { stepId } : {}),
+    };
   }
   if (path === '/tazkiyah') {
     const catalogSnap = getCatalogSnapshot();
@@ -367,6 +377,10 @@ export function buildPath(route: AppRoute): string {
       return '/prayers';
     case 'qaza':
       return '/qaza';
+    case 'namazGuide':
+      return route.stepId && route.stepId !== 'takbir'
+        ? `/namaz-guide?step=${route.stepId}`
+        : '/namaz-guide';
     case 'tazkiyah': {
       const qs = new URLSearchParams();
       if (route.tab && route.tab !== 'virtues') {
@@ -424,6 +438,7 @@ export function hidesBottomNav(route: AppRoute): boolean {
     route.type === 'ramadan' ||
     route.type === 'prayers' ||
     route.type === 'qaza' ||
+    route.type === 'namazGuide' ||
     route.type === 'tazkiyah' ||
     route.type === 'asma' ||
     route.type === 'settings' ||

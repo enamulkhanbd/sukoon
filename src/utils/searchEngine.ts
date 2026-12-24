@@ -2231,6 +2231,7 @@ export function searchTazkiyah(
 
 export type AppActionId =
   | 'ramadan'
+  | 'namazGuide'
   | 'tazkiyah'
   | 'asma'
   | 'qaza'
@@ -2263,6 +2264,13 @@ const STATIC_APP_ACTIONS: AppActionDef[] = [
     subtitleBangla: 'রমজান ও হিজরি ক্যালেন্ডার',
     keywords:
       'সাহরি সেহরি ইফতার রোজা রমজান হিজরি ক্যালেন্ডার সময়সূচি সময়সূচী sehri sahri iftar ifter ramadan romjan roza fasting calendar schedule',
+  },
+  {
+    id: 'namazGuide',
+    titleBangla: 'নামাজ গাইড (ধাপে ধাপে)',
+    subtitleBangla: 'শুরু থেকে সালাম পর্যন্ত সকল দুআ ও সহীহ বিকল্প',
+    keywords:
+      'নামাজ গাইড সালাত গাইড নামাজের নিয়ম নামাজের দুআ তাকবীর সানা রুকু সিজদা জলসা তাশাহহুদ আত্তাহিয়্যাতু দরূদ দরুদ মাসূরা দুআয়ে কুনূত কুনুত বিতর সালাম namaz guide salah guide salat prayer steps sana ruku sujood tashahhud durood qunoot qunut witr masurah',
   },
   {
     id: 'tazkiyah',

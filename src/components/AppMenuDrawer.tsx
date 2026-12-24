@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   ChevronRight,
   Cloud,
+  Compass,
   Loader2,
   LogOut,
   RefreshCw,
@@ -32,6 +33,7 @@ interface AppMenuDrawerProps {
   activeTab: AppTab;
   onClose: () => void;
   onSelectProfile: (options?: { replaceHistory?: boolean }) => void;
+  onSelectNamazGuide: (options?: { reuseOverlayHistory?: boolean }) => void;
   onSelectTazkiyah: (options?: { reuseOverlayHistory?: boolean }) => void;
   onSelectAsma: (options?: { reuseOverlayHistory?: boolean }) => void;
   onSelectQaza: (options?: { reuseOverlayHistory?: boolean }) => void;
@@ -72,6 +74,7 @@ export function AppMenuDrawer({
   activeTab,
   onClose,
   onSelectProfile,
+  onSelectNamazGuide,
   onSelectTazkiyah,
   onSelectAsma,
   onSelectQaza,
@@ -173,6 +176,13 @@ export function AppMenuDrawer({
       return;
     }
     onSelectProfile({ replaceHistory: hadHistory });
+  };
+
+  const handleNavigateNamazGuide = () => {
+    const hadHistory = pushedHistoryRef.current;
+    pushedHistoryRef.current = false;
+    onClose();
+    onSelectNamazGuide({ reuseOverlayHistory: hadHistory });
   };
 
   const handleNavigateTazkiyah = () => {
@@ -315,6 +325,40 @@ export function AppMenuDrawer({
                     style={{ color: 'var(--text-secondary)' }}
                   >
                     পরিসংখ্যান, ধারাবাহিকতা ও রোজা-ওয়াক্ত
+                  </div>
+                </div>
+              </div>
+              <ChevronRight
+                className="w-4 h-4 shrink-0 transition-transform group-hover:translate-x-0.5"
+                style={{ color: 'var(--text-muted)' }}
+              />
+            </button>
+
+            <button
+              type="button"
+              onClick={handleNavigateNamazGuide}
+              className="w-full rounded-2xl px-3.5 py-3.5 sm:py-3 flex items-center justify-between gap-3 text-left transition-colors active:scale-[0.99] cursor-pointer group"
+              style={{ backgroundColor: 'transparent' }}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <span
+                  className="w-9 h-9 rounded-full flex items-center justify-center shrink-0"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    color: 'var(--accent)',
+                  }}
+                >
+                  <Compass className="w-4 h-4" />
+                </span>
+                <div className="min-w-0">
+                  <div className="text-[15px] sm:text-sm font-semibold leading-tight">
+                    নামাজ গাইড
+                  </div>
+                  <div
+                    className="text-[13px] sm:text-[11px] truncate mt-0.5"
+                    style={{ color: 'var(--text-secondary)' }}
+                  >
+                    ধাপে ধাপে নামাজের দুআ ও সকল সহীহ বিকল্প
                   </div>
                 </div>
               </div>

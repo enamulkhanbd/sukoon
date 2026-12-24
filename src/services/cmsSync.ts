@@ -124,6 +124,8 @@ let syncState: CmsSyncState = {
   lastError: null,
 };
 
+let cmsSyncInFlight = false;
+
 const syncListeners = new Set<() => void>();
 
 function emitSyncState(patch: Partial<CmsSyncState>) {
@@ -239,7 +241,7 @@ export async function syncCmsFromFirestore(options?: {
     return { synced: false, skipped: 'offline', counts: emptyCounts, totalChanged: 0 };
   }
 
-  if (syncState.syncing) {
+  if (cmsSyncInFlight) {
     return { synced: false, skipped: 'in-progress', counts: emptyCounts, totalChanged: 0 };
   }
 
@@ -267,7 +269,10 @@ export async function syncCmsFromFirestore(options?: {
     }
   }
 
-  emitSyncState({ syncing: true, lastError: null, configured: true });
+  cmsSyncInFlight = true;
+  if (force) {
+    emitSyncState({ syncing: true, lastError: null, configured: true });
+  }
 
   try {
     const fetchCollectionDelta = async (colName: CmsCollectionName) => {
@@ -550,7 +555,10 @@ export async function syncCmsFromFirestore(options?: {
     await syncHijriCalendarConfig({ force });
 
     setCmsBackoffUntil(0);
-    emitSyncState({ syncing: false, lastCheckedAt: now, lastError: null });
+    emitSyncState({
+      ...(force ? { syncing: false, lastError: null } : {}),
+      lastCheckedAt: now,
+    });
 
     if (options?.toast) {
       if (totalChanged > 0) {
@@ -587,8 +595,8 @@ export async function syncCmsFromFirestore(options?: {
       : err instanceof Error
         ? err.message
         : 'কন্টেন্ট সিংক করা যায়নি।';
-    emitSyncState({ syncing: false, lastError: message });
     if (force) {
+      emitSyncState({ syncing: false, lastError: message });
       options?.toast?.error(
         isQuotaExceeded
           ? 'আজকের সার্ভার লিমিট পূর্ণ হয়েছে। অফলাইন কন্টেন্ট স্বাভাবিকভাবে কাজ করবে; কিছুক্ষণ পর আবার চেষ্টা করুন।'
@@ -601,6 +609,8 @@ export async function syncCmsFromFirestore(options?: {
       totalChanged: 0,
       error: message,
     };
+  } finally {
+    cmsSyncInFlight = false;
   }
 }
 

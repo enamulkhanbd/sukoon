@@ -116,7 +116,7 @@ describe('router profile & legacy URL handling', () => {
     expect(hidesBottomNav({ type: 'asma' })).toBe(true);
   });
 
-  it('parses and builds /namaz-guide and /salah-guide with optional stepId and hides BottomNav', () => {
+  it('parses and builds /namaz-guide and /salah-guide with optional tab, stepId, and ruling and hides BottomNav', () => {
     expect(parseRoute('/namaz-guide', '')).toEqual({ type: 'namazGuide' });
     expect(parseRoute('/salah-guide', '')).toEqual({ type: 'namazGuide' });
     expect(parseRoute('/namaz-guide', '?step=qunoot')).toEqual({
@@ -126,10 +126,36 @@ describe('router profile & legacy URL handling', () => {
     expect(parseRoute('/namaz-guide', '?step=invalid-step')).toEqual({
       type: 'namazGuide',
     });
+    expect(parseRoute('/namaz-guide', '?tab=rulings')).toEqual({
+      type: 'namazGuide',
+      tab: 'rulings',
+    });
+    expect(parseRoute('/namaz-guide', '?tab=rulings&ruling=sunnah')).toEqual({
+      type: 'namazGuide',
+      tab: 'rulings',
+      ruling: 'sunnah',
+    });
+    expect(parseRoute('/namaz-guide', '?ruling=wajib')).toEqual({
+      type: 'namazGuide',
+      tab: 'rulings',
+      ruling: 'wajib',
+    });
+    expect(parseRoute('/namaz-guide', '?tab=invalid&ruling=unknown')).toEqual({
+      type: 'namazGuide',
+    });
     expect(buildPath({ type: 'namazGuide' })).toBe('/namaz-guide');
     expect(buildPath({ type: 'namazGuide', stepId: 'takbir' })).toBe('/namaz-guide');
     expect(buildPath({ type: 'namazGuide', stepId: 'before-salam' })).toBe(
       '/namaz-guide?step=before-salam'
+    );
+    expect(buildPath({ type: 'namazGuide', tab: 'rulings' })).toBe(
+      '/namaz-guide?tab=rulings'
+    );
+    expect(buildPath({ type: 'namazGuide', tab: 'rulings', ruling: 'farz' })).toBe(
+      '/namaz-guide?tab=rulings'
+    );
+    expect(buildPath({ type: 'namazGuide', tab: 'rulings', ruling: 'sunnah' })).toBe(
+      '/namaz-guide?tab=rulings&ruling=sunnah'
     );
     expect(hidesBottomNav({ type: 'namazGuide' })).toBe(true);
   });

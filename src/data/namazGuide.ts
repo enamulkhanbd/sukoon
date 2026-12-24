@@ -1,6 +1,25 @@
 import type { NamazStepId } from './namazGuideIds';
+import { NAMAZ_STEP_RULING_MAP } from './namazRulings';
 
-export { isNamazStepId, NAMAZ_STEP_IDS, type NamazStepId } from './namazGuideIds';
+export {
+  isNamazGuideTab,
+  isNamazRulingCategory,
+  isNamazStepId,
+  NAMAZ_RULING_CATEGORIES,
+  NAMAZ_STEP_IDS,
+  type NamazGuideTab,
+  type NamazRulingCategory,
+  type NamazStepId,
+} from './namazGuideIds';
+export {
+  NAMAZ_RULING_MAP,
+  NAMAZ_RULING_SECTIONS,
+  NAMAZ_STEP_RULING_MAP,
+  type NamazRulingGroup,
+  type NamazRulingItem,
+  type NamazRulingSection,
+  type NamazStepRulingMeta,
+} from './namazRulings';
 
 export type NamazDuaRelation = 'primary' | 'alternative' | 'additional';
 
@@ -46,6 +65,9 @@ export interface NamazGuideStep {
   shortTitleBn: string;
   titleBn: string;
   subtitleBn: string;
+  /** Fiqh ruling badge displayed on the step header (e.g. "ফরজ", "ওয়াজিব", "সুন্নাত"). */
+  rulingBadgeBn: string;
+  rulingTone: 'accent' | 'gold' | 'surface';
   isOptional?: boolean;
   optionalBadgeBn?: string;
   /** Concise practical Sunnah method / posture note ("কীভাবে আদায় করবেন"). */
@@ -56,6 +78,8 @@ export interface NamazGuideStep {
   relatedSurahs?: NamazGuideSurahLink[];
   showAfterSalahChapterLink?: boolean;
 }
+
+type RawNamazGuideStep = Omit<NamazGuideStep, 'rulingBadgeBn' | 'rulingTone'>;
 
 const TASHAHHUD_VARIANTS: readonly Omit<NamazGuideVariant, 'id' | 'usageNoteBn'>[] = [
   {
@@ -102,7 +126,7 @@ const TASHAHHUD_VARIANTS: readonly Omit<NamazGuideVariant, 'id' | 'usageNoteBn'>
   },
 ];
 
-export const NAMAZ_GUIDE_STEPS: NamazGuideStep[] = [
+const RAW_NAMAZ_GUIDE_STEPS: RawNamazGuideStep[] = [
   // ==================== ধাপ ১: নিয়ত ও তাকবীরে তাহরীমা ====================
   {
     id: 'takbir',
@@ -1135,6 +1159,14 @@ export const NAMAZ_GUIDE_STEPS: NamazGuideStep[] = [
     showAfterSalahChapterLink: true,
   },
 ];
+
+export const NAMAZ_GUIDE_STEPS: NamazGuideStep[] = RAW_NAMAZ_GUIDE_STEPS.map(
+  (step) => ({
+    ...step,
+    rulingBadgeBn: NAMAZ_STEP_RULING_MAP[step.id].badgeBn,
+    rulingTone: NAMAZ_STEP_RULING_MAP[step.id].tone,
+  })
+);
 
 export const NAMAZ_GUIDE_STEP_MAP: Record<NamazStepId, NamazGuideStep> =
   Object.fromEntries(NAMAZ_GUIDE_STEPS.map((s) => [s.id, s])) as Record<

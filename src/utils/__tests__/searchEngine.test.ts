@@ -206,6 +206,15 @@ describe('searchEngine entity search & ranking', () => {
 
     const namazGuideEn = searchAppActions('namaz guide');
     expect(namazGuideEn.some((a) => a.id === 'namazGuide')).toBe(true);
+
+    const namazForojBn = searchAppActions('নামাজের ফরজ');
+    expect(namazForojBn.some((a) => a.id === 'namazRulings')).toBe(true);
+
+    const namazForojEn = searchAppActions('namazer foroj');
+    expect(namazForojEn.some((a) => a.id === 'namazRulings')).toBe(true);
+
+    const namazSunnahBn = searchAppActions('নামাজের সুন্নাত');
+    expect(namazSunnahBn.some((a) => a.id === 'namazRulings')).toBe(true);
   });
 
   it('deep-searches Routines by title, contained Surah/Dua, and weekday', () => {

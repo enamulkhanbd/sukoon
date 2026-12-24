@@ -262,6 +262,7 @@ let authUnsubscribe: (() => void) | null = null;
 let cachedAuthLoaded: Awaited<ReturnType<typeof loadFirebaseAuth>> = null;
 let personalHooksAttached = false;
 let syncInFlight = false;
+let activeSyncPromise: Promise<boolean> | null = null;
 let autoSyncEnabled = false;
 let localMutationSeq = 0;
 let dirtyFlushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -1053,8 +1054,16 @@ async function performCloudSync(
     return false;
   }
 
+  const isSilent = Boolean(options?.silent);
   syncInFlight = true;
-  updateState(options?.silent ? { syncing: true } : { syncing: true, error: null });
+  if (!isSilent) {
+    updateState({ syncing: true, error: null });
+  }
+
+  let resolveActiveSync!: (ok: boolean) => void;
+  activeSyncPromise = new Promise<boolean>((resolve) => {
+    resolveActiveSync = resolve;
+  });
 
   const mutationSeqAtStart = localMutationSeq;
   const hadLocalDirtyAtStart = hasPendingLocalChanges();
@@ -1162,7 +1171,7 @@ async function performCloudSync(
     saveSyncMeta(syncMeta);
 
     updateState({
-      syncing: false,
+      ...(!isSilent ? { syncing: false } : {}),
       lastSyncedAt: syncedAt,
       lastSyncedEmail: activeUser.email,
       pendingAccountConflict: null,
@@ -1604,13 +1613,9 @@ async function performCloudSync(
       message = 'আপনার সেশনের মেয়াদ শেষ হয়েছে। অনুগ্রহ করে পুনরায় Gmail দিয়ে লগইন করুন।';
     }
 
-    if (options?.silent) {
-      // Surface persistent auth/permission failures even on silent auto-sync so the user isn't left in the dark
-      updateState(
-        code === 'permission-denied' || code === 'unauthenticated'
-          ? { syncing: false, error: message }
-          : { syncing: false }
-      );
+    if (isSilent) {
+      // Background auto-sync stays 100% invisible in UI (no spinner, no unexpected error text).
+      // Backoff & console.warn diagnostics remain active per sukoon-sync-audit.
       return false;
     }
     updateState({
@@ -1620,6 +1625,8 @@ async function performCloudSync(
     return false;
   } finally {
     syncInFlight = false;
+    activeSyncPromise = null;
+    resolveActiveSync(syncSucceeded);
     if (retryAfterAuthRefresh) {
       void performCloudSync(mode, { ...options, _retriedAuth: true });
     } else if (syncSucceeded && hasPendingLocalChanges()) {
@@ -1980,6 +1987,9 @@ async function resolveSyncDecisionForActiveUser(): Promise<
 }
 
 export async function triggerManualCloudSync(): Promise<boolean> {
+  if (activeSyncPromise) {
+    await activeSyncPromise.catch(() => false);
+  }
   const locked = await runWithCrossTabSyncLock(
     async () => {
       reloadSyncMetaFromStorage();

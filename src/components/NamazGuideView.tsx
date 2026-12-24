@@ -12,14 +12,24 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import {
+  NAMAZ_GUIDE_STEP_MAP,
   NAMAZ_GUIDE_STEPS,
+  NAMAZ_RULING_MAP,
+  NAMAZ_RULING_SECTIONS,
   type NamazDuaRelation,
+  type NamazGuideTab,
   type NamazGuideVariant,
+  type NamazRulingCategory,
   type NamazStepId,
 } from '../data/namazGuide';
 import type { Settings } from '../db/database';
 import { normalizeIndoPakText, toBanglaDigits } from '../utils/formatters';
-import { TopBar, TopBarIconButton } from './NavigationChrome';
+import {
+  TopBar,
+  TopBarIconButton,
+  UnderlineTabs,
+  type UnderlineTabOption,
+} from './NavigationChrome';
 import { useToast } from './ToastProvider';
 import {
   Badge,
@@ -33,14 +43,27 @@ import {
   ProgressBar,
 } from './ui';
 
+interface NamazGuideRouteUpdate {
+  tab: NamazGuideTab;
+  stepId?: NamazStepId;
+  ruling?: NamazRulingCategory;
+}
+
 interface NamazGuideViewProps {
+  initialTab?: NamazGuideTab;
   initialStepId?: NamazStepId;
+  initialRuling?: NamazRulingCategory;
   settings: Settings;
-  onChangeStep?: (stepId: NamazStepId) => void;
+  onChangeRoute?: (next: NamazGuideRouteUpdate) => void;
   onOpenSurah: (surahId: number, startAyah?: number) => void;
   onOpenAfterSalahChapter?: () => void;
   onBack: () => void;
 }
+
+const GUIDE_TABS: ReadonlyArray<UnderlineTabOption<NamazGuideTab>> = [
+  { id: 'steps', label: 'ধাপে ধাপে নামাজ' },
+  { id: 'rulings', label: 'ফরজ, ওয়াজিব ও সুন্নাত' },
+];
 
 function getRelationBadgeMeta(relation: NamazDuaRelation): {
   label: string;
@@ -63,14 +86,19 @@ function resolveStepIndex(stepId?: NamazStepId): number {
 }
 
 export function NamazGuideView({
+  initialTab = 'steps',
   initialStepId,
+  initialRuling = 'farz',
   settings,
-  onChangeStep,
+  onChangeRoute,
   onOpenSurah,
   onOpenAfterSalahChapter,
   onBack,
 }: NamazGuideViewProps) {
   const toast = useToast();
+  const [activeTab, setActiveTab] = useState<NamazGuideTab>(initialTab);
+  const [activeRuling, setActiveRuling] =
+    useState<NamazRulingCategory>(initialRuling);
   const [stepIndex, setStepIndex] = useState<number>(() =>
     resolveStepIndex(initialStepId)
   );
@@ -80,8 +108,16 @@ export function NamazGuideView({
 
   const chipRefs = useRef<Record<string, HTMLSpanElement | null>>({});
   const pendingSheetStepRef = useRef<number | null>(null);
-  const onChangeStepRef = useRef(onChangeStep);
-  onChangeStepRef.current = onChangeStep;
+  const onChangeRouteRef = useRef(onChangeRoute);
+  onChangeRouteRef.current = onChangeRoute;
+
+  useEffect(() => {
+    setActiveTab((prev) => (prev === initialTab ? prev : initialTab));
+  }, [initialTab]);
+
+  useEffect(() => {
+    setActiveRuling((prev) => (prev === initialRuling ? prev : initialRuling));
+  }, [initialRuling]);
 
   useEffect(() => {
     const resolved = resolveStepIndex(initialStepId);
@@ -92,6 +128,7 @@ export function NamazGuideView({
   const activeStep = NAMAZ_GUIDE_STEPS[stepIndex] ?? NAMAZ_GUIDE_STEPS[0];
   const activeVariant: NamazGuideVariant =
     activeStep.variants[variantIndex] ?? activeStep.variants[0];
+  const activeRulingSection = NAMAZ_RULING_MAP[activeRuling];
 
   const arabicFontSize = Math.min(72, Math.max(18, settings.fontSize));
   const showTransliteration = settings.showDuaTransliteration ?? true;
@@ -103,7 +140,38 @@ export function NamazGuideView({
     setStepIndex(clamped);
     setVariantIndex(0);
     setCopiedId(null);
-    onChangeStepRef.current?.(nextStep.id);
+    onChangeRouteRef.current?.({ tab: 'steps', stepId: nextStep.id });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const handleSelectTab = useCallback(
+    (nextTab: NamazGuideTab) => {
+      if (nextTab === activeTab) return;
+      setActiveTab(nextTab);
+      if (nextTab === 'rulings') {
+        setIndexSheetOpen(false);
+        onChangeRouteRef.current?.({ tab: 'rulings', ruling: activeRuling });
+      } else {
+        onChangeRouteRef.current?.({ tab: 'steps', stepId: activeStep.id });
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [activeTab, activeRuling, activeStep.id]
+  );
+
+  const selectRuling = useCallback((nextRuling: NamazRulingCategory) => {
+    setActiveRuling(nextRuling);
+    onChangeRouteRef.current?.({ tab: 'rulings', ruling: nextRuling });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const jumpToStepFromRuling = useCallback((stepId: NamazStepId) => {
+    const targetIdx = resolveStepIndex(stepId);
+    setActiveTab('steps');
+    setStepIndex(targetIdx);
+    setVariantIndex(0);
+    setCopiedId(null);
+    onChangeRouteRef.current?.({ tab: 'steps', stepId });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
@@ -133,6 +201,7 @@ export function NamazGuideView({
 
   // Auto-center the active step pill in the top horizontal strip
   useEffect(() => {
+    if (activeTab !== 'steps') return;
     const chipEl = chipRefs.current[activeStep.id];
     if (chipEl && typeof chipEl.scrollIntoView === 'function') {
       chipEl.scrollIntoView({
@@ -141,11 +210,11 @@ export function NamazGuideView({
         block: 'nearest',
       });
     }
-  }, [activeStep.id]);
+  }, [activeStep.id, activeTab]);
 
-  // Keyboard navigation (Left / Right arrows when sheet is closed)
+  // Keyboard navigation (Left / Right arrows when on steps tab & sheet is closed)
   useEffect(() => {
-    if (indexSheetOpen) return;
+    if (activeTab !== 'steps' || indexSheetOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (
@@ -166,7 +235,7 @@ export function NamazGuideView({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [indexSheetOpen, stepIndex, totalSteps, selectStep]);
+  }, [activeTab, indexSheetOpen, stepIndex, totalSteps, selectStep]);
 
   const handleCopyVariant = async (variant: NamazGuideVariant) => {
     const body =
@@ -215,82 +284,106 @@ export function NamazGuideView({
     <div className="min-h-dvh paper-frame flex flex-col">
       <TopBar
         title="নামাজ গাইড"
-        subtitle={`ধাপ ${toBanglaDigits(stepIndex + 1)} / ${toBanglaDigits(totalSteps)} • ${activeStep.phaseBn}`}
+        subtitle={
+          activeTab === 'steps'
+            ? `ধাপ ${toBanglaDigits(stepIndex + 1)} / ${toBanglaDigits(totalSteps)} • ${activeStep.phaseBn}`
+            : 'ফরজ ১৩ • ওয়াজিব ১৪ • সুন্নাত ২১'
+        }
         onBack={onBack}
         rightActions={
-          <TopBarIconButton
-            onClick={() => setIndexSheetOpen(true)}
-            label="সব ধাপের তালিকা"
-          >
-            <ListOrdered className="w-4 h-4" />
-          </TopBarIconButton>
+          activeTab === 'steps' ? (
+            <TopBarIconButton
+              onClick={() => setIndexSheetOpen(true)}
+              label="সব ধাপের তালিকা"
+            >
+              <ListOrdered className="w-4 h-4" />
+            </TopBarIconButton>
+          ) : undefined
         }
         subRow={
           <div className="max-w-2xl mx-auto">
-            <ProgressBar value={progressPercent} />
-            <nav
-              aria-label="নামাজের ধাপসমূহ"
-              className="flex items-center gap-1.5 overflow-x-auto no-scrollbar px-5 py-2.5"
-            >
-              {NAMAZ_GUIDE_STEPS.map((step, idx) => {
-                const selected = idx === stepIndex;
-                return (
-                  <span
-                    key={step.id}
-                    ref={(el) => {
-                      chipRefs.current[step.id] = el;
-                    }}
-                    className="shrink-0"
-                  >
-                    <Chip
-                      selected={selected}
-                      size="sm"
-                      surface="surface"
-                      onClick={() => selectStep(idx)}
-                      className={
-                        !selected && step.isOptional ? 'opacity-80' : ''
-                      }
-                    >
-                      <span className="tabular-nums">
-                        {toBanglaDigits(step.order)}.
-                      </span>
-                      <span>{step.shortTitleBn}</span>
-                      {step.isOptional && !selected && (
-                        <span
-                          className="text-[10px] opacity-75"
-                          aria-hidden="true"
+            <div className="px-5">
+              <UnderlineTabs
+                tabs={GUIDE_TABS}
+                value={activeTab}
+                onChange={handleSelectTab}
+                ariaLabel="নামাজ গাইড বিভাগ"
+              />
+            </div>
+
+            {activeTab === 'steps' && (
+              <>
+                <ProgressBar value={progressPercent} />
+                <nav
+                  aria-label="নামাজের ধাপসমূহ"
+                  className="flex items-center gap-1.5 overflow-x-auto no-scrollbar px-5 py-2.5"
+                >
+                  {NAMAZ_GUIDE_STEPS.map((step, idx) => {
+                    const selected = idx === stepIndex;
+                    return (
+                      <span
+                        key={step.id}
+                        ref={(el) => {
+                          chipRefs.current[step.id] = el;
+                        }}
+                        className="shrink-0"
+                      >
+                        <Chip
+                          selected={selected}
+                          size="sm"
+                          surface="surface"
+                          onClick={() => selectStep(idx)}
+                          className={
+                            !selected && step.isOptional ? 'opacity-80' : ''
+                          }
                         >
-                          • ঐচ্ছিক
-                        </span>
-                      )}
-                    </Chip>
-                  </span>
-                );
-              })}
-            </nav>
+                          <span className="tabular-nums">
+                            {toBanglaDigits(step.order)}.
+                          </span>
+                          <span>{step.shortTitleBn}</span>
+                          {step.isOptional && !selected && (
+                            <span
+                              className="text-[10px] opacity-75"
+                              aria-hidden="true"
+                            >
+                              • ঐচ্ছিক
+                            </span>
+                          )}
+                        </Chip>
+                      </span>
+                    );
+                  })}
+                </nav>
+              </>
+            )}
           </div>
         }
       />
 
-      {/* Active Single-Step Open Editorial Canvas */}
-      <main className="flex-1 w-full max-w-2xl mx-auto px-5 pt-5 pb-32 space-y-6">
-        {/* Step Heading & Phase Metadata */}
-        <header className="space-y-2">
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <Badge variant="accent" size="sm">
-              ধাপ {toBanglaDigits(activeStep.order)} • {activeStep.phaseBn}
-            </Badge>
-            {activeStep.isOptional && activeStep.optionalBadgeBn && (
-              <Badge variant="gold" size="sm">
-                {activeStep.optionalBadgeBn}
-              </Badge>
-            )}
-            {hasMultipleVariants && (
-              <Badge variant="surface" size="sm">
-                {toBanglaDigits(activeStep.variants.length)}টি সহীহ রূপ
-              </Badge>
-            )}
-          </div>
+      {activeTab === 'steps' && (
+        <>
+          {/* Active Single-Step Open Editorial Canvas */}
+          <main className="flex-1 w-full max-w-2xl mx-auto px-5 pt-5 pb-32 space-y-6">
+            {/* Step Heading & Phase Metadata */}
+            <header className="space-y-2">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <Badge variant="accent" size="sm">
+                  ধাপ {toBanglaDigits(activeStep.order)} • {activeStep.phaseBn}
+                </Badge>
+                <Badge variant={activeStep.rulingTone} size="sm">
+                  {activeStep.rulingBadgeBn}
+                </Badge>
+                {activeStep.isOptional && activeStep.optionalBadgeBn && (
+                  <Badge variant="gold" size="sm">
+                    {activeStep.optionalBadgeBn}
+                  </Badge>
+                )}
+                {hasMultipleVariants && (
+                  <Badge variant="surface" size="sm">
+                    {toBanglaDigits(activeStep.variants.length)}টি সহীহ রূপ
+                  </Badge>
+                )}
+              </div>
           <h2 className="text-xl sm:text-2xl font-bold leading-snug">
             {activeStep.titleBn}
           </h2>
@@ -661,6 +754,183 @@ export function NamazGuideView({
           )}
         </div>
       </footer>
+        </>
+      )}
+
+      {/* Farz (13), Wajib (14) & Sunnah (21) Open Editorial View */}
+      {activeTab === 'rulings' && (
+        <main className="flex-1 w-full max-w-2xl mx-auto px-5 pt-5 pb-14 space-y-6">
+          {/* Category Switcher Chips */}
+          <div
+            role="group"
+            aria-label="নামাজের বিধানের ধরন"
+            className="flex flex-wrap items-center gap-2"
+          >
+            {NAMAZ_RULING_SECTIONS.map((section) => {
+              const selected = activeRuling === section.id;
+              return (
+                <Chip
+                  key={section.id}
+                  selected={selected}
+                  size="md"
+                  surface="surface"
+                  onClick={() => selectRuling(section.id)}
+                >
+                  <span>{section.chipLabelBn}</span>
+                  <span className="tabular-nums opacity-80">
+                    ({toBanglaDigits(section.totalCount)})
+                  </span>
+                </Chip>
+              );
+            })}
+          </div>
+
+          {/* Active Category Heading */}
+          <header className="space-y-2">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <Badge
+                variant={
+                  activeRuling === 'farz'
+                    ? 'accent'
+                    : activeRuling === 'wajib'
+                      ? 'gold'
+                      : 'surface'
+                }
+                size="sm"
+              >
+                {activeRulingSection.chipLabelBn} • মোট{' '}
+                {toBanglaDigits(activeRulingSection.totalCount)}টি
+              </Badge>
+            </div>
+            <h2 className="text-xl sm:text-2xl font-bold leading-snug">
+              {activeRulingSection.titleBn}
+            </h2>
+            <p
+              className="text-sm leading-relaxed"
+              style={{ color: 'var(--text-secondary)' }}
+            >
+              {activeRulingSection.summaryBn}
+            </p>
+          </header>
+
+          {/* Fiqh Consequence Callout */}
+          <Callout
+            variant="surface"
+            icon={<Info className="w-4 h-4" />}
+            title={activeRulingSection.rulingNoteTitleBn}
+          >
+            {activeRulingSection.rulingNoteBn}
+          </Callout>
+
+          {/* Grouped Hairline-Separated Numbered Editorial Rows */}
+          <div className="space-y-6">
+            {activeRulingSection.groups.map((group) => (
+              <section key={group.id} className="space-y-3 pt-1">
+                <Divider variant="section" />
+                <div className="pt-2 space-y-0.5">
+                  <h3 className="text-base font-semibold leading-snug">
+                    {group.titleBn}
+                  </h3>
+                  {group.subtitleBn && (
+                    <p
+                      className="text-xs leading-relaxed"
+                      style={{ color: 'var(--text-secondary)' }}
+                    >
+                      {group.subtitleBn}
+                    </p>
+                  )}
+                </div>
+
+                <ol className="list-none p-0 m-0">
+                  {group.items.map((item, idx) => {
+                    const linkedStep = item.stepId
+                      ? NAMAZ_GUIDE_STEP_MAP[item.stepId]
+                      : undefined;
+                    return (
+                      <li
+                        key={item.id}
+                        className={`py-3.5 flex items-start gap-3 ${
+                          idx > 0 ? 'sukoon-divider-soft-top' : ''
+                        }`}
+                      >
+                        <span
+                          className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold tabular-nums shrink-0 mt-0.5"
+                          style={{
+                            backgroundColor:
+                              activeRuling === 'farz'
+                                ? 'var(--accent-soft)'
+                                : 'var(--bg-surface)',
+                            color:
+                              activeRuling === 'farz'
+                                ? 'var(--accent)'
+                                : 'var(--text-secondary)',
+                          }}
+                        >
+                          {toBanglaDigits(item.order)}
+                        </span>
+
+                        <div className="flex-1 min-w-0 space-y-1">
+                          <h4 className="text-[15px] font-semibold leading-snug">
+                            {item.titleBn}
+                          </h4>
+                          <p
+                            className="text-sm leading-relaxed"
+                            style={{ color: 'var(--text-secondary)' }}
+                          >
+                            {item.detailBn}
+                          </p>
+                          {linkedStep && item.stepId && (
+                            <button
+                              type="button"
+                              onClick={() => jumpToStepFromRuling(item.stepId!)}
+                              className="pt-1 inline-flex items-center gap-1 text-xs font-medium cursor-pointer transition-opacity hover:opacity-80"
+                              style={{ color: 'var(--accent)' }}
+                            >
+                              <span>
+                                ধাপ {toBanglaDigits(linkedStep.order)} দেখুন (
+                                {linkedStep.shortTitleBn})
+                              </span>
+                              <ArrowRight className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </section>
+            ))}
+          </div>
+
+          {/* Gentle CTA back to step-by-step practice */}
+          <div className="pt-2 space-y-3">
+            <Divider variant="section" />
+            <div className="pt-2 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-sm font-medium">
+                  ধাপে ধাপে নামাজ অনুশীলন করুন
+                </p>
+                <p
+                  className="text-xs leading-relaxed"
+                  style={{ color: 'var(--text-secondary)' }}
+                >
+                  তাকবীর থেকে সালাম পর্যন্ত প্রতিটি ধাপের দুআ ও সহীহ বিকল্প দেখুন
+                </p>
+              </div>
+              <Button
+                variant="subtle"
+                size="sm"
+                shape="pill"
+                onClick={() => handleSelectTab('steps')}
+                className="shrink-0"
+              >
+                <span>ধাপে যান</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Button>
+            </div>
+          </div>
+        </main>
+      )}
 
       {/* All 14 Steps Quick-Jump BottomSheet */}
       <BottomSheet
@@ -704,7 +974,7 @@ export function NamazGuideView({
                     )}
                   </span>
                 }
-                subtitle={`${step.phaseBn} • ${toBanglaDigits(step.variants.length)}টি সহীহ রূপ`}
+                subtitle={`${step.phaseBn} • ${step.rulingBadgeBn} • ${toBanglaDigits(step.variants.length)}টি সহীহ রূপ`}
                 trailing={
                   <ChevronRight
                     className="w-4 h-4 shrink-0"

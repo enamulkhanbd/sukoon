@@ -12,7 +12,11 @@ import { SplashScreen } from './components/SplashScreen';
 import { SurahListView } from './components/SurahListView';
 import { useToast } from './components/ToastProvider';
 import type { DuaItem } from './data/duas';
-import type { NamazStepId } from './data/namazGuideIds';
+import type {
+  NamazGuideTab,
+  NamazRulingCategory,
+  NamazStepId,
+} from './data/namazGuideIds';
 import {
   DEFAULT_SETTINGS,
   GLASS_PRESET_OPACITY,
@@ -523,11 +527,18 @@ export function App() {
   }, [navigate]);
 
   const openNamazGuide = useCallback(
-    (options?: { stepId?: NamazStepId; replace?: boolean }) => {
+    (options?: {
+      tab?: NamazGuideTab;
+      stepId?: NamazStepId;
+      ruling?: NamazRulingCategory;
+      replace?: boolean;
+    }) => {
       navigate(
         {
           type: 'namazGuide',
+          ...(options?.tab ? { tab: options.tab } : {}),
           ...(options?.stepId ? { stepId: options.stepId } : {}),
+          ...(options?.ruling ? { ruling: options.ruling } : {}),
         },
         options?.replace ? { replace: true } : undefined
       );
@@ -937,6 +948,7 @@ export function App() {
         onOpenStats={openStats}
         onOpenFastingSchedule={openRamadanSchedule}
         onOpenNamazGuide={() => openNamazGuide()}
+        onOpenNamazRulings={() => openNamazGuide({ tab: 'rulings' })}
         onOpenTazkiyah={openTazkiyah}
         onOpenAsma={openAsma}
         onOpenQaza={() => navigate({ type: 'qaza' })}
@@ -1244,10 +1256,20 @@ export function App() {
     return (
       <>
         <NamazGuideView
+          initialTab={route.tab}
           initialStepId={route.stepId}
+          initialRuling={route.ruling}
           settings={settings}
-          onChangeStep={(stepId) =>
-            navigate({ type: 'namazGuide', stepId }, { replace: true })
+          onChangeRoute={(next) =>
+            navigate(
+              {
+                type: 'namazGuide',
+                tab: next.tab,
+                ...(next.stepId ? { stepId: next.stepId } : {}),
+                ...(next.ruling ? { ruling: next.ruling } : {}),
+              },
+              { replace: true }
+            )
           }
           onOpenSurah={handleOpenSurah}
           onOpenAfterSalahChapter={() =>

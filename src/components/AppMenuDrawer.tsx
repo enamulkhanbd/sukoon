@@ -216,7 +216,7 @@ export function AppMenuDrawer({
   const handleGoogleSignIn = async () => {
     const res = await signInWithGoogleForSync();
     if (res.ok) {
-      toast.success('Gmail সংযুক্ত হয়েছে • অটো সিংক চালু হয়েছে');
+      toast.success('Gmail সংযুক্ত হয়েছে');
     } else if (!res.cancelled && res.error) {
       toast.error(res.error);
     }

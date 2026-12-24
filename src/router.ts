@@ -1,6 +1,13 @@
 import type { AppTab } from './components/BottomNav';
 import { ASMA_MAP } from './data/asmaUlHusna';
-import { isNamazStepId, type NamazStepId } from './data/namazGuideIds';
+import {
+  isNamazGuideTab,
+  isNamazRulingCategory,
+  isNamazStepId,
+  type NamazGuideTab,
+  type NamazRulingCategory,
+  type NamazStepId,
+} from './data/namazGuideIds';
 import { SURAH_MAP } from './data/surahs';
 import { TAZKIYAH_ITEM_MAP } from './data/tazkiyahGuide';
 import { getCatalogSnapshot } from './services/catalogSnapshot';
@@ -41,7 +48,12 @@ export type AppRoute =
   | { type: 'ramadan' }
   | { type: 'prayers' }
   | { type: 'qaza' }
-  | { type: 'namazGuide'; stepId?: NamazStepId }
+  | {
+      type: 'namazGuide';
+      tab?: NamazGuideTab;
+      stepId?: NamazStepId;
+      ruling?: NamazRulingCategory;
+    }
   | { type: 'tazkiyah'; tab?: TazkiyahTabRoute; focusItemId?: string }
   | { type: 'asma'; tab?: AsmaTabRoute; focusId?: string }
   | { type: 'settings' }
@@ -142,11 +154,26 @@ export function parseRoute(
     return { type: 'qaza' };
   }
   if (path === '/namaz-guide' || path === '/salah-guide') {
+    const rawTab = params.get('tab');
     const rawStep = params.get('step');
+    const rawRuling = params.get('ruling');
     const stepId = isNamazStepId(rawStep) ? rawStep : undefined;
+    const ruling = isNamazRulingCategory(rawRuling) ? rawRuling : undefined;
+    const tab: NamazGuideTab | undefined = isNamazGuideTab(rawTab)
+      ? rawTab
+      : ruling
+        ? 'rulings'
+        : undefined;
     return {
       type: 'namazGuide',
-      ...(stepId ? { stepId } : {}),
+      ...(tab ? { tab } : {}),
+      ...(tab === 'rulings'
+        ? ruling
+          ? { ruling }
+          : {}
+        : stepId
+          ? { stepId }
+          : {}),
     };
   }
   if (path === '/tazkiyah') {
@@ -377,10 +404,19 @@ export function buildPath(route: AppRoute): string {
       return '/prayers';
     case 'qaza':
       return '/qaza';
-    case 'namazGuide':
-      return route.stepId && route.stepId !== 'takbir'
-        ? `/namaz-guide?step=${route.stepId}`
-        : '/namaz-guide';
+    case 'namazGuide': {
+      const qs = new URLSearchParams();
+      if (route.tab === 'rulings') {
+        qs.set('tab', 'rulings');
+        if (route.ruling && route.ruling !== 'farz') {
+          qs.set('ruling', route.ruling);
+        }
+      } else if (route.stepId && route.stepId !== 'takbir') {
+        qs.set('step', route.stepId);
+      }
+      const queryStr = qs.toString();
+      return queryStr ? `/namaz-guide?${queryStr}` : '/namaz-guide';
+    }
     case 'tazkiyah': {
       const qs = new URLSearchParams();
       if (route.tab && route.tab !== 'virtues') {

@@ -2,11 +2,15 @@ import { describe, expect, it } from 'vitest';
 import {
   NAMAZ_GUIDE_STEP_MAP,
   NAMAZ_GUIDE_STEPS,
+  NAMAZ_RULING_MAP,
+  NAMAZ_RULING_SECTIONS,
+  isNamazGuideTab,
+  isNamazRulingCategory,
   isNamazStepId,
 } from '../../data/namazGuide';
 
 describe('namazGuide dataset integrity', () => {
-  it('contains all 14 sequential steps with unique IDs and map parity', () => {
+  it('contains all 14 sequential steps with unique IDs, ruling badges, and map parity', () => {
     expect(NAMAZ_GUIDE_STEPS).toHaveLength(14);
 
     const stepIds = new Set<string>();
@@ -16,11 +20,20 @@ describe('namazGuide dataset integrity', () => {
       stepIds.add(step.id);
       expect(NAMAZ_GUIDE_STEP_MAP[step.id]).toBe(step);
       expect(isNamazStepId(step.id)).toBe(true);
+      expect(step.rulingBadgeBn.trim().length).toBeGreaterThan(0);
+      expect(['accent', 'gold', 'surface']).toContain(step.rulingTone);
     });
 
     expect(isNamazStepId('unknown-step')).toBe(false);
     expect(isNamazStepId('')).toBe(false);
     expect(isNamazStepId(null)).toBe(false);
+    expect(isNamazGuideTab('steps')).toBe(true);
+    expect(isNamazGuideTab('rulings')).toBe(true);
+    expect(isNamazGuideTab('other')).toBe(false);
+    expect(isNamazRulingCategory('farz')).toBe(true);
+    expect(isNamazRulingCategory('wajib')).toBe(true);
+    expect(isNamazRulingCategory('sunnah')).toBe(true);
+    expect(isNamazRulingCategory('nafl')).toBe(false);
   });
 
   it('provides non-empty guidance, unique variant IDs, and authentic content on every step', () => {
@@ -72,5 +85,54 @@ describe('namazGuide dataset integrity', () => {
     expect(
       NAMAZ_GUIDE_STEP_MAP['after-salam'].variants.length
     ).toBeGreaterThanOrEqual(4);
+  });
+
+  it('contains complete Farz (13), Wajib (14), and Sunnah (21) rulings with valid step links', () => {
+    expect(NAMAZ_RULING_SECTIONS).toHaveLength(3);
+
+    const farz = NAMAZ_RULING_MAP.farz;
+    const wajib = NAMAZ_RULING_MAP.wajib;
+    const sunnah = NAMAZ_RULING_MAP.sunnah;
+
+    expect(farz.totalCount).toBe(13);
+    expect(farz.groups).toHaveLength(2);
+    expect(farz.groups[0]?.items).toHaveLength(7);
+    expect(farz.groups[1]?.items).toHaveLength(6);
+
+    expect(wajib.totalCount).toBe(14);
+    expect(
+      wajib.groups.reduce((sum, g) => sum + g.items.length, 0)
+    ).toBe(14);
+
+    expect(sunnah.totalCount).toBe(21);
+    expect(sunnah.groups).toHaveLength(4);
+    expect(
+      sunnah.groups.reduce((sum, g) => sum + g.items.length, 0)
+    ).toBe(21);
+
+    const seenIds = new Set<string>();
+    for (const section of NAMAZ_RULING_SECTIONS) {
+      expect(section.titleBn.trim().length).toBeGreaterThan(0);
+      expect(section.summaryBn.trim().length).toBeGreaterThan(0);
+      expect(section.rulingNoteTitleBn.trim().length).toBeGreaterThan(0);
+      expect(section.rulingNoteBn.trim().length).toBeGreaterThan(0);
+
+      let runningOrder = 0;
+      for (const group of section.groups) {
+        expect(group.titleBn.trim().length).toBeGreaterThan(0);
+        for (const item of group.items) {
+          runningOrder += 1;
+          expect(item.order).toBe(runningOrder);
+          expect(seenIds.has(item.id)).toBe(false);
+          seenIds.add(item.id);
+          expect(item.titleBn.trim().length).toBeGreaterThan(0);
+          expect(item.detailBn.trim().length).toBeGreaterThan(0);
+          if (item.stepId) {
+            expect(isNamazStepId(item.stepId)).toBe(true);
+          }
+        }
+      }
+      expect(runningOrder).toBe(section.totalCount);
+    }
   });
 });

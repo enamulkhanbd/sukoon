@@ -2232,6 +2232,7 @@ export function searchTazkiyah(
 export type AppActionId =
   | 'ramadan'
   | 'namazGuide'
+  | 'namazRulings'
   | 'tazkiyah'
   | 'asma'
   | 'qaza'
@@ -2271,6 +2272,13 @@ const STATIC_APP_ACTIONS: AppActionDef[] = [
     subtitleBangla: 'শুরু থেকে সালাম পর্যন্ত সকল দুআ ও সহীহ বিকল্প',
     keywords:
       'নামাজ গাইড সালাত গাইড নামাজের নিয়ম নামাজের দুআ তাকবীর সানা রুকু সিজদা জলসা তাশাহহুদ আত্তাহিয়্যাতু দরূদ দরুদ মাসূরা দুআয়ে কুনূত কুনুত বিতর সালাম namaz guide salah guide salat prayer steps sana ruku sujood tashahhud durood qunoot qunut witr masurah',
+  },
+  {
+    id: 'namazRulings',
+    titleBangla: 'নামাজের ফরজ, ওয়াজিব ও সুন্নাত',
+    subtitleBangla: 'ফরজ ১৩টি, ওয়াজিব ১৪টি ও সুন্নাত ২১টির পূর্ণাঙ্গ তালিকা',
+    keywords:
+      'নামাজের ফরজ ফরজ ১৩টি আহকাম আরকান শর্ত রুকন নামাজের ওয়াজিব ওয়াজিব ১৪টি সিজদায়ে সাহু নামাজের সুন্নাত সুন্নাহ ২১টি namazer foroj foroj farz fard wajib sunnah sunnat ahkam arkan namaz rulings',
   },
   {
     id: 'tazkiyah',

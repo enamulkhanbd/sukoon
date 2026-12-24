@@ -571,8 +571,8 @@ export function AppMenuDrawer({
                     {cloud.syncing
                       ? 'ক্লাউডে সিংক হচ্ছে...'
                       : cloud.lastSyncedAt
-                        ? `সর্বশেষ সিংক: ${formatRelativeTimeBn(cloud.lastSyncedAt)}`
-                        : 'সিংক বাটন চাপলে ক্লাউডে সিংক হবে'}
+                        ? `অটো-সিংক চালু • ${formatRelativeTimeBn(cloud.lastSyncedAt)}`
+                        : 'স্বয়ংক্রিয় ব্যাকআপ চালু আছে'}
                   </span>
                 </div>
 
@@ -637,7 +637,7 @@ export function AppMenuDrawer({
                       className="text-[13px] sm:text-[11.5px] leading-relaxed"
                       style={{ color: 'var(--text-secondary)' }}
                     >
-                      আপনার ডেটা এই ডিভাইসেই থাকবে। প্রয়োজন হলে Gmail যুক্ত করে সিংক বাটন চাপুন, তাহলেই ক্লাউড ব্যাকআপ হবে।
+                      আপনার ডেটা এই ডিভাইসেই সুরক্ষিত থাকবে। চাইলে Gmail যুক্ত করলে ব্যাকগ্রাউন্ডে নীরবে অটো-ব্যাকআপ ও অন্য ডিভাইসে সিংক হবে।
                     </p>
                   </div>
                 </div>

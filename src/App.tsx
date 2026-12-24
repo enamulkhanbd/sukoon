@@ -163,21 +163,22 @@ export function App() {
   });
 
   // Silent incremental delta sync from Firestore into IndexedDB (startup + reconnect)
+  // Zero-toast on background runs so users are never disturbed during ibadah/reading.
   useEffect(() => {
     if (!dbReady) return;
-    void syncCmsFromFirestore({ toast });
+    void syncCmsFromFirestore();
     if (!latestHeartbeatMetaRef.current.isAdmin) {
       void recordDailyUserHeartbeat(latestHeartbeatMetaRef.current.theme);
     }
     const handleOnline = () => {
-      void syncCmsFromFirestore({ toast });
+      void syncCmsFromFirestore();
       if (!latestHeartbeatMetaRef.current.isAdmin) {
         void recordDailyUserHeartbeat(latestHeartbeatMetaRef.current.theme);
       }
     };
     window.addEventListener('online', handleOnline);
     return () => window.removeEventListener('online', handleOnline);
-  }, [dbReady, toast]);
+  }, [dbReady]);
 
   // Normalize unknown/malformed initial URL to canonical clean path
   useEffect(() => {

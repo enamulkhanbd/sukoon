@@ -20,6 +20,7 @@ import {
   mergeRoutines,
   mergeSettings,
   mergeSingleHistoryRecord,
+  selectSyncStrategy,
   shouldRunAutoSyncCheck,
   shouldSkipFullSyncFromRootGate,
   stripUndefinedDeep,
@@ -783,3 +784,221 @@ describe('asrMadhab in cloud settings', () => {
     ).toBe('auto');
   });
 });
+
+describe('selectSyncStrategy — minimal-read push-only & incremental delta selection', () => {
+  it('picks skip when cloud is unchanged and local is clean', () => {
+    expect(
+      selectSyncStrategy({
+        cloudRootExists: true,
+        cloudUpdatedAtMs: 5000,
+        lastCloudUpdatedAtMs: 5000,
+        hasLocalDirty: false,
+        isSameSyncedUser: true,
+        dirtyTrackingComplete: true,
+      })
+    ).toBe('skip');
+  });
+
+  it('picks push-only (0 subcollection reads) when cloud is unchanged and local has complete dirty tracking', () => {
+    expect(
+      selectSyncStrategy({
+        cloudRootExists: true,
+        cloudUpdatedAtMs: 5000,
+        lastCloudUpdatedAtMs: 5000,
+        hasLocalDirty: true,
+        isSameSyncedUser: true,
+        dirtyTrackingComplete: true,
+      })
+    ).toBe('push-only');
+  });
+
+  it('picks delta-merge when cloud is newer on an already-synced device with complete dirty tracking', () => {
+    expect(
+      selectSyncStrategy({
+        cloudRootExists: true,
+        cloudUpdatedAtMs: 9000,
+        lastCloudUpdatedAtMs: 5000,
+        hasLocalDirty: false,
+        isSameSyncedUser: true,
+        dirtyTrackingComplete: true,
+      })
+    ).toBe('delta-merge');
+  });
+
+  it('falls back to full-merge for first sync, incomplete dirty tracking, missing root, or forced manual pull', () => {
+    expect(
+      selectSyncStrategy({
+        cloudRootExists: true,
+        cloudUpdatedAtMs: 5000,
+        lastCloudUpdatedAtMs: 5000,
+        hasLocalDirty: true,
+        isSameSyncedUser: true,
+        dirtyTrackingComplete: false,
+      })
+    ).toBe('full-merge');
+
+    expect(
+      selectSyncStrategy({
+        cloudRootExists: true,
+        cloudUpdatedAtMs: 9000,
+        lastCloudUpdatedAtMs: 5000,
+        hasLocalDirty: false,
+        isSameSyncedUser: true,
+        dirtyTrackingComplete: true,
+        forceFullPull: true,
+      })
+    ).toBe('full-merge');
+
+    expect(
+      selectSyncStrategy({
+        cloudRootExists: false,
+        cloudUpdatedAtMs: null,
+        lastCloudUpdatedAtMs: null,
+        hasLocalDirty: false,
+        isSameSyncedUser: false,
+        dirtyTrackingComplete: true,
+      })
+    ).toBe('full-merge');
+  });
+});
+
+describe('delta-aware subcollection merges (isDeltaCloud: true)', () => {
+  it('mergeCustomDuas preserves untouched local records without re-uploading, uploads dirty ones, and propagates tombstones', () => {
+    const untouched: CustomDua = {
+      id: 'custom-dua-untouched',
+      titleBangla: 'আগের দুআ',
+      arabic: '',
+      translationBangla: 'অর্থ',
+      repeatCount: 1,
+      createdAt: 100,
+      updatedAt: 100,
+    };
+    const dirtyLocal: CustomDua = {
+      id: 'custom-dua-dirty',
+      titleBangla: 'নতুন এডিট',
+      arabic: '',
+      translationBangla: 'নতুন অর্থ',
+      repeatCount: 3,
+      createdAt: 200,
+      updatedAt: 500,
+    };
+
+    const res = mergeCustomDuas(
+      [untouched, dirtyLocal],
+      [
+        {
+          id: 'custom-dua-from-other-device',
+          titleBangla: 'অন্য ডিভাইসের দুআ',
+          arabic: '',
+          translationBangla: 'অর্থ ২',
+          repeatCount: 1,
+          createdAt: 300,
+          updatedAtMs: 600,
+        },
+      ],
+      { 'custom-dua-deleted-locally': 700 },
+      {
+        isDeltaCloud: true,
+        dirtyLocalIds: new Set(['custom-dua-dirty']),
+      }
+    );
+
+    expect(res.mergedLocal.map((d) => d.id)).toEqual([
+      'custom-dua-untouched',
+      'custom-dua-dirty',
+      'custom-dua-from-other-device',
+    ]);
+    // Must NOT re-upload untouched local record
+    expect(res.toUploadActive.map((d) => d.id)).toEqual(['custom-dua-dirty']);
+    // Must upload tombstone even though deleted doc wasn't in the delta pull
+    expect(res.toUploadTombstones).toEqual([
+      { id: 'custom-dua-deleted-locally', updatedAtMs: 700 },
+    ]);
+  });
+
+  it('mergeRoutines preserves untouched local routines without re-uploading and propagates tombstones under delta pull', () => {
+    const untouched: Routine = {
+      id: 'r-untouched',
+      title: 'সকালের আমল',
+      assignedDays: [0, 1, 2, 3, 4, 5, 6],
+      surahIds: [1],
+      createdAt: 100,
+      updatedAt: 100,
+    };
+    const dirtyLocal: Routine = {
+      id: 'r-dirty',
+      title: 'রাতের আমল',
+      assignedDays: [],
+      surahIds: [67],
+      createdAt: 200,
+      updatedAt: 500,
+    };
+
+    const res = mergeRoutines(
+      [untouched, dirtyLocal],
+      [
+        {
+          id: 'r-remote-new',
+          title: 'জুমুআ',
+          assignedDays: [5],
+          surahIds: [18],
+          createdAt: 300,
+          updatedAtMs: 600,
+        },
+      ],
+      { 'r-deleted-locally': 700 },
+      {
+        isDeltaCloud: true,
+        dirtyLocalIds: new Set(['r-dirty']),
+      }
+    );
+
+    expect(res.mergedLocal.map((r) => r.id)).toEqual([
+      'r-untouched',
+      'r-dirty',
+      'r-remote-new',
+    ]);
+    expect(res.toUploadActive.map((r) => r.id)).toEqual(['r-dirty']);
+    expect(res.toUploadTombstones).toEqual([
+      { id: 'r-deleted-locally', updatedAtMs: 700 },
+    ]);
+  });
+
+  it('mergeReadingHistory avoids re-uploading untouched historical days during delta pull', () => {
+    const oldDay: ReadingHistory = {
+      date: '2026-01-01',
+      ayahsCount: 50,
+      routinesCompleted: ['r1'],
+    };
+    const dirtyToday: ReadingHistory = {
+      date: '2026-12-23',
+      ayahsCount: 20,
+      routinesCompleted: [],
+    };
+
+    const res = mergeReadingHistory(
+      [oldDay, dirtyToday],
+      [
+        {
+          date: '2026-12-22',
+          ayahsCount: 15,
+          routinesCompleted: ['r2'],
+          updatedAtMs: 500,
+        },
+      ],
+      {
+        isDeltaCloud: true,
+        dirtyLocalDates: new Set(['2026-12-23']),
+        preferLocalForDates: new Set(['2026-12-23']),
+      }
+    );
+
+    expect(res.mergedLocal.map((h) => h.date)).toEqual([
+      '2026-01-01',
+      '2026-12-22',
+      '2026-12-23',
+    ]);
+    expect(res.toUpload.map((h) => h.date)).toEqual(['2026-12-23']);
+  });
+});
+

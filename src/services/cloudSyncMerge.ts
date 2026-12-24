@@ -273,13 +273,20 @@ export function determineSignInSyncDecision(params: {
 export function mergeCustomDuas(
   localList: readonly CustomDua[],
   cloudDocs: readonly CloudCustomDuaDoc[],
-  localDeletedMap: Readonly<Record<string, number>> = {}
+  localDeletedMap: Readonly<Record<string, number>> = {},
+  options?: {
+    isDeltaCloud?: boolean;
+    dirtyLocalIds?: ReadonlySet<string>;
+  }
 ): {
   mergedLocal: CustomDua[];
   toUploadActive: CustomDua[];
   toUploadTombstones: Array<{ id: string; updatedAtMs: number }>;
   remainingLocalDeleted: Record<string, number>;
 } {
+  const isDeltaCloud = options?.isDeltaCloud === true;
+  const dirtyLocalIds = options?.dirtyLocalIds;
+
   const localById = new Map<string, CustomDua>();
   for (const d of localList) {
     localById.set(d.id, d);
@@ -312,7 +319,12 @@ export function mergeCustomDuas(
       // Deleted locally since last sync
       const cloudTs = cloud?.updatedAtMs ?? 0;
       if (!cloud) {
-        // Never existed in cloud; drop tombstone cleanly
+        if (isDeltaCloud) {
+          // Under delta pull, absence from the delta only means cloud did not edit it recently;
+          // propagate the deletion tombstone so the untouched cloud copy is removed.
+          toUploadTombstones.push({ id, updatedAtMs: localDelTs });
+        }
+        // Under full pull, !cloud means it never existed in cloud; drop tombstone cleanly.
         continue;
       }
       if (cloud.deleted) {
@@ -334,7 +346,9 @@ export function mergeCustomDuas(
 
     if (local && !cloud) {
       mergedLocal.push(local);
-      toUploadActive.push(local);
+      if (!isDeltaCloud || dirtyLocalIds?.has(id)) {
+        toUploadActive.push(local);
+      }
       continue;
     }
 
@@ -455,12 +469,19 @@ function normalizeCloudRoutine(doc: CloudRoutineDoc): Routine | null {
 export function mergeRoutines(
   localList: readonly Routine[],
   cloudDocs: readonly CloudRoutineDoc[],
-  localDeletedMap: Readonly<Record<string, number>> = {}
+  localDeletedMap: Readonly<Record<string, number>> = {},
+  options?: {
+    isDeltaCloud?: boolean;
+    dirtyLocalIds?: ReadonlySet<string>;
+  }
 ): {
   mergedLocal: Routine[];
   toUploadActive: Routine[];
   toUploadTombstones: Array<{ id: string; updatedAtMs: number }>;
 } {
+  const isDeltaCloud = options?.isDeltaCloud === true;
+  const dirtyLocalIds = options?.dirtyLocalIds;
+
   const localById = new Map<string, Routine>();
   for (const r of localList) {
     localById.set(r.id, r);
@@ -489,7 +510,13 @@ export function mergeRoutines(
     const localTs = local ? (local.updatedAt ?? local.createdAt) : 0;
 
     if (localDelTs && !local) {
-      if (!cloud || cloud.deleted) continue;
+      if (!cloud) {
+        if (isDeltaCloud) {
+          toUploadTombstones.push({ id, updatedAtMs: localDelTs });
+        }
+        continue;
+      }
+      if (cloud.deleted) continue;
       if (localDelTs >= (cloud.updatedAtMs ?? 0)) {
         toUploadTombstones.push({ id, updatedAtMs: localDelTs });
       } else {
@@ -501,7 +528,9 @@ export function mergeRoutines(
 
     if (local && !cloud) {
       candidates.push(local);
-      toUploadMap.set(local.id, local);
+      if (!isDeltaCloud || dirtyLocalIds?.has(id)) {
+        toUploadMap.set(local.id, local);
+      }
       continue;
     }
 
@@ -563,12 +592,18 @@ export function mergeRoutines(
       if (idx !== -1) mergedLocal[idx] = r;
       seenTemplateMap.set(r.sourceTemplateId, r);
       toUploadMap.delete(prev.id);
-      if (cloudById.has(prev.id)) {
+      if (
+        cloudById.has(prev.id) ||
+        (isDeltaCloud && !dirtyLocalIds?.has(prev.id))
+      ) {
         toUploadTombstones.push({ id: prev.id, updatedAtMs: currTs });
       }
     } else {
       toUploadMap.delete(r.id);
-      if (cloudById.has(r.id)) {
+      if (
+        cloudById.has(r.id) ||
+        (isDeltaCloud && !dirtyLocalIds?.has(r.id))
+      ) {
         toUploadTombstones.push({ id: r.id, updatedAtMs: prevTs });
       }
     }
@@ -706,11 +741,18 @@ function historyRecordsEqual(a: ReadingHistory, b: ReadingHistory): boolean {
 export function mergeReadingHistory(
   localList: readonly ReadingHistory[],
   cloudDocs: readonly CloudHistoryDoc[],
-  options?: { preferLocalForDates?: ReadonlySet<string> }
+  options?: {
+    preferLocalForDates?: ReadonlySet<string>;
+    isDeltaCloud?: boolean;
+    dirtyLocalDates?: ReadonlySet<string>;
+  }
 ): {
   mergedLocal: ReadingHistory[];
   toUpload: ReadingHistory[];
 } {
+  const isDeltaCloud = options?.isDeltaCloud === true;
+  const dirtyLocalDates = options?.dirtyLocalDates;
+
   const localMap = new Map<string, ReadingHistory>();
   for (const row of localList) {
     if (row?.date && /^\d{4}-\d{2}-\d{2}$/.test(row.date)) {
@@ -735,7 +777,13 @@ export function mergeReadingHistory(
 
     if (local && !cloud) {
       mergedLocal.push(local);
-      toUpload.push(local);
+      if (
+        !isDeltaCloud ||
+        dirtyLocalDates?.has(date) ||
+        options?.preferLocalForDates?.has(date)
+      ) {
+        toUpload.push(local);
+      }
       continue;
     }
     if (!local && cloud) {
@@ -1274,6 +1322,48 @@ export function shouldSkipFullSyncFromRootGate(input: {
     return false;
   }
   return input.cloudUpdatedAtMs <= input.lastCloudUpdatedAtMs;
+}
+
+export type SyncStrategy =
+  | 'skip'
+  | 'push-only'
+  | 'delta-merge'
+  | 'full-merge';
+
+/**
+ * Chooses the minimal-read sync strategy after the 1-read `/userSync/{uid}` root gate:
+ * - `skip`: Cloud unchanged and local clean (1 read, 0 writes).
+ * - `push-only`: Cloud unchanged and local has tracked dirty edits (1 root read, 0 subcollection reads).
+ * - `delta-merge`: Cloud changed since last sync on an already-hydrated device (1 root read + 3 delta queries).
+ * - `full-merge`: First sync on this device, manual reconciliation, or incomplete dirty tracking.
+ */
+export function selectSyncStrategy(input: {
+  cloudRootExists: boolean;
+  cloudUpdatedAtMs: number | null;
+  lastCloudUpdatedAtMs: number | null;
+  hasLocalDirty: boolean;
+  isSameSyncedUser: boolean;
+  dirtyTrackingComplete: boolean;
+  forceFullPull?: boolean;
+}): SyncStrategy {
+  if (input.forceFullPull) return 'full-merge';
+  if (!input.isSameSyncedUser) return 'full-merge';
+  if (!input.cloudRootExists) return 'full-merge';
+  if (
+    input.cloudUpdatedAtMs === null ||
+    input.lastCloudUpdatedAtMs === null
+  ) {
+    return 'full-merge';
+  }
+
+  const cloudUnchanged = input.cloudUpdatedAtMs <= input.lastCloudUpdatedAtMs;
+  if (cloudUnchanged) {
+    if (!input.hasLocalDirty) return 'skip';
+    return input.dirtyTrackingComplete ? 'push-only' : 'full-merge';
+  }
+
+  // Cloud has newer server timestamp from another device
+  return input.dirtyTrackingComplete ? 'delta-merge' : 'full-merge';
 }
 
 

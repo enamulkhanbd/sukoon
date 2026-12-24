@@ -1,12 +1,15 @@
 import { useSyncExternalStore } from 'react';
 import {
+  Timestamp,
   collection,
   deleteDoc,
   doc,
   getDoc,
   getDocs,
+  query,
   serverTimestamp,
   setDoc,
+  where,
   writeBatch,
 } from 'firebase/firestore/lite';
 import {
@@ -17,6 +20,8 @@ import {
   runWithoutPersonalSyncHooks,
   subscribePersonalDataChanges,
   type GlobalLastRead,
+  type ReadingHistory,
+  type Routine,
   type RoutineProgress,
 } from '../db/database';
 import { hydrateCustomDuasFromDb } from './customDuas';
@@ -39,8 +44,8 @@ import {
   mergeRoutines,
   mergeSettings,
   sanitizeCloudQazaProfile,
+  selectSyncStrategy,
   shouldRunAutoSyncCheck,
-  shouldSkipFullSyncFromRootGate,
   stripUndefinedDeep,
   toCloudQazaPayload,
   toCloudSettingsPayload,
@@ -49,6 +54,7 @@ import {
   type CloudHistoryDoc,
   type CloudRootDoc,
   type CloudRoutineDoc,
+  type SyncStrategy,
 } from './cloudSyncMerge';
 import {
   getFirestoreDb,
@@ -58,7 +64,11 @@ import {
 
 const SYNC_META_STORAGE_KEY = 'sukoon-cloud-sync-meta-v1';
 const REDIRECT_PENDING_KEY = 'sukoon-cloud-redirect-pending';
+const CROSS_TAB_SYNC_LOCK_NAME = 'sukoon-cloud-sync-v1';
 const FIRESTORE_BATCH_LIMIT = 400;
+const DIRTY_TRACKING_VERSION = 2;
+const MAX_TRACKED_DIRTY_KEYS = 400;
+const DELTA_PULL_OVERLAP_MS = 10 * 1000; // 10s safety overlap around serverTimestamp boundary
 
 export interface CloudAuthUser {
   uid: string;
@@ -95,8 +105,12 @@ interface StoredSyncMeta {
   lastAutoCheckAt: number | null;
   autoSyncPausedUntilMs: number | null;
   localDirty: boolean;
+  dirtyTrackingVersion: number;
+  dirtyRoot: boolean;
   dirtySettingsLists: boolean;
   dirtyHistoryDates: string[];
+  dirtyCustomDuaIds: string[];
+  dirtyRoutineIds: string[];
   authHintSignedIn: boolean;
   deletedCustomDuas: Record<string, number>;
   deletedRoutines: Record<string, number>;
@@ -111,12 +125,23 @@ function defaultSyncMeta(): StoredSyncMeta {
     lastAutoCheckAt: null,
     autoSyncPausedUntilMs: null,
     localDirty: false,
+    dirtyTrackingVersion: 1,
+    dirtyRoot: false,
     dirtySettingsLists: false,
     dirtyHistoryDates: [],
+    dirtyCustomDuaIds: [],
+    dirtyRoutineIds: [],
     authHintSignedIn: false,
     deletedCustomDuas: {},
     deletedRoutines: {},
   };
+}
+
+function sanitizeStringIdList(raw: unknown, maxItems = MAX_TRACKED_DIRTY_KEYS): string[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((v): v is string => typeof v === 'string' && v.trim().length > 0 && v.length <= 160)
+    .slice(0, maxItems);
 }
 
 function loadSyncMeta(): StoredSyncMeta {
@@ -152,6 +177,12 @@ function loadSyncMeta(): StoredSyncMeta {
           ? parsed.autoSyncPausedUntilMs
           : null,
       localDirty: parsed.localDirty === true,
+      dirtyTrackingVersion:
+        typeof parsed.dirtyTrackingVersion === 'number' &&
+        Number.isInteger(parsed.dirtyTrackingVersion)
+          ? parsed.dirtyTrackingVersion
+          : 1,
+      dirtyRoot: parsed.dirtyRoot === true,
       dirtySettingsLists: parsed.dirtySettingsLists === true,
       dirtyHistoryDates: Array.isArray(parsed.dirtyHistoryDates)
         ? parsed.dirtyHistoryDates
@@ -159,8 +190,10 @@ function loadSyncMeta(): StoredSyncMeta {
               (d): d is string =>
                 typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)
             )
-            .slice(0, 400)
+            .slice(0, MAX_TRACKED_DIRTY_KEYS)
         : [],
+      dirtyCustomDuaIds: sanitizeStringIdList(parsed.dirtyCustomDuaIds),
+      dirtyRoutineIds: sanitizeStringIdList(parsed.dirtyRoutineIds),
       authHintSignedIn:
         typeof parsed.authHintSignedIn === 'boolean'
           ? parsed.authHintSignedIn
@@ -284,9 +317,61 @@ function scheduleDebouncedDirtyFlush(
   }, delayMs);
 }
 
-// Track local changes so the next sync prefers those edits (persisted in syncMeta across reloads).
+// Track local changes so the next sync prefers those edits and can push/pull deltas (persisted in syncMeta across reloads).
 const dirtyHistoryDatesWhileSynced = new Set<string>(syncMeta.dirtyHistoryDates);
+const dirtyCustomDuaIdsWhileSynced = new Set<string>(syncMeta.dirtyCustomDuaIds);
+const dirtyRoutineIdsWhileSynced = new Set<string>(syncMeta.dirtyRoutineIds);
 let dirtySettingsListsWhileSynced = syncMeta.dirtySettingsLists;
+let dirtyRootWhileSynced = syncMeta.dirtyRoot;
+
+function hydrateInMemoryDirtySetsFromMeta(meta: StoredSyncMeta): void {
+  dirtyHistoryDatesWhileSynced.clear();
+  for (const d of meta.dirtyHistoryDates) dirtyHistoryDatesWhileSynced.add(d);
+  dirtyCustomDuaIdsWhileSynced.clear();
+  for (const id of meta.dirtyCustomDuaIds) dirtyCustomDuaIdsWhileSynced.add(id);
+  dirtyRoutineIdsWhileSynced.clear();
+  for (const id of meta.dirtyRoutineIds) dirtyRoutineIdsWhileSynced.add(id);
+  dirtySettingsListsWhileSynced = meta.dirtySettingsLists;
+  dirtyRootWhileSynced = meta.dirtyRoot;
+}
+
+function reloadSyncMetaFromStorage(): void {
+  if (typeof window === 'undefined') return;
+  const fresh = loadSyncMeta();
+  syncMeta = fresh;
+  hydrateInMemoryDirtySetsFromMeta(fresh);
+}
+
+async function runWithCrossTabSyncLock<T>(
+  fn: () => Promise<T>,
+  options?: { waitIfBusy?: boolean }
+): Promise<{ acquired: boolean; value?: T }> {
+  const locks =
+    typeof navigator !== 'undefined' &&
+    navigator.locks &&
+    typeof navigator.locks.request === 'function'
+      ? navigator.locks
+      : null;
+
+  if (!locks) {
+    const value = await fn();
+    return { acquired: true, value };
+  }
+
+  return locks.request(
+    CROSS_TAB_SYNC_LOCK_NAME,
+    options?.waitIfBusy
+      ? { mode: 'exclusive' }
+      : { mode: 'exclusive', ifAvailable: true },
+    async (lock) => {
+      if (!lock) {
+        return { acquired: false };
+      }
+      const value = await fn();
+      return { acquired: true, value };
+    }
+  );
+}
 
 const SYNC_OPERATION_TIMEOUT_MS = 30 * 1000;
 
@@ -330,10 +415,22 @@ async function refreshAuthTokenSilently(): Promise<boolean> {
 function hasPendingLocalChanges(): boolean {
   return (
     syncMeta.localDirty ||
+    dirtyRootWhileSynced ||
     dirtyHistoryDatesWhileSynced.size > 0 ||
+    dirtyCustomDuaIdsWhileSynced.size > 0 ||
+    dirtyRoutineIdsWhileSynced.size > 0 ||
     dirtySettingsListsWhileSynced ||
     Object.keys(syncMeta.deletedCustomDuas).length > 0 ||
     Object.keys(syncMeta.deletedRoutines).length > 0
+  );
+}
+
+function isDirtyTrackingComplete(): boolean {
+  return (
+    syncMeta.dirtyTrackingVersion >= DIRTY_TRACKING_VERSION &&
+    dirtyHistoryDatesWhileSynced.size < MAX_TRACKED_DIRTY_KEYS &&
+    dirtyCustomDuaIdsWhileSynced.size < MAX_TRACKED_DIRTY_KEYS &&
+    dirtyRoutineIdsWhileSynced.size < MAX_TRACKED_DIRTY_KEYS
   );
 }
 
@@ -354,19 +451,56 @@ function ensurePersonalMutationObserver(): void {
       !state.pendingAccountConflict &&
       syncMeta.lastSyncedUid === state.user?.uid;
 
+    const markDirtyTrackingIncomplete = () => {
+      if (nextMeta.dirtyTrackingVersion !== 1) {
+        nextMeta = { ...nextMeta, dirtyTrackingVersion: 1 };
+        metaChanged = true;
+      }
+    };
+
+    const markRootDirty = () => {
+      dirtyRootWhileSynced = true;
+      if (!nextMeta.dirtyRoot) {
+        nextMeta = { ...nextMeta, dirtyRoot: true };
+        metaChanged = true;
+      }
+    };
+
     if (event.op === 'delete') {
       if (event.table === 'customDuas' && isCustomDuaId(event.key)) {
+        if (dirtyCustomDuaIdsWhileSynced.delete(event.key)) {
+          nextMeta = {
+            ...nextMeta,
+            dirtyCustomDuaIds: Array.from(dirtyCustomDuaIdsWhileSynced).slice(
+              0,
+              MAX_TRACKED_DIRTY_KEYS
+            ),
+          };
+        }
         nextMeta = {
           ...nextMeta,
           deletedCustomDuas: { ...nextMeta.deletedCustomDuas, [event.key]: now },
         };
         metaChanged = true;
       } else if (event.table === 'routines' && event.key) {
+        if (dirtyRoutineIdsWhileSynced.delete(event.key)) {
+          nextMeta = {
+            ...nextMeta,
+            dirtyRoutineIds: Array.from(dirtyRoutineIdsWhileSynced).slice(
+              0,
+              MAX_TRACKED_DIRTY_KEYS
+            ),
+          };
+        }
         nextMeta = {
           ...nextMeta,
           deletedRoutines: { ...nextMeta.deletedRoutines, [event.key]: now },
         };
         metaChanged = true;
+      } else if (event.table === 'readingHistory') {
+        markDirtyTrackingIncomplete();
+      } else {
+        markRootDirty();
       }
     } else if (event.op === 'write') {
       if (event.table === 'customDuas' && event.key in nextMeta.deletedCustomDuas) {
@@ -384,20 +518,65 @@ function ensurePersonalMutationObserver(): void {
       if (isActivelySyncedUser) {
         if (event.table === 'readingHistory' && event.key) {
           if (!dirtyHistoryDatesWhileSynced.has(event.key)) {
-            dirtyHistoryDatesWhileSynced.add(event.key);
-            nextMeta = {
-              ...nextMeta,
-              dirtyHistoryDates: Array.from(dirtyHistoryDatesWhileSynced).slice(0, 400),
-            };
-            metaChanged = true;
+            if (dirtyHistoryDatesWhileSynced.size >= MAX_TRACKED_DIRTY_KEYS) {
+              markDirtyTrackingIncomplete();
+            } else {
+              dirtyHistoryDatesWhileSynced.add(event.key);
+              nextMeta = {
+                ...nextMeta,
+                dirtyHistoryDates: Array.from(dirtyHistoryDatesWhileSynced).slice(
+                  0,
+                  MAX_TRACKED_DIRTY_KEYS
+                ),
+              };
+              metaChanged = true;
+            }
+          }
+        } else if (event.table === 'customDuas' && isCustomDuaId(event.key)) {
+          if (!dirtyCustomDuaIdsWhileSynced.has(event.key)) {
+            if (dirtyCustomDuaIdsWhileSynced.size >= MAX_TRACKED_DIRTY_KEYS) {
+              markDirtyTrackingIncomplete();
+            } else {
+              dirtyCustomDuaIdsWhileSynced.add(event.key);
+              nextMeta = {
+                ...nextMeta,
+                dirtyCustomDuaIds: Array.from(dirtyCustomDuaIdsWhileSynced).slice(
+                  0,
+                  MAX_TRACKED_DIRTY_KEYS
+                ),
+              };
+              metaChanged = true;
+            }
+          }
+        } else if (event.table === 'routines' && event.key) {
+          if (!dirtyRoutineIdsWhileSynced.has(event.key)) {
+            if (dirtyRoutineIdsWhileSynced.size >= MAX_TRACKED_DIRTY_KEYS) {
+              markDirtyTrackingIncomplete();
+            } else {
+              dirtyRoutineIdsWhileSynced.add(event.key);
+              nextMeta = {
+                ...nextMeta,
+                dirtyRoutineIds: Array.from(dirtyRoutineIdsWhileSynced).slice(
+                  0,
+                  MAX_TRACKED_DIRTY_KEYS
+                ),
+              };
+              metaChanged = true;
+            }
           }
         } else if (event.table === 'settings') {
           dirtySettingsListsWhileSynced = true;
+          markRootDirty();
           if (!nextMeta.dirtySettingsLists) {
             nextMeta = { ...nextMeta, dirtySettingsLists: true };
             metaChanged = true;
           }
+        } else {
+          markRootDirty();
         }
+      } else {
+        // Offline/signed-out edits: trigger a safe full reconciliation on next sign-in
+        markDirtyTrackingIncomplete();
       }
     }
 
@@ -419,6 +598,15 @@ interface CloudRootFetchResult {
   rootUpdatedAtMs: number | null;
 }
 
+interface CloudSnapshotResult {
+  rootDoc: CloudRootDoc | null;
+  rootUpdatedAtMs: number | null;
+  customDuas: CloudCustomDuaDoc[];
+  routines: CloudRoutineDoc[];
+  readingHistory: CloudHistoryDoc[];
+  isDelta: boolean;
+}
+
 async function fetchCloudRootDoc(uid: string): Promise<CloudRootFetchResult> {
   const firestore = getFirestoreDb();
   if (!firestore) {
@@ -438,38 +626,15 @@ async function fetchCloudRootDoc(uid: string): Promise<CloudRootFetchResult> {
   };
 }
 
-async function fetchCloudSnapshot(
-  uid: string,
-  preloadedRoot?: CloudRootFetchResult
-): Promise<{
-  rootDoc: CloudRootDoc | null;
-  rootUpdatedAtMs: number | null;
+function parseCloudSubcollectionSnaps(
+  customDuasSnap: Awaited<ReturnType<typeof getDocs>>,
+  routinesSnap: Awaited<ReturnType<typeof getDocs>>,
+  historySnap: Awaited<ReturnType<typeof getDocs>>
+): {
   customDuas: CloudCustomDuaDoc[];
   routines: CloudRoutineDoc[];
   readingHistory: CloudHistoryDoc[];
-}> {
-  const firestore = getFirestoreDb();
-  if (!firestore) {
-    throw new Error('ক্লাউড সংযোগ প্রস্তুত নয়।');
-  }
-
-  const customDuasCol = collection(firestore, 'userSync', uid, 'customDuas');
-  const routinesCol = collection(firestore, 'userSync', uid, 'routines');
-  const historyCol = collection(firestore, 'userSync', uid, 'readingHistory');
-
-  const [rootResult, customDuasSnap, routinesSnap, historySnap] =
-    await withSyncTimeout(
-      Promise.all([
-        preloadedRoot ? Promise.resolve(preloadedRoot) : fetchCloudRootDoc(uid),
-        getDocs(customDuasCol),
-        getDocs(routinesCol),
-        getDocs(historyCol),
-      ]),
-      'fetch-snapshot'
-    );
-
-  const { rootDoc, rootUpdatedAtMs } = rootResult;
-
+} {
   const customDuas: CloudCustomDuaDoc[] = [];
   customDuasSnap.forEach((snap) => {
     const data = snap.data() as Partial<CloudCustomDuaDoc>;
@@ -505,13 +670,245 @@ async function fetchCloudSnapshot(
     }
   });
 
-  return { rootDoc, rootUpdatedAtMs, customDuas, routines, readingHistory };
+  return { customDuas, routines, readingHistory };
+}
+
+async function fetchCloudSnapshot(
+  uid: string,
+  preloadedRoot?: CloudRootFetchResult
+): Promise<CloudSnapshotResult> {
+  const firestore = getFirestoreDb();
+  if (!firestore) {
+    throw new Error('ক্লাউড সংযোগ প্রস্তুত নয়।');
+  }
+
+  const customDuasCol = collection(firestore, 'userSync', uid, 'customDuas');
+  const routinesCol = collection(firestore, 'userSync', uid, 'routines');
+  const historyCol = collection(firestore, 'userSync', uid, 'readingHistory');
+
+  const [rootResult, customDuasSnap, routinesSnap, historySnap] =
+    await withSyncTimeout(
+      Promise.all([
+        preloadedRoot ? Promise.resolve(preloadedRoot) : fetchCloudRootDoc(uid),
+        getDocs(customDuasCol),
+        getDocs(routinesCol),
+        getDocs(historyCol),
+      ]),
+      'fetch-snapshot'
+    );
+
+  const { rootDoc, rootUpdatedAtMs } = rootResult;
+  const parsed = parseCloudSubcollectionSnaps(
+    customDuasSnap,
+    routinesSnap,
+    historySnap
+  );
+
+  return { rootDoc, rootUpdatedAtMs, ...parsed, isDelta: false };
+}
+
+/**
+ * Incremental delta pull: fetches only subcollection documents whose server
+ * `updatedAt` timestamp is newer than `sinceMs - DELTA_PULL_OVERLAP_MS`.
+ * Falls back cleanly to a full snapshot if Firestore rejects the query.
+ */
+async function fetchCloudDeltaSnapshot(
+  uid: string,
+  sinceMs: number,
+  preloadedRoot?: CloudRootFetchResult
+): Promise<CloudSnapshotResult> {
+  const firestore = getFirestoreDb();
+  if (!firestore) {
+    throw new Error('ক্লাউড সংযোগ প্রস্তুত নয়।');
+  }
+
+  const cursorTs = Timestamp.fromMillis(
+    Math.max(0, Math.floor(sinceMs - DELTA_PULL_OVERLAP_MS))
+  );
+  const customDuasQ = query(
+    collection(firestore, 'userSync', uid, 'customDuas'),
+    where('updatedAt', '>', cursorTs)
+  );
+  const routinesQ = query(
+    collection(firestore, 'userSync', uid, 'routines'),
+    where('updatedAt', '>', cursorTs)
+  );
+  const historyQ = query(
+    collection(firestore, 'userSync', uid, 'readingHistory'),
+    where('updatedAt', '>', cursorTs)
+  );
+
+  try {
+    const [rootResult, customDuasSnap, routinesSnap, historySnap] =
+      await withSyncTimeout(
+        Promise.all([
+          preloadedRoot ? Promise.resolve(preloadedRoot) : fetchCloudRootDoc(uid),
+          getDocs(customDuasQ),
+          getDocs(routinesQ),
+          getDocs(historyQ),
+        ]),
+        'fetch-delta-snapshot'
+      );
+
+    const { rootDoc, rootUpdatedAtMs } = rootResult;
+    const parsed = parseCloudSubcollectionSnaps(
+      customDuasSnap,
+      routinesSnap,
+      historySnap
+    );
+
+    return { rootDoc, rootUpdatedAtMs, ...parsed, isDelta: true };
+  } catch (err) {
+    const code = getFirebaseErrorCode(err);
+    if (code === 'failed-precondition') {
+      return fetchCloudSnapshot(uid, preloadedRoot);
+    }
+    throw err;
+  }
 }
 
 type QueuedWriteOp = {
   pathSegments: [string, string, string, string];
   payload: Record<string, unknown>;
 };
+
+function buildCustomDuaWriteOp(
+  uid: string,
+  d: CustomDua,
+  nowMs: number
+): QueuedWriteOp {
+  return {
+    pathSegments: ['userSync', uid, 'customDuas', d.id],
+    payload: stripUndefinedDeep({
+      id: d.id,
+      titleBangla: d.titleBangla.slice(0, 300),
+      arabic: d.arabic.slice(0, 25000),
+      translationBangla: d.translationBangla.slice(0, 25000),
+      transliteration: d.transliteration
+        ? d.transliteration.slice(0, 25000)
+        : undefined,
+      repeatCount: Math.max(1, Math.min(10000, Math.floor(d.repeatCount || 1))),
+      reference: d.reference ? d.reference.slice(0, 500) : undefined,
+      createdAt: Math.max(1, Math.floor(d.createdAt || nowMs)),
+      updatedAtMs: Math.max(1, Math.floor(d.updatedAt || nowMs)),
+      updatedAt: serverTimestamp(),
+    }),
+  };
+}
+
+function buildTombstoneWriteOp(
+  uid: string,
+  subcollection: 'customDuas' | 'routines',
+  tomb: { id: string; updatedAtMs: number },
+  nowMs: number
+): QueuedWriteOp {
+  return {
+    pathSegments: ['userSync', uid, subcollection, tomb.id],
+    payload: {
+      id: tomb.id,
+      deleted: true,
+      updatedAtMs: Math.max(1, Math.floor(tomb.updatedAtMs || nowMs)),
+      updatedAt: serverTimestamp(),
+    },
+  };
+}
+
+function buildRoutineWriteOp(
+  uid: string,
+  r: Routine,
+  nowMs: number
+): QueuedWriteOp {
+  return {
+    pathSegments: ['userSync', uid, 'routines', r.id],
+    payload: stripUndefinedDeep({
+      id: r.id,
+      title: r.title.slice(0, 200),
+      assignedDays: Array.from(
+        new Set(
+          r.assignedDays.filter(
+            (day) => Number.isInteger(day) && day >= 0 && day <= 6
+          )
+        )
+      ).slice(0, 7),
+      surahIds: r.surahIds
+        .filter((s) => Number.isInteger(s) && s >= 1 && s <= 114)
+        .slice(0, 200),
+      items: (r.items ?? []).slice(0, 200),
+      sourceTemplateId: r.sourceTemplateId
+        ? r.sourceTemplateId.slice(0, 120)
+        : undefined,
+      sourceTemplateVersion:
+        typeof r.sourceTemplateVersion === 'number' &&
+        Number.isInteger(r.sourceTemplateVersion) &&
+        r.sourceTemplateVersion >= 1 &&
+        r.sourceTemplateVersion <= 100000
+          ? r.sourceTemplateVersion
+          : undefined,
+      sortOrder:
+        typeof r.sortOrder === 'number' &&
+        Number.isInteger(r.sortOrder) &&
+        r.sortOrder >= 0 &&
+        r.sortOrder <= 100000
+          ? r.sortOrder
+          : undefined,
+      createdAt: Math.max(1, Math.floor(r.createdAt || nowMs)),
+      updatedAtMs: Math.max(
+        1,
+        Math.floor(r.updatedAt ?? r.createdAt ?? nowMs)
+      ),
+      updatedAt: serverTimestamp(),
+    }),
+  };
+}
+
+function buildHistoryWriteOp(
+  uid: string,
+  h: ReadingHistory,
+  nowMs: number
+): QueuedWriteOp {
+  const normalized = normalizeHistoryRecord(h.date, h);
+  return {
+    pathSegments: ['userSync', uid, 'readingHistory', normalized.date],
+    payload: stripUndefinedDeep({
+      date: normalized.date,
+      ayahsCount: Math.max(0, Math.min(1000000, normalized.ayahsCount)),
+      routinesCompleted: normalized.routinesCompleted.slice(0, 200),
+      dhikirCount: Math.max(
+        0,
+        Math.min(10000000, normalized.dhikirCount ?? 0)
+      ),
+      dhikirByDua: limitNumberMap(normalized.dhikirByDua ?? {}, 500),
+      duasCompleted: (normalized.duasCompleted ?? []).slice(0, 500),
+      duaCounts: limitNumberMap(normalized.duaCounts ?? {}, 500),
+      checklistCount:
+        typeof normalized.checklistCount === 'number' &&
+        normalized.checklistCount > 0
+          ? Math.min(10000, Math.floor(normalized.checklistCount))
+          : undefined,
+      readingSeconds: Math.max(
+        0,
+        Math.min(172800, normalized.readingSeconds ?? 0)
+      ),
+      goalMinutesTarget:
+        typeof normalized.goalMinutesTarget === 'number' &&
+        normalized.goalMinutesTarget >= 1 &&
+        normalized.goalMinutesTarget <= 1440
+          ? Math.floor(normalized.goalMinutesTarget)
+          : undefined,
+      qazaCompletedCount:
+        typeof normalized.qazaCompletedCount === 'number' &&
+        normalized.qazaCompletedCount > 0
+          ? Math.min(1000, Math.floor(normalized.qazaCompletedCount))
+          : undefined,
+      qazaByWaqt:
+        normalized.qazaByWaqt && Object.keys(normalized.qazaByWaqt).length > 0
+          ? normalized.qazaByWaqt
+          : undefined,
+      updatedAtMs: nowMs,
+      updatedAt: serverTimestamp(),
+    }),
+  };
+}
 
 async function commitBatchedWrites(ops: QueuedWriteOp[]): Promise<void> {
   if (ops.length === 0) return;
@@ -635,6 +1032,7 @@ interface PerformCloudSyncOptions {
   silent?: boolean;
   preloadedRoot?: CloudRootFetchResult;
   skipWriteIfClean?: boolean;
+  strategy?: Exclude<SyncStrategy, 'skip'>;
   _retriedAuth?: boolean;
 }
 
@@ -661,15 +1059,117 @@ async function performCloudSync(
   const mutationSeqAtStart = localMutationSeq;
   const hadLocalDirtyAtStart = hasPendingLocalChanges();
   const preferDatesSnapshot = new Set(dirtyHistoryDatesWhileSynced);
+  const dirtyCustomDuaIdsSnapshot = new Set(dirtyCustomDuaIdsWhileSynced);
+  const dirtyRoutineIdsSnapshot = new Set(dirtyRoutineIdsWhileSynced);
   const preferListsSnapshot = dirtySettingsListsWhileSynced;
+  const dirtyRootSnapshot = dirtyRootWhileSynced;
   const deletedCustomDuasSnapshot = { ...syncMeta.deletedCustomDuas };
   const deletedRoutinesSnapshot = { ...syncMeta.deletedRoutines };
   const isSameSyncedUser = syncMeta.lastSyncedUid === activeUser.uid;
+  const strategy: Exclude<SyncStrategy, 'skip'> =
+    mode === 'replace-from-cloud' ? 'full-merge' : (options?.strategy ?? 'full-merge');
   let retryAfterAuthRefresh = false;
   let syncSucceeded = false;
   let syncStage = 'init';
   let failureBackoff: { pauseMs: number; scheduleAutoRetry: boolean } | null =
     null;
+
+  const finalizeDirtyTrackingAfterSync = (params: {
+    nextCloudUpdatedAtMs: number | null;
+    clearedAll: boolean;
+  }): number => {
+    if (params.clearedAll) {
+      dirtyHistoryDatesWhileSynced.clear();
+      dirtyCustomDuaIdsWhileSynced.clear();
+      dirtyRoutineIdsWhileSynced.clear();
+      dirtySettingsListsWhileSynced = false;
+      dirtyRootWhileSynced = false;
+    } else {
+      for (const d of preferDatesSnapshot) {
+        dirtyHistoryDatesWhileSynced.delete(d);
+      }
+      for (const id of dirtyCustomDuaIdsSnapshot) {
+        dirtyCustomDuaIdsWhileSynced.delete(id);
+      }
+      for (const id of dirtyRoutineIdsSnapshot) {
+        dirtyRoutineIdsWhileSynced.delete(id);
+      }
+      if (preferListsSnapshot && localMutationSeq === mutationSeqAtStart) {
+        dirtySettingsListsWhileSynced = false;
+      }
+      if (dirtyRootSnapshot && localMutationSeq === mutationSeqAtStart) {
+        dirtyRootWhileSynced = false;
+      }
+    }
+
+    const remainingDeletedCustomDuas: Record<string, number> = {};
+    if (!params.clearedAll) {
+      for (const [id, ts] of Object.entries(syncMeta.deletedCustomDuas)) {
+        if (!(id in deletedCustomDuasSnapshot) || ts > deletedCustomDuasSnapshot[id]) {
+          remainingDeletedCustomDuas[id] = ts;
+        }
+      }
+    }
+    const remainingDeletedRoutines: Record<string, number> = {};
+    if (!params.clearedAll) {
+      for (const [id, ts] of Object.entries(syncMeta.deletedRoutines)) {
+        if (!(id in deletedRoutinesSnapshot) || ts > deletedRoutinesSnapshot[id]) {
+          remainingDeletedRoutines[id] = ts;
+        }
+      }
+    }
+
+    const hasMidSyncMutations =
+      localMutationSeq !== mutationSeqAtStart ||
+      dirtyHistoryDatesWhileSynced.size > 0 ||
+      dirtyCustomDuaIdsWhileSynced.size > 0 ||
+      dirtyRoutineIdsWhileSynced.size > 0 ||
+      dirtySettingsListsWhileSynced ||
+      dirtyRootWhileSynced ||
+      Object.keys(remainingDeletedCustomDuas).length > 0 ||
+      Object.keys(remainingDeletedRoutines).length > 0;
+
+    const syncedAt = Date.now();
+    consecutiveSyncFailures = 0;
+    syncSucceeded = true;
+    syncMeta = {
+      lastSyncedUid: activeUser.uid,
+      lastSyncedEmail: activeUser.email,
+      lastSyncedAt: syncedAt,
+      lastCloudUpdatedAtMs: params.nextCloudUpdatedAtMs,
+      lastAutoCheckAt: syncedAt,
+      autoSyncPausedUntilMs: null,
+      localDirty: hasMidSyncMutations,
+      dirtyTrackingVersion: DIRTY_TRACKING_VERSION,
+      dirtyRoot: dirtyRootWhileSynced,
+      dirtySettingsLists: dirtySettingsListsWhileSynced,
+      dirtyHistoryDates: Array.from(dirtyHistoryDatesWhileSynced).slice(
+        0,
+        MAX_TRACKED_DIRTY_KEYS
+      ),
+      dirtyCustomDuaIds: Array.from(dirtyCustomDuaIdsWhileSynced).slice(
+        0,
+        MAX_TRACKED_DIRTY_KEYS
+      ),
+      dirtyRoutineIds: Array.from(dirtyRoutineIdsWhileSynced).slice(
+        0,
+        MAX_TRACKED_DIRTY_KEYS
+      ),
+      authHintSignedIn: true,
+      deletedCustomDuas: remainingDeletedCustomDuas,
+      deletedRoutines: remainingDeletedRoutines,
+    };
+    saveSyncMeta(syncMeta);
+
+    updateState({
+      syncing: false,
+      lastSyncedAt: syncedAt,
+      lastSyncedEmail: activeUser.email,
+      pendingAccountConflict: null,
+      error: null,
+    });
+    return syncedAt;
+  };
 
   try {
     const firestore = getFirestoreDb();
@@ -682,11 +1182,107 @@ async function performCloudSync(
       await refreshAuthTokenSilently();
     }
 
-    syncStage = 'fetch-snapshot';
-    const cloud = await fetchCloudSnapshot(
-      activeUser.uid,
-      options?.preloadedRoot
-    );
+    // Fast Push-Only Path: Cloud root timestamp is unchanged since our last sync,
+    // so skip ALL subcollection reads and push only locally dirtied docs + root doc.
+    if (mode === 'merge' && strategy === 'push-only') {
+      syncStage = 'push-only-read-local';
+      const dirtyCustomIds = Array.from(dirtyCustomDuaIdsSnapshot);
+      const dirtyRoutineIds = Array.from(dirtyRoutineIdsSnapshot);
+      const dirtyHistoryKeys = Array.from(preferDatesSnapshot);
+
+      const [
+        dirtyCustomDocs,
+        dirtyRoutineDocs,
+        dirtyHistoryDocs,
+        localProgress,
+        localLastRead,
+        localSettings,
+        localQaza,
+      ] = await Promise.all([
+        dirtyCustomIds.length > 0 ? db.customDuas.bulkGet(dirtyCustomIds) : Promise.resolve([]),
+        dirtyRoutineIds.length > 0 ? db.routines.bulkGet(dirtyRoutineIds) : Promise.resolve([]),
+        dirtyHistoryKeys.length > 0 ? db.readingHistory.bulkGet(dirtyHistoryKeys) : Promise.resolve([]),
+        db.routineProgress.toArray(),
+        db.globalLastRead.toArray(),
+        db.settings.get('app'),
+        db.qazaProfile.get('default'),
+      ]);
+
+      const nowMs = Date.now();
+      const writeOps: QueuedWriteOp[] = [];
+
+      for (const d of dirtyCustomDocs) {
+        if (d) writeOps.push(buildCustomDuaWriteOp(activeUser.uid, d, nowMs));
+      }
+      for (const [id, ts] of Object.entries(deletedCustomDuasSnapshot)) {
+        writeOps.push(
+          buildTombstoneWriteOp(activeUser.uid, 'customDuas', { id, updatedAtMs: ts }, nowMs)
+        );
+      }
+      for (const r of dirtyRoutineDocs) {
+        if (r) writeOps.push(buildRoutineWriteOp(activeUser.uid, r, nowMs));
+      }
+      for (const [id, ts] of Object.entries(deletedRoutinesSnapshot)) {
+        writeOps.push(
+          buildTombstoneWriteOp(activeUser.uid, 'routines', { id, updatedAtMs: ts }, nowMs)
+        );
+      }
+      for (const h of dirtyHistoryDocs) {
+        if (h) writeOps.push(buildHistoryWriteOp(activeUser.uid, h, nowMs));
+      }
+
+      const cachedSurahCount = await db.cachedSurahs.count();
+      const safeSettings = buildSafeLocalSettings(
+        localSettings ?? DEFAULT_SETTINGS,
+        cachedSurahCount >= 114
+      );
+      const rootPayload = stripUndefinedDeep({
+        uid: activeUser.uid,
+        schemaVersion: 1,
+        settings: toCloudSettingsPayload(safeSettings),
+        globalLastRead: localLastRead.slice(0, 120),
+        routineProgress: sanitizeRoutineProgressForCloud(localProgress),
+        qaza: localQaza ? toCloudQazaPayload(localQaza) : undefined,
+        updatedAt: serverTimestamp(),
+      });
+
+      // Commit subcollections before updating root timestamp so other devices' delta pulls see them
+      syncStage = 'batch-write';
+      await commitBatchedWrites(writeOps);
+      syncStage = 'root-write';
+      await withSyncTimeout(
+        setDoc(doc(firestore, 'userSync', activeUser.uid), rootPayload),
+        'root-setDoc'
+      );
+      syncStage = 'root-verify';
+      let nextCloudUpdatedAtMs: number | null =
+        options?.preloadedRoot?.rootUpdatedAtMs ?? syncMeta.lastCloudUpdatedAtMs;
+      try {
+        const freshRoot = await fetchCloudRootDoc(activeUser.uid);
+        nextCloudUpdatedAtMs = freshRoot.rootUpdatedAtMs;
+      } catch {
+        nextCloudUpdatedAtMs = null;
+      }
+
+      finalizeDirtyTrackingAfterSync({
+        nextCloudUpdatedAtMs,
+        clearedAll: false,
+      });
+      return true;
+    }
+
+    syncStage = strategy === 'delta-merge' ? 'fetch-delta-snapshot' : 'fetch-snapshot';
+    const cloud =
+      mode === 'merge' &&
+      strategy === 'delta-merge' &&
+      syncMeta.lastCloudUpdatedAtMs !== null
+        ? await fetchCloudDeltaSnapshot(
+            activeUser.uid,
+            syncMeta.lastCloudUpdatedAtMs,
+            options?.preloadedRoot
+          )
+        : await fetchCloudSnapshot(activeUser.uid, options?.preloadedRoot);
+
     const cachedSurahCount = await db.cachedSurahs.count();
     const localOfflineDownloaded = cachedSurahCount >= 114;
     const todayKey = getTodayDateKey();
@@ -791,37 +1387,14 @@ async function performCloudSync(
         }
       }
 
-      const syncedAt = Date.now();
-      consecutiveSyncFailures = 0;
-      syncSucceeded = true;
-      dirtyHistoryDatesWhileSynced.clear();
-      dirtySettingsListsWhileSynced = false;
-      syncMeta = {
-        lastSyncedUid: activeUser.uid,
-        lastSyncedEmail: activeUser.email,
-        lastSyncedAt: syncedAt,
-        lastCloudUpdatedAtMs: nextCloudUpdatedAtMs,
-        lastAutoCheckAt: syncedAt,
-        autoSyncPausedUntilMs: null,
-        localDirty: localMutationSeq !== mutationSeqAtStart,
-        dirtySettingsLists: false,
-        dirtyHistoryDates: [],
-        authHintSignedIn: true,
-        deletedCustomDuas: {},
-        deletedRoutines: {},
-      };
-      saveSyncMeta(syncMeta);
-      updateState({
-        syncing: false,
-        lastSyncedAt: syncedAt,
-        lastSyncedEmail: activeUser.email,
-        pendingAccountConflict: null,
-        error: null,
+      finalizeDirtyTrackingAfterSync({
+        nextCloudUpdatedAtMs,
+        clearedAll: true,
       });
       return true;
     }
 
-    // Smart-Merge Mode
+    // Smart-Merge Mode (Full or Incremental Delta)
     const [
       localCustomDuas,
       localRoutines,
@@ -843,12 +1416,20 @@ async function performCloudSync(
     const customMerge = mergeCustomDuas(
       localCustomDuas,
       cloud.customDuas,
-      deletedCustomDuasSnapshot
+      deletedCustomDuasSnapshot,
+      {
+        isDeltaCloud: cloud.isDelta,
+        dirtyLocalIds: dirtyCustomDuaIdsSnapshot,
+      }
     );
     const routineMerge = mergeRoutines(
       localRoutines,
       cloud.routines,
-      deletedRoutinesSnapshot
+      deletedRoutinesSnapshot,
+      {
+        isDeltaCloud: cloud.isDelta,
+        dirtyLocalIds: dirtyRoutineIdsSnapshot,
+      }
     );
     const validRoutineIds = new Set(routineMerge.mergedLocal.map((r) => r.id));
 
@@ -865,7 +1446,11 @@ async function performCloudSync(
     const historyMerge = mergeReadingHistory(
       localHistory,
       cloud.readingHistory,
-      { preferLocalForDates: preferDatesSnapshot }
+      {
+        preferLocalForDates: preferDatesSnapshot,
+        isDeltaCloud: cloud.isDelta,
+        dirtyLocalDates: preferDatesSnapshot,
+      }
     );
     const mergedSettings = mergeSettings({
       localSettings,
@@ -931,139 +1516,22 @@ async function performCloudSync(
     const writeOps: QueuedWriteOp[] = [];
 
     for (const d of customMerge.toUploadActive) {
-      writeOps.push({
-        pathSegments: ['userSync', activeUser.uid, 'customDuas', d.id],
-        payload: stripUndefinedDeep({
-          id: d.id,
-          titleBangla: d.titleBangla.slice(0, 300),
-          arabic: d.arabic.slice(0, 25000),
-          translationBangla: d.translationBangla.slice(0, 25000),
-          transliteration: d.transliteration
-            ? d.transliteration.slice(0, 25000)
-            : undefined,
-          repeatCount: Math.max(1, Math.min(10000, Math.floor(d.repeatCount || 1))),
-          reference: d.reference ? d.reference.slice(0, 500) : undefined,
-          createdAt: Math.max(1, Math.floor(d.createdAt || nowMs)),
-          updatedAtMs: Math.max(1, Math.floor(d.updatedAt || nowMs)),
-          updatedAt: serverTimestamp(),
-        }),
-      });
+      writeOps.push(buildCustomDuaWriteOp(activeUser.uid, d, nowMs));
     }
-
     for (const tomb of customMerge.toUploadTombstones) {
-      writeOps.push({
-        pathSegments: ['userSync', activeUser.uid, 'customDuas', tomb.id],
-        payload: {
-          id: tomb.id,
-          deleted: true,
-          updatedAtMs: Math.max(1, Math.floor(tomb.updatedAtMs || nowMs)),
-          updatedAt: serverTimestamp(),
-        },
-      });
+      writeOps.push(buildTombstoneWriteOp(activeUser.uid, 'customDuas', tomb, nowMs));
     }
-
     for (const r of routineMerge.toUploadActive) {
-      writeOps.push({
-        pathSegments: ['userSync', activeUser.uid, 'routines', r.id],
-        payload: stripUndefinedDeep({
-          id: r.id,
-          title: r.title.slice(0, 200),
-          assignedDays: Array.from(
-            new Set(
-              r.assignedDays.filter(
-                (day) => Number.isInteger(day) && day >= 0 && day <= 6
-              )
-            )
-          ).slice(0, 7),
-          surahIds: r.surahIds
-            .filter((s) => Number.isInteger(s) && s >= 1 && s <= 114)
-            .slice(0, 200),
-          items: (r.items ?? []).slice(0, 200),
-          sourceTemplateId: r.sourceTemplateId
-            ? r.sourceTemplateId.slice(0, 120)
-            : undefined,
-          sourceTemplateVersion:
-            typeof r.sourceTemplateVersion === 'number' &&
-            Number.isInteger(r.sourceTemplateVersion) &&
-            r.sourceTemplateVersion >= 1 &&
-            r.sourceTemplateVersion <= 100000
-              ? r.sourceTemplateVersion
-              : undefined,
-          sortOrder:
-            typeof r.sortOrder === 'number' &&
-            Number.isInteger(r.sortOrder) &&
-            r.sortOrder >= 0 &&
-            r.sortOrder <= 100000
-              ? r.sortOrder
-              : undefined,
-          createdAt: Math.max(1, Math.floor(r.createdAt || nowMs)),
-          updatedAtMs: Math.max(
-            1,
-            Math.floor(r.updatedAt ?? r.createdAt ?? nowMs)
-          ),
-          updatedAt: serverTimestamp(),
-        }),
-      });
+      writeOps.push(buildRoutineWriteOp(activeUser.uid, r, nowMs));
     }
-
     for (const tomb of routineMerge.toUploadTombstones) {
-      writeOps.push({
-        pathSegments: ['userSync', activeUser.uid, 'routines', tomb.id],
-        payload: {
-          id: tomb.id,
-          deleted: true,
-          updatedAtMs: Math.max(1, Math.floor(tomb.updatedAtMs || nowMs)),
-          updatedAt: serverTimestamp(),
-        },
-      });
+      writeOps.push(buildTombstoneWriteOp(activeUser.uid, 'routines', tomb, nowMs));
     }
-
     for (const h of historyMerge.toUpload) {
-      const normalized = normalizeHistoryRecord(h.date, h);
-      writeOps.push({
-        pathSegments: ['userSync', activeUser.uid, 'readingHistory', normalized.date],
-        payload: stripUndefinedDeep({
-          date: normalized.date,
-          ayahsCount: Math.max(0, Math.min(1000000, normalized.ayahsCount)),
-          routinesCompleted: normalized.routinesCompleted.slice(0, 200),
-          dhikirCount: Math.max(
-            0,
-            Math.min(10000000, normalized.dhikirCount ?? 0)
-          ),
-          dhikirByDua: limitNumberMap(normalized.dhikirByDua ?? {}, 500),
-          duasCompleted: (normalized.duasCompleted ?? []).slice(0, 500),
-          duaCounts: limitNumberMap(normalized.duaCounts ?? {}, 500),
-          checklistCount:
-            typeof normalized.checklistCount === 'number' &&
-            normalized.checklistCount > 0
-              ? Math.min(10000, Math.floor(normalized.checklistCount))
-              : undefined,
-          readingSeconds: Math.max(
-            0,
-            Math.min(172800, normalized.readingSeconds ?? 0)
-          ),
-          goalMinutesTarget:
-            typeof normalized.goalMinutesTarget === 'number' &&
-            normalized.goalMinutesTarget >= 1 &&
-            normalized.goalMinutesTarget <= 1440
-              ? Math.floor(normalized.goalMinutesTarget)
-              : undefined,
-          qazaCompletedCount:
-            typeof normalized.qazaCompletedCount === 'number' &&
-            normalized.qazaCompletedCount > 0
-              ? Math.min(1000, Math.floor(normalized.qazaCompletedCount))
-              : undefined,
-          qazaByWaqt:
-            normalized.qazaByWaqt && Object.keys(normalized.qazaByWaqt).length > 0
-              ? normalized.qazaByWaqt
-              : undefined,
-          updatedAtMs: nowMs,
-          updatedAt: serverTimestamp(),
-        }),
-      });
+      writeOps.push(buildHistoryWriteOp(activeUser.uid, h, nowMs));
     }
 
-    // 2. Write root `/userSync/{uid}` + subcollection deltas only when needed
+    // 2. Write subcollection deltas BEFORE root `/userSync/{uid}` timestamp bump
     const shouldWriteToCloud =
       !options?.skipWriteIfClean ||
       hadLocalDirtyAtStart ||
@@ -1081,13 +1549,13 @@ async function performCloudSync(
         qaza: mergedQaza ? toCloudQazaPayload(mergedQaza) : undefined,
         updatedAt: serverTimestamp(),
       });
+      syncStage = 'batch-write';
+      await commitBatchedWrites(writeOps);
       syncStage = 'root-write';
       await withSyncTimeout(
         setDoc(doc(firestore, 'userSync', activeUser.uid), rootPayload),
         'root-setDoc'
       );
-      syncStage = 'batch-write';
-      await commitBatchedWrites(writeOps);
       syncStage = 'root-verify';
       try {
         const freshRoot = await fetchCloudRootDoc(activeUser.uid);
@@ -1097,56 +1565,9 @@ async function performCloudSync(
       }
     }
 
-    for (const d of preferDatesSnapshot) {
-      dirtyHistoryDatesWhileSynced.delete(d);
-    }
-    if (preferListsSnapshot) {
-      dirtySettingsListsWhileSynced = false;
-    }
-
-    const remainingDeletedCustomDuas: Record<string, number> = {};
-    for (const [id, ts] of Object.entries(syncMeta.deletedCustomDuas)) {
-      if (!(id in deletedCustomDuasSnapshot) || ts > deletedCustomDuasSnapshot[id]) {
-        remainingDeletedCustomDuas[id] = ts;
-      }
-    }
-    const remainingDeletedRoutines: Record<string, number> = {};
-    for (const [id, ts] of Object.entries(syncMeta.deletedRoutines)) {
-      if (!(id in deletedRoutinesSnapshot) || ts > deletedRoutinesSnapshot[id]) {
-        remainingDeletedRoutines[id] = ts;
-      }
-    }
-
-    const hasMidSyncMutations =
-      localMutationSeq !== mutationSeqAtStart ||
-      Object.keys(remainingDeletedCustomDuas).length > 0 ||
-      Object.keys(remainingDeletedRoutines).length > 0;
-
-    const syncedAt = Date.now();
-    consecutiveSyncFailures = 0;
-    syncSucceeded = true;
-    syncMeta = {
-      lastSyncedUid: activeUser.uid,
-      lastSyncedEmail: activeUser.email,
-      lastSyncedAt: syncedAt,
-      lastCloudUpdatedAtMs: nextCloudUpdatedAtMs,
-      lastAutoCheckAt: syncedAt,
-      autoSyncPausedUntilMs: null,
-      localDirty: hasMidSyncMutations,
-      dirtySettingsLists: dirtySettingsListsWhileSynced,
-      dirtyHistoryDates: Array.from(dirtyHistoryDatesWhileSynced).slice(0, 400),
-      authHintSignedIn: true,
-      deletedCustomDuas: remainingDeletedCustomDuas,
-      deletedRoutines: remainingDeletedRoutines,
-    };
-    saveSyncMeta(syncMeta);
-
-    updateState({
-      syncing: false,
-      lastSyncedAt: syncedAt,
-      lastSyncedEmail: activeUser.email,
-      pendingAccountConflict: null,
-      error: null,
+    finalizeDirtyTrackingAfterSync({
+      nextCloudUpdatedAtMs,
+      clearedAll: false,
     });
     return true;
   } catch (err) {
@@ -1282,17 +1703,28 @@ export async function ensureCloudAuthReady(): Promise<void> {
       authUnsubscribe = authModule.onAuthStateChanged(auth, (fbUser) => {
         if (!fbUser) {
           dirtyHistoryDatesWhileSynced.clear();
+          dirtyCustomDuaIdsWhileSynced.clear();
+          dirtyRoutineIdsWhileSynced.clear();
           dirtySettingsListsWhileSynced = false;
+          dirtyRootWhileSynced = false;
           if (
             syncMeta.authHintSignedIn ||
             syncMeta.dirtySettingsLists ||
-            syncMeta.dirtyHistoryDates.length > 0
+            syncMeta.dirtyRoot ||
+            syncMeta.dirtyHistoryDates.length > 0 ||
+            syncMeta.dirtyCustomDuaIds.length > 0 ||
+            syncMeta.dirtyRoutineIds.length > 0 ||
+            syncMeta.dirtyTrackingVersion !== 1
           ) {
             syncMeta = {
               ...syncMeta,
               authHintSignedIn: false,
+              dirtyTrackingVersion: 1,
+              dirtyRoot: false,
               dirtySettingsLists: false,
               dirtyHistoryDates: [],
+              dirtyCustomDuaIds: [],
+              dirtyRoutineIds: [],
             };
             saveSyncMeta(syncMeta);
           }
@@ -1398,18 +1830,29 @@ export async function signOutCloudSync(): Promise<void> {
   clearDirtyFlushTimer();
   consecutiveSyncFailures = 0;
   dirtyHistoryDatesWhileSynced.clear();
+  dirtyCustomDuaIdsWhileSynced.clear();
+  dirtyRoutineIdsWhileSynced.clear();
   dirtySettingsListsWhileSynced = false;
+  dirtyRootWhileSynced = false;
   if (
     syncMeta.authHintSignedIn ||
     syncMeta.dirtySettingsLists ||
+    syncMeta.dirtyRoot ||
     syncMeta.dirtyHistoryDates.length > 0 ||
+    syncMeta.dirtyCustomDuaIds.length > 0 ||
+    syncMeta.dirtyRoutineIds.length > 0 ||
+    syncMeta.dirtyTrackingVersion !== 1 ||
     syncMeta.autoSyncPausedUntilMs !== null
   ) {
     syncMeta = {
       ...syncMeta,
       authHintSignedIn: false,
+      dirtyTrackingVersion: 1,
+      dirtyRoot: false,
       dirtySettingsLists: false,
       dirtyHistoryDates: [],
+      dirtyCustomDuaIds: [],
+      dirtyRoutineIds: [],
       autoSyncPausedUntilMs: null,
     };
     saveSyncMeta(syncMeta);
@@ -1537,15 +1980,23 @@ async function resolveSyncDecisionForActiveUser(): Promise<
 }
 
 export async function triggerManualCloudSync(): Promise<boolean> {
-  const mode = await resolveSyncDecisionForActiveUser();
-  if (!mode) return false;
-  return performCloudSync(mode);
+  const locked = await runWithCrossTabSyncLock(
+    async () => {
+      reloadSyncMetaFromStorage();
+      const mode = await resolveSyncDecisionForActiveUser();
+      if (!mode) return false;
+      // Explicit manual sync always runs full reconciliation so users can repair/verify everything
+      return performCloudSync(mode, { strategy: 'full-merge' });
+    },
+    { waitIfBusy: true }
+  );
+  return locked.value === true;
 }
 
 /**
- * Non-realtime lifecycle auto-sync with cooldown + 1-read Firestore root timestamp gate.
- * Costs 0 reads while on cooldown, 1 read + 0 writes when both cloud & local are unchanged,
- * and skips writing back on pure-pull merges when local had zero changes.
+ * Non-realtime lifecycle auto-sync with cross-tab lock, cooldown, 1-read root gate,
+ * push-only fast path (0 subcollection reads when cloud is unchanged), and
+ * incremental delta pull (`updatedAt > cursor`) when another device updated cloud.
  */
 export async function triggerAutoCloudSync(
   reason: AutoSyncReason
@@ -1561,118 +2012,139 @@ export async function triggerAutoCloudSync(
     return false;
   }
 
-  const nowMs = Date.now();
-  if (isAutoSyncPaused(nowMs)) {
-    if (import.meta.env.DEV) {
-      console.info(`[AutoCloudSync] skip (${reason}): failure backoff active`);
-    }
-    return false;
-  }
-
-  const hasLocalDirty = hasPendingLocalChanges();
-  const isSameSyncedUser = syncMeta.lastSyncedUid === activeUser.uid;
-
-  // For the same synced user, enforce lifecycle cooldowns; for a newly signed-in user
-  // who has never synced on this device, allow immediate startup sync.
-  if (
-    isSameSyncedUser &&
-    !shouldRunAutoSyncCheck({
-      reason,
-      nowMs,
-      lastCheckAtMs: syncMeta.lastAutoCheckAt ?? syncMeta.lastSyncedAt,
-      hasLocalDirty,
-    })
-  ) {
-    if (import.meta.env.DEV) {
-      console.info(`[AutoCloudSync] skip (${reason}): cooldown active`);
-    }
-    return false;
-  }
-
-  autoCheckInFlight = true;
-  let mode: 'merge' | 'replace-from-cloud' | null = null;
-  let preloadedRoot: CloudRootFetchResult | undefined;
-
-  try {
-    mode = await resolveSyncDecisionForActiveUser();
-    if (!mode) return false;
-
-    if (mode === 'merge' && isSameSyncedUser) {
-      // 1-read timestamp gate: read ONLY `/userSync/{uid}` root doc first
-      try {
-        preloadedRoot = await fetchCloudRootDoc(activeUser.uid);
-      } catch (rootErr) {
-        const code = getFirebaseErrorCode(rootErr);
-        if (code === 'permission-denied' || code === 'unauthenticated') {
-          const refreshed = await refreshAuthTokenSilently();
-          if (refreshed) {
-            preloadedRoot = await fetchCloudRootDoc(activeUser.uid);
-          } else {
-            throw rootErr;
-          }
-        } else {
-          throw rootErr;
-        }
+  const locked = await runWithCrossTabSyncLock(
+    async () => {
+      // Pick up any sync completed moments ago by another open tab
+      reloadSyncMetaFromStorage();
+      const currentUser = state.user;
+      if (!currentUser || state.pendingAccountConflict) {
+        return false;
       }
 
-      if (
-        shouldSkipFullSyncFromRootGate({
-          cloudRootExists: preloadedRoot.rootDoc !== null,
-          cloudUpdatedAtMs: preloadedRoot.rootUpdatedAtMs,
-          lastCloudUpdatedAtMs: syncMeta.lastCloudUpdatedAtMs,
-          hasLocalDirty: hasPendingLocalChanges(),
-          isSameSyncedUser: true,
-        })
-      ) {
-        const verifiedAt = Date.now();
-        consecutiveSyncFailures = 0;
-        syncMeta = {
-          ...syncMeta,
-          lastAutoCheckAt: verifiedAt,
-          lastSyncedAt: verifiedAt,
-          autoSyncPausedUntilMs: null,
-        };
-        saveSyncMeta(syncMeta);
-        updateState({
-          lastSyncedAt: verifiedAt,
-          error: null,
-        });
+      const nowMs = Date.now();
+      if (isAutoSyncPaused(nowMs)) {
         if (import.meta.env.DEV) {
-          console.info(
-            `[AutoCloudSync] skip (${reason}): 1-read gate up-to-date (cloud=${preloadedRoot.rootUpdatedAtMs})`
-          );
+          console.info(`[AutoCloudSync] skip (${reason}): failure backoff active`);
         }
         return false;
       }
-    }
-  } catch (err) {
-    const code = getFirebaseErrorCode(err);
-    recordAutoSyncFailure(code);
-    if (import.meta.env.DEV) {
-      console.error('[AutoCloudSyncGate]', err);
-    }
-    return false;
-  } finally {
-    autoCheckInFlight = false;
-  }
 
-  clearDirtyFlushTimer();
-  if (import.meta.env.DEV) {
-    console.info(
-      `[AutoCloudSync] running (${reason}, mode=${mode}, dirty=${hasPendingLocalChanges()})`
-    );
+      const hasLocalDirty = hasPendingLocalChanges();
+      const isSameSyncedUser = syncMeta.lastSyncedUid === currentUser.uid;
+
+      // For the same synced user, enforce lifecycle cooldowns; for a newly signed-in user
+      // who has never synced on this device, allow immediate startup sync.
+      if (
+        isSameSyncedUser &&
+        !shouldRunAutoSyncCheck({
+          reason,
+          nowMs,
+          lastCheckAtMs: syncMeta.lastAutoCheckAt ?? syncMeta.lastSyncedAt,
+          hasLocalDirty,
+        })
+      ) {
+        if (import.meta.env.DEV) {
+          console.info(`[AutoCloudSync] skip (${reason}): cooldown active`);
+        }
+        return false;
+      }
+
+      autoCheckInFlight = true;
+      let mode: 'merge' | 'replace-from-cloud' | null = null;
+      let preloadedRoot: CloudRootFetchResult | undefined;
+      let strategy: SyncStrategy = 'full-merge';
+
+      try {
+        mode = await resolveSyncDecisionForActiveUser();
+        if (!mode) return false;
+
+        if (mode === 'merge' && isSameSyncedUser) {
+          // 1-read timestamp gate: read ONLY `/userSync/{uid}` root doc first
+          try {
+            preloadedRoot = await fetchCloudRootDoc(currentUser.uid);
+          } catch (rootErr) {
+            const code = getFirebaseErrorCode(rootErr);
+            if (code === 'permission-denied' || code === 'unauthenticated') {
+              const refreshed = await refreshAuthTokenSilently();
+              if (refreshed) {
+                preloadedRoot = await fetchCloudRootDoc(currentUser.uid);
+              } else {
+                throw rootErr;
+              }
+            } else {
+              throw rootErr;
+            }
+          }
+
+          strategy = selectSyncStrategy({
+            cloudRootExists: preloadedRoot.rootDoc !== null,
+            cloudUpdatedAtMs: preloadedRoot.rootUpdatedAtMs,
+            lastCloudUpdatedAtMs: syncMeta.lastCloudUpdatedAtMs,
+            hasLocalDirty: hasPendingLocalChanges(),
+            isSameSyncedUser: true,
+            dirtyTrackingComplete: isDirtyTrackingComplete(),
+          });
+
+          if (strategy === 'skip') {
+            const verifiedAt = Date.now();
+            consecutiveSyncFailures = 0;
+            syncMeta = {
+              ...syncMeta,
+              lastAutoCheckAt: verifiedAt,
+              lastSyncedAt: verifiedAt,
+              autoSyncPausedUntilMs: null,
+            };
+            saveSyncMeta(syncMeta);
+            updateState({
+              lastSyncedAt: verifiedAt,
+              error: null,
+            });
+            if (import.meta.env.DEV) {
+              console.info(
+                `[AutoCloudSync] skip (${reason}): 1-read gate up-to-date (cloud=${preloadedRoot.rootUpdatedAtMs})`
+              );
+            }
+            return false;
+          }
+        }
+      } catch (err) {
+        const code = getFirebaseErrorCode(err);
+        recordAutoSyncFailure(code);
+        if (import.meta.env.DEV) {
+          console.error('[AutoCloudSyncGate]', err);
+        }
+        return false;
+      } finally {
+        autoCheckInFlight = false;
+      }
+
+      clearDirtyFlushTimer();
+      if (import.meta.env.DEV) {
+        console.info(
+          `[AutoCloudSync] running (${reason}, mode=${mode}, strategy=${strategy}, dirty=${hasPendingLocalChanges()})`
+        );
+      }
+      return performCloudSync(mode, {
+        silent: true,
+        preloadedRoot,
+        skipWriteIfClean: true,
+        strategy,
+      });
+    },
+    { waitIfBusy: false }
+  );
+
+  if (!locked.acquired && import.meta.env.DEV) {
+    console.info(`[AutoCloudSync] skip (${reason}): another tab holds sync lock`);
   }
-  return performCloudSync(mode, {
-    silent: true,
-    preloadedRoot,
-    skipWriteIfClean: true,
-  });
+  return locked.value === true;
 }
 
 /**
  * Starts non-realtime lifecycle auto-sync:
  * - Pull/merge on app startup, tab visibility resume (with cooldown), and network reconnect
- * - Debounced push (15s after last edit) + background flush when leaving the tab/app
+ * - Debounced push (60s after last edit) + background flush when leaving the tab/app
+ * - Cross-tab Web Locks + storage sync so multiple open tabs never race or duplicate reads
  */
 export function initAutoCloudSync(): () => void {
   ensurePersonalMutationObserver();
@@ -1712,14 +2184,27 @@ export function initAutoCloudSync(): () => void {
     }
   };
 
+  const handleStorage = (e: StorageEvent) => {
+    if (e.key !== SYNC_META_STORAGE_KEY || syncInFlight || autoCheckInFlight) {
+      return;
+    }
+    reloadSyncMetaFromStorage();
+    updateState({
+      lastSyncedAt: syncMeta.lastSyncedAt,
+      lastSyncedEmail: syncMeta.lastSyncedEmail,
+    });
+  };
+
   document.addEventListener('visibilitychange', handleVisibility);
   window.addEventListener('online', handleOnline);
+  window.addEventListener('storage', handleStorage);
 
   return () => {
     autoSyncEnabled = false;
     clearDirtyFlushTimer();
     document.removeEventListener('visibilitychange', handleVisibility);
     window.removeEventListener('online', handleOnline);
+    window.removeEventListener('storage', handleStorage);
   };
 }
 
@@ -1734,15 +2219,22 @@ export async function resolveAccountConflict(
   }
 
   updateState({ pendingAccountConflict: null });
-  if (choice === 'replace') {
-    return performCloudSync('replace-from-cloud');
-  }
-  // Reset previous account's deletion tombstones before merging local records into the new account
-  syncMeta = {
-    ...syncMeta,
-    deletedCustomDuas: {},
-    deletedRoutines: {},
-  };
-  saveSyncMeta(syncMeta);
-  return performCloudSync('merge');
+  const locked = await runWithCrossTabSyncLock(
+    async () => {
+      reloadSyncMetaFromStorage();
+      if (choice === 'replace') {
+        return performCloudSync('replace-from-cloud');
+      }
+      // Reset previous account's deletion tombstones before merging local records into the new account
+      syncMeta = {
+        ...syncMeta,
+        deletedCustomDuas: {},
+        deletedRoutines: {},
+      };
+      saveSyncMeta(syncMeta);
+      return performCloudSync('merge', { strategy: 'full-merge' });
+    },
+    { waitIfBusy: true }
+  );
+  return locked.value === true;
 }

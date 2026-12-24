@@ -301,60 +301,55 @@ export function NamazGuideView({
           ) : undefined
         }
         subRow={
-          <div className="max-w-2xl mx-auto">
-            <div className="px-5">
-              <UnderlineTabs
-                tabs={GUIDE_TABS}
-                value={activeTab}
-                onChange={handleSelectTab}
-                ariaLabel="নামাজ গাইড বিভাগ"
-              />
-            </div>
+          <div>
+            <UnderlineTabs
+              tabs={GUIDE_TABS}
+              value={activeTab}
+              onChange={handleSelectTab}
+              ariaLabel="নামাজ গাইড বিভাগ"
+            />
 
             {activeTab === 'steps' && (
-              <>
-                <ProgressBar value={progressPercent} />
-                <nav
-                  aria-label="নামাজের ধাপসমূহ"
-                  className="flex items-center gap-1.5 overflow-x-auto no-scrollbar px-5 py-2.5"
-                >
-                  {NAMAZ_GUIDE_STEPS.map((step, idx) => {
-                    const selected = idx === stepIndex;
-                    return (
-                      <span
-                        key={step.id}
-                        ref={(el) => {
-                          chipRefs.current[step.id] = el;
-                        }}
-                        className="shrink-0"
+              <nav
+                aria-label="নামাজের ধাপসমূহ"
+                className="flex items-center gap-1.5 overflow-x-auto no-scrollbar -mx-5 px-5 pt-3"
+              >
+                {NAMAZ_GUIDE_STEPS.map((step, idx) => {
+                  const selected = idx === stepIndex;
+                  return (
+                    <span
+                      key={step.id}
+                      ref={(el) => {
+                        chipRefs.current[step.id] = el;
+                      }}
+                      className="shrink-0"
+                    >
+                      <Chip
+                        selected={selected}
+                        size="sm"
+                        surface="surface"
+                        onClick={() => selectStep(idx)}
+                        className={
+                          !selected && step.isOptional ? 'opacity-80' : ''
+                        }
                       >
-                        <Chip
-                          selected={selected}
-                          size="sm"
-                          surface="surface"
-                          onClick={() => selectStep(idx)}
-                          className={
-                            !selected && step.isOptional ? 'opacity-80' : ''
-                          }
-                        >
-                          <span className="tabular-nums">
-                            {toBanglaDigits(step.order)}.
+                        <span className="tabular-nums">
+                          {toBanglaDigits(step.order)}.
+                        </span>
+                        <span>{step.shortTitleBn}</span>
+                        {step.isOptional && !selected && (
+                          <span
+                            className="text-[10px] opacity-75"
+                            aria-hidden="true"
+                          >
+                            • ঐচ্ছিক
                           </span>
-                          <span>{step.shortTitleBn}</span>
-                          {step.isOptional && !selected && (
-                            <span
-                              className="text-[10px] opacity-75"
-                              aria-hidden="true"
-                            >
-                              • ঐচ্ছিক
-                            </span>
-                          )}
-                        </Chip>
-                      </span>
-                    );
-                  })}
-                </nav>
-              </>
+                        )}
+                      </Chip>
+                    </span>
+                  );
+                })}
+              </nav>
             )}
           </div>
         }
@@ -697,10 +692,8 @@ export function NamazGuideView({
       </main>
 
       {/* Fixed Bottom Step-by-Step Navigation Bar */}
-      <footer
-        className="fixed bottom-0 inset-x-0 z-20 sukoon-glass-bar safe-bottom border-t"
-        style={{ borderColor: 'var(--border-subtle)' }}
-      >
+      <footer className="fixed bottom-0 inset-x-0 z-20 sukoon-glass-bar safe-bottom">
+        <ProgressBar value={progressPercent} className="rounded-none" />
         <div className="max-w-2xl mx-auto px-5 py-3 flex items-center justify-between gap-2.5">
           <Button
             variant="subtle"

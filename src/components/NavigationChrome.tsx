@@ -268,6 +268,7 @@ interface UnderlineTabsProps<T extends string> {
   ariaLabel: string;
   accentColor?: string;
   rightAction?: ReactNode;
+  bordered?: boolean;
 }
 
 /**
@@ -282,20 +283,22 @@ export function UnderlineTabs<T extends string>({
   ariaLabel,
   accentColor = 'var(--accent)',
   rightAction,
+  bordered = true,
 }: UnderlineTabsProps<T>) {
   const isDense = tabs.length >= 4;
+  const showOwnBorder = bordered && !rightAction;
   const tabList = (
     <div
       className={
         isDense
-          ? `flex items-center justify-between overflow-x-auto no-scrollbar ${rightAction ? 'flex-1 min-w-0' : 'border-b'}`
-          : `grid ${rightAction ? 'flex-1 min-w-0' : 'border-b'}`
+          ? `flex items-center justify-between overflow-x-auto no-scrollbar ${rightAction ? 'flex-1 min-w-0' : showOwnBorder ? 'border-b' : ''}`
+          : `grid ${rightAction ? 'flex-1 min-w-0' : showOwnBorder ? 'border-b' : ''}`
       }
       style={{
         ...(isDense
           ? {}
           : { gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }),
-        ...(rightAction ? {} : { borderColor: 'var(--border-subtle)' }),
+        ...(showOwnBorder ? { borderColor: 'var(--border-subtle)' } : {}),
       }}
       role="tablist"
       aria-label={ariaLabel}
@@ -342,8 +345,8 @@ export function UnderlineTabs<T extends string>({
 
   return (
     <div
-      className="flex items-center gap-1 border-b"
-      style={{ borderColor: 'var(--border-subtle)' }}
+      className={`flex items-center gap-1 ${bordered ? 'border-b' : ''}`}
+      style={bordered ? { borderColor: 'var(--border-subtle)' } : undefined}
     >
       {tabList}
       <div className="shrink-0 pl-1">{rightAction}</div>
@@ -417,6 +420,7 @@ interface TopBarProps {
   subtitle?: string;
   rightActions?: ReactNode;
   subRow?: ReactNode;
+  subRowPadding?: 'default' | 'none';
 }
 
 /**
@@ -433,6 +437,7 @@ export function TopBar({
   subtitle,
   rightActions,
   subRow,
+  subRowPadding = 'default',
 }: TopBarProps) {
   const positionClass =
     mode === 'fixed'
@@ -474,7 +479,13 @@ export function TopBar({
         )}
       </div>
       {subRow && (
-        <div className="max-w-2xl mx-auto px-5 pb-2.5">{subRow}</div>
+        <div
+          className={`max-w-2xl mx-auto px-5 ${
+            subRowPadding === 'none' ? '' : 'pb-2.5'
+          }`}
+        >
+          {subRow}
+        </div>
       )}
     </header>
   );

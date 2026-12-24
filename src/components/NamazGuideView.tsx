@@ -300,6 +300,7 @@ export function NamazGuideView({
             </TopBarIconButton>
           ) : undefined
         }
+        subRowPadding="none"
         subRow={
           <div>
             <UnderlineTabs
@@ -307,12 +308,13 @@ export function NamazGuideView({
               value={activeTab}
               onChange={handleSelectTab}
               ariaLabel="নামাজ গাইড বিভাগ"
+              bordered={false}
             />
 
             {activeTab === 'steps' && (
               <nav
                 aria-label="নামাজের ধাপসমূহ"
-                className="flex items-center gap-1.5 overflow-x-auto no-scrollbar -mx-5 px-5 pt-3"
+                className="flex items-center gap-1.5 overflow-x-auto no-scrollbar -mx-5 px-5 pt-2.5 pb-2.5"
               >
                 {NAMAZ_GUIDE_STEPS.map((step, idx) => {
                   const selected = idx === stepIndex;

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, useSyncExternalStore } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   CheckCircle2,
@@ -37,6 +37,12 @@ import {
   startOfflineSync,
   useOfflineSync,
 } from '../services/offlineSyncStore';
+import {
+  applyPwaUpdate,
+  checkForPwaUpdate,
+  getPwaUpdateSnapshot,
+  subscribePwaUpdate,
+} from '../services/pwaUpdate';
 import {
   countCompleteCachedSurahs,
   countOutdatedCachedSurahs,
@@ -86,6 +92,10 @@ export function SettingsView({
   const cachedCount = useLiveQuery(() => countCompleteCachedSurahs(), []) ?? 0;
   const outdatedCount = useLiveQuery(() => countOutdatedCachedSurahs(), []) ?? 0;
   const { canInstall, isInstalled, promptInstall } = usePwaInstall();
+  const pwaUpdate = useSyncExternalStore(
+    subscribePwaUpdate,
+    getPwaUpdateSnapshot
+  );
   const { downloading, progress: downloadProgress } = useOfflineSync();
   const cmsSync = useCmsSyncStatus();
 
@@ -742,6 +752,71 @@ export function SettingsView({
               ইনস্টল
             </Button>
           )}
+        </section>
+
+        {/* Manual PWA Update Check */}
+        <section
+          className="pt-6 border-t flex items-center justify-between gap-4"
+          style={{ borderColor: 'var(--border-subtle)' }}
+        >
+          <div className="flex items-start gap-3 min-w-0">
+            <span
+              className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 mt-0.5"
+              style={{
+                backgroundColor: 'var(--accent-soft)',
+                color: 'var(--accent)',
+              }}
+            >
+              <RefreshCw
+                className={`w-4 h-4 ${
+                  pwaUpdate.checking || pwaUpdate.updating ? 'animate-spin' : ''
+                }`}
+              />
+            </span>
+            <div>
+              <h3 className="text-[15px] sm:text-sm font-medium leading-snug">
+                অ্যাপ আপডেট
+              </h3>
+              <p
+                className="text-[13px] sm:text-xs mt-0.5 leading-relaxed"
+                style={{ color: 'var(--text-muted)' }}
+              >
+                {pwaUpdate.needRefresh
+                  ? 'নতুন সংস্করণ প্রস্তুত আছে — ট্যাপ করলেই আপডেট হবে।'
+                  : 'নতুন সংস্করণ এলে এখানে ট্যাপ করেই আপডেট করে নিন।'}
+              </p>
+            </div>
+          </div>
+
+          <Button
+            variant={pwaUpdate.needRefresh ? 'primary' : 'soft'}
+            shape="pill"
+            className="shrink-0"
+            disabled={pwaUpdate.checking || pwaUpdate.updating}
+            onClick={async () => {
+              if (pwaUpdate.needRefresh) {
+                await applyPwaUpdate();
+                return;
+              }
+              const result = await checkForPwaUpdate({ force: true });
+              if (result === 'update-found') {
+                toast.success('নতুন আপডেট পাওয়া গেছে, আপডেট হচ্ছে...');
+                await applyPwaUpdate();
+              } else if (result === 'offline') {
+                toast.info('ইন্টারনেট সংযোগ নেই। অনলাইনে এসে আবার চেষ্টা করুন।');
+              } else if (result === 'unsupported') {
+                toast.info('এই ব্রাউজারে অফলাইন সার্ভিস ওয়ার্কার সক্রিয় নয়।');
+              } else {
+                toast.info('আপনি সর্বশেষ সংস্করণ ব্যবহার করছেন।');
+              }
+            }}
+          >
+            {pwaUpdate.updating
+              ? 'আপডেট হচ্ছে...'
+              : pwaUpdate.checking
+                ? 'যাচাই হচ্ছে...'
+                : 'আপডেট করুন'}
+          </Button>
         </section>
       </main>
 

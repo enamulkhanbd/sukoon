@@ -6,9 +6,11 @@ import {
   Check,
   ChevronRight,
   Clock,
+  Compass,
   Copy,
   Info,
   Layers,
+  MoonStar,
   Scale,
   Sparkles,
   Users,
@@ -39,6 +41,20 @@ import {
   IconButton,
   ListRow,
 } from './ui';
+
+const CATEGORY_VISUALS: Record<
+  NamazPrayerCategory,
+  {
+    indexBn: string;
+    tone: 'accent' | 'gold';
+    icon: typeof Users;
+  }
+> = {
+  obligatory: { indexBn: '০১', tone: 'accent', icon: Users },
+  'sunnah-nafl': { indexBn: '০২', tone: 'gold', icon: MoonStar },
+  'special-occasion': { indexBn: '০৩', tone: 'accent', icon: Compass },
+  'practical-fiqh': { indexBn: '০৪', tone: 'gold', icon: Scale },
+};
 
 interface NamazPrayersTabProps {
   selectedPrayerId?: NamazSpecialPrayerId;
@@ -531,112 +547,167 @@ export function NamazPrayersTab({
 
       {/* Collapsible 5-Waqt Daily Rakat & Time Summary Chart */}
       {categoryFilter === 'all' && (
-        <Accordion
-          title="দৈনন্দিন ৫ ওয়াক্ত নামাজের রাকাত ও ওয়াক্ত"
-          subtitle="ফজর থেকে এশা — ফরজ ১৭, সুন্নাত-এ-মুআক্কাদা ১২ ও বিতর ৩ রাকাত"
-          badge={
-            <Badge variant="accent" size="sm">
-              ৫ ওয়াক্ত
-            </Badge>
-          }
-          open={waqtChartOpen}
-          onToggle={() => setWaqtChartOpen((prev) => !prev)}
-          variant="editorial"
+        <div
+          className="rounded-2xl px-4"
+          style={{ backgroundColor: 'var(--bg-surface)' }}
         >
-          <div className="pt-1 pb-2">
-            {DAILY_FIVE_WAQT_SUMMARY.map((row, idx) => (
-              <div
-                key={row.id}
-                className={`py-3 flex items-start justify-between gap-3 ${
-                  idx > 0 ? 'sukoon-divider-soft-top' : ''
-                }`}
-              >
-                <div className="min-w-0 flex-1 space-y-0.5">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-[15px] font-semibold">
-                      {row.waqtBn}
-                    </span>
-                    <Badge variant="surface" size="sm">
-                      ফরজ {toBanglaDigits(row.farzRakat)}
-                    </Badge>
-                  </div>
-                  <p className="text-xs leading-relaxed">
-                    {row.breakdownBn}
-                  </p>
-                  <p
-                    className="text-[11px] leading-relaxed"
-                    style={{ color: 'var(--text-muted)' }}
-                  >
-                    ওয়াক্ত: {row.timeWindowBn}
-                  </p>
-                </div>
-                <span
-                  className="text-xs font-semibold tabular-nums shrink-0 pt-0.5"
-                  style={{ color: 'var(--accent)' }}
+          <Accordion
+            icon={<Clock className="w-4 h-4" />}
+            title="দৈনন্দিন ৫ ওয়াক্ত নামাজের রাকাত ও ওয়াক্ত"
+            subtitle="ফজর থেকে এশা — ফরজ ১৭, সুন্নাত-এ-মুআক্কাদা ১২ ও বিতর ৩ রাকাত"
+            badge={
+              <Badge variant="accent" size="sm">
+                ৫ ওয়াক্ত
+              </Badge>
+            }
+            open={waqtChartOpen}
+            onToggle={() => setWaqtChartOpen((prev) => !prev)}
+            variant="editorial"
+          >
+            <div className="pt-1 pb-3">
+              {DAILY_FIVE_WAQT_SUMMARY.map((row, idx) => (
+                <div
+                  key={row.id}
+                  className={`py-3 flex items-start justify-between gap-3 ${
+                    idx > 0 ? 'sukoon-divider-soft-top' : ''
+                  }`}
                 >
-                  মোট {toBanglaDigits(row.totalRakat)}
-                </span>
-              </div>
-            ))}
-          </div>
-        </Accordion>
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-[15px] font-semibold">
+                        {row.waqtBn}
+                      </span>
+                      <Badge variant="surface" size="sm">
+                        ফরজ {toBanglaDigits(row.farzRakat)}
+                      </Badge>
+                    </div>
+                    <p className="text-xs leading-relaxed">
+                      {row.breakdownBn}
+                    </p>
+                    <p
+                      className="text-[11px] leading-relaxed"
+                      style={{ color: 'var(--text-muted)' }}
+                    >
+                      ওয়াক্ত: {row.timeWindowBn}
+                    </p>
+                  </div>
+                  <span
+                    className="text-xs font-semibold tabular-nums shrink-0 pt-0.5"
+                    style={{ color: 'var(--accent)' }}
+                  >
+                    মোট {toBanglaDigits(row.totalRakat)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </Accordion>
+        </div>
       )}
 
       {/* Categorized Open-Editorial Prayer Directory */}
-      <div className="space-y-6">
-        {visibleCategories.map((cat, catIdx) => (
-          <section key={cat.id} className="space-y-2">
-            {(catIdx > 0 || categoryFilter === 'all') && (
-              <Divider variant="section" />
-            )}
-            <div className="pt-2 space-y-0.5">
-              <h2 className="text-base font-semibold leading-snug">
-                {cat.titleBn}
-              </h2>
-              <p
-                className="text-xs leading-relaxed"
-                style={{ color: 'var(--text-secondary)' }}
-              >
-                {cat.subtitleBn}
-              </p>
-            </div>
+      <div className="space-y-9 pt-1">
+        {visibleCategories.map((cat) => {
+          const visual = CATEGORY_VISUALS[cat.id];
+          const GroupIcon = visual.icon;
+          const toneColor =
+            visual.tone === 'gold' ? 'var(--gold)' : 'var(--accent)';
+          const toneSoft =
+            visual.tone === 'gold' ? 'var(--gold-soft)' : 'var(--accent-soft)';
 
-            <div>
-              {cat.prayers.map((prayer, idx) => (
-                <ListRow
-                  key={prayer.id}
-                  divided={idx > 0}
-                  title={
-                    <span className="flex items-center gap-1.5 flex-wrap">
-                      <span>{prayer.titleBn}</span>
-                      <Badge variant={prayer.rulingTone} size="sm">
-                        {prayer.rulingBadgeBn}
-                      </Badge>
+          return (
+            <section key={cat.id} className="space-y-1.5">
+              {/* Distinct Tonal Group Header Band (no heavy card border) */}
+              <div
+                className="rounded-2xl px-4 py-3.5 flex items-start gap-3"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderLeft: `3px solid ${toneColor}`,
+                }}
+              >
+                <span
+                  className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 mt-0.5"
+                  style={{
+                    backgroundColor: toneSoft,
+                    color: toneColor,
+                  }}
+                  aria-hidden="true"
+                >
+                  <GroupIcon className="w-4 h-4" />
+                </span>
+
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className="text-[11px] font-semibold tracking-wide"
+                      style={{ color: toneColor }}
+                    >
+                      বিভাগ {visual.indexBn}
                     </span>
-                  }
-                  subtitle={
-                    <span className="block space-y-0.5">
-                      <span className="block">{prayer.subtitleBn}</span>
+                    <Badge variant={visual.tone} size="sm">
+                      {toBanglaDigits(cat.prayers.length)}টি
+                    </Badge>
+                  </div>
+                  <h2 className="text-[17px] font-bold leading-snug">
+                    {cat.titleBn}
+                  </h2>
+                  <p
+                    className="text-xs leading-relaxed"
+                    style={{ color: 'var(--text-secondary)' }}
+                  >
+                    {cat.subtitleBn}
+                  </p>
+                </div>
+              </div>
+
+              {/* Per-Group Numbered Editorial Rows */}
+              <div className="px-0.5">
+                {cat.prayers.map((prayer, idx) => (
+                  <ListRow
+                    key={prayer.id}
+                    divided={idx > 0}
+                    leading={
                       <span
-                        className="block text-[11px] font-medium"
-                        style={{ color: 'var(--text-muted)' }}
+                        className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold tabular-nums shrink-0"
+                        style={{
+                          backgroundColor: toneSoft,
+                          color: toneColor,
+                        }}
                       >
-                        {prayer.rakatBn}
+                        {toBanglaDigits(idx + 1)}
                       </span>
-                    </span>
-                  }
-                  trailing={
-                    <ChevronRight
-                      className="w-4 h-4 shrink-0"
-                      style={{ color: 'var(--text-muted)' }}
-                    />
-                  }
-                  onClick={() => onSelectPrayer(prayer.id)}
-                />
-              ))}
-            </div>
-          </section>
-        ))}
+                    }
+                    title={
+                      <span className="flex items-center gap-1.5 flex-wrap">
+                        <span>{prayer.titleBn}</span>
+                        <Badge variant={prayer.rulingTone} size="sm">
+                          {prayer.rulingBadgeBn}
+                        </Badge>
+                      </span>
+                    }
+                    subtitle={
+                      <span className="block space-y-0.5">
+                        <span className="block">{prayer.subtitleBn}</span>
+                        <span
+                          className="block text-[11px] font-medium"
+                          style={{ color: 'var(--text-muted)' }}
+                        >
+                          {prayer.rakatBn}
+                        </span>
+                      </span>
+                    }
+                    trailing={
+                      <ChevronRight
+                        className="w-4 h-4 shrink-0"
+                        style={{ color: 'var(--text-muted)' }}
+                      />
+                    }
+                    onClick={() => onSelectPrayer(prayer.id)}
+                  />
+                ))}
+              </div>
+            </section>
+          );
+        })}
       </div>
 
       {/* Subtle Fiqh Methodology Note */}

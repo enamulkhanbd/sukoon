@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bookmark,
   BookOpen,
@@ -48,6 +48,7 @@ interface DuasViewProps {
   menuOpen: boolean;
   onOpenMenu: () => void;
   onSelectChapter?: (chapterId: number | null) => void;
+  onBackFromChapter?: () => void;
   onOpenDua: (dua: DuaItem) => void;
   onOpenSurah?: (surahId: number, initialAyah?: number) => void;
   onOpenNamazGuide?: () => void;
@@ -65,6 +66,7 @@ export function DuasView({
   menuOpen,
   onOpenMenu,
   onSelectChapter,
+  onBackFromChapter,
   onOpenDua,
   onOpenSurah,
   onOpenNamazGuide,
@@ -97,6 +99,9 @@ export function DuasView({
     number | null
   >(null);
   const [createSheetOpen, setCreateSheetOpen] = useState(false);
+  const lastHandledSavedNonceRef = useRef(0);
+  const onChangeSubTabRef = useRef(onChangeSubTab);
+  onChangeSubTabRef.current = onChangeSubTab;
 
   const selectedChapterId =
     controlledChapterId !== undefined
@@ -113,12 +118,16 @@ export function DuasView({
   }, [activeSubTab]);
 
   useEffect(() => {
-    if (savedFilterNonce > 0) {
+    if (
+      savedFilterNonce > 0 &&
+      savedFilterNonce !== lastHandledSavedNonceRef.current
+    ) {
+      lastHandledSavedNonceRef.current = savedFilterNonce;
       setFilter('saved');
-      onChangeSubTab?.(null);
+      onChangeSubTabRef.current?.(null);
       setQuery('');
     }
-  }, [savedFilterNonce, onChangeSubTab]);
+  }, [savedFilterNonce]);
 
   useEffect(() => {
     setChapterSearchOpen(false);
@@ -395,7 +404,9 @@ export function DuasView({
         <TopBar
           mode="sticky"
           surface="tinted"
-          onBack={() => setSelectedChapterId(null)}
+          onBack={() =>
+            onBackFromChapter ? onBackFromChapter() : setSelectedChapterId(null)
+          }
           backLabel="অধ্যায় সমূহে ফিরুন"
           title={activeChapter.titleBangla}
           subtitle={`অধ্যায় ${toBanglaDigits(activeChapter.id)} • ${toBanglaDigits(matchingSystemDuas.length)}টি দুআ ও জিকির`}

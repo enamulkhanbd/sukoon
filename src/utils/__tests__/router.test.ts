@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { buildPath, hidesBottomNav, isReaderRoute, parseRoute } from '../../router';
+import {
+  buildPath,
+  getRouteTitle,
+  hidesBottomNav,
+  isReaderRoute,
+  parseRoute,
+} from '../../router';
 import { setCatalogRemoteData } from '../../services/catalogSnapshot';
 import { setCustomDuasSnapshot } from '../../services/customDuaSnapshot';
 
@@ -244,5 +250,30 @@ describe('router profile & legacy URL handling', () => {
     expect(buildPath({ type: 'page', pageNumber: 106 })).toBe('/page/106');
     expect(isReaderRoute({ type: 'page', pageNumber: 106 })).toBe(true);
     expect(hidesBottomNav({ type: 'page', pageNumber: 106 })).toBe(true);
+  });
+
+  it('produces Bangla document titles for routes via getRouteTitle', () => {
+    expect(getRouteTitle({ type: 'tab', tab: 'home' })).toContain('সুকূন');
+    expect(getRouteTitle({ type: 'tab', tab: 'surahs' })).toBe('সূরা সমূহ — সুকূন');
+    expect(getRouteTitle({ type: 'tab', tab: 'duas', duaSubTab: 'custom' })).toBe(
+      'নিজস্ব দুআ — সুকূন'
+    );
+    expect(getRouteTitle({ type: 'tab', tab: 'routines', routineSubTab: 'qaza' })).toBe(
+      'কাজা রুটিন — সুকূন'
+    );
+    expect(getRouteTitle({ type: 'surah', surahId: 1, initialAyah: 1 })).toContain(
+      'সুকূন'
+    );
+    expect(getRouteTitle({ type: 'page', pageNumber: 106 })).toBe(
+      'পৃষ্ঠা ১০৬ — সুকূন'
+    );
+    expect(getRouteTitle({ type: 'namazGuide' })).toBe('নামাজ গাইড — সুকূন');
+    expect(getRouteTitle({ type: 'tazkiyah' })).toBe('আত্মশুদ্ধি — সুকূন');
+    expect(getRouteTitle({ type: 'asma' })).toBe('আসমাউল হুসনা — সুকূন');
+    expect(getRouteTitle({ type: 'qaza' })).toBe('কাজা নামাজ — সুকূন');
+    expect(getRouteTitle({ type: 'settings' })).toBe('সেটিংস — সুকূন');
+    expect(getRouteTitle({ type: 'admin', section: 'overview' })).toBe(
+      'সুকূন স্টুডিও'
+    );
   });
 });

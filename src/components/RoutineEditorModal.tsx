@@ -186,9 +186,17 @@ export function RoutineEditorModal({
   const pushedEditorHistoryRef = useRef(false);
 
   const closeEditorModal = useCallback(() => {
+    const curState =
+      typeof window !== 'undefined' &&
+      window.history.state &&
+      typeof window.history.state === 'object'
+        ? (window.history.state as Record<string, unknown>)
+        : null;
     if (pushedEditorHistoryRef.current) {
       pushedEditorHistoryRef.current = false;
-      window.history.back();
+      if (curState?.sukoonRoutineEditor) {
+        window.history.back();
+      }
     }
     onCloseRef.current();
   }, []);
@@ -231,8 +239,12 @@ export function RoutineEditorModal({
     document.body.style.overflow = 'hidden';
 
     try {
+      const prevState =
+        window.history.state && typeof window.history.state === 'object'
+          ? (window.history.state as Record<string, unknown>)
+          : {};
       window.history.pushState(
-        { sukoonRoutineEditor: true },
+        { ...prevState, sukoonRoutineEditor: true },
         '',
         window.location.href
       );
@@ -261,6 +273,16 @@ export function RoutineEditorModal({
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('popstate', handlePopState);
       window.removeEventListener('keydown', handleKeyDown);
+      if (pushedEditorHistoryRef.current) {
+        pushedEditorHistoryRef.current = false;
+        const curState =
+          window.history.state && typeof window.history.state === 'object'
+            ? (window.history.state as Record<string, unknown>)
+            : null;
+        if (curState?.sukoonRoutineEditor) {
+          window.history.back();
+        }
+      }
     };
   }, [open, closeEditorModal]);
 

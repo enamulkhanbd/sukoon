@@ -32,12 +32,12 @@ interface AppMenuDrawerProps {
   open: boolean;
   activeTab: AppTab;
   onClose: () => void;
-  onSelectProfile: (options?: { replaceHistory?: boolean }) => void;
-  onSelectNamazGuide: (options?: { reuseOverlayHistory?: boolean }) => void;
-  onSelectTazkiyah: (options?: { reuseOverlayHistory?: boolean }) => void;
-  onSelectAsma: (options?: { reuseOverlayHistory?: boolean }) => void;
-  onSelectQaza: (options?: { reuseOverlayHistory?: boolean }) => void;
-  onSelectSettings: (options?: { reuseOverlayHistory?: boolean }) => void;
+  onSelectProfile: () => void;
+  onSelectNamazGuide: () => void;
+  onSelectTazkiyah: () => void;
+  onSelectAsma: () => void;
+  onSelectQaza: () => void;
+  onSelectSettings: () => void;
 }
 
 function GoogleBrandIcon() {
@@ -88,10 +88,18 @@ export function AppMenuDrawer({
   const pushedHistoryRef = useRef(false);
 
   const dismissDrawer = useCallback(() => {
+    const curState =
+      typeof window !== 'undefined' &&
+      window.history.state &&
+      typeof window.history.state === 'object'
+        ? (window.history.state as Record<string, unknown>)
+        : null;
     if (pushedHistoryRef.current) {
       pushedHistoryRef.current = false;
       onClose();
-      window.history.back();
+      if (curState?.sukoonMenuDrawer) {
+        window.history.back();
+      }
       return;
     }
     onClose();
@@ -134,8 +142,12 @@ export function AppMenuDrawer({
     document.body.style.overflow = 'hidden';
 
     try {
+      const prevState =
+        window.history.state && typeof window.history.state === 'object'
+          ? (window.history.state as Record<string, unknown>)
+          : {};
       window.history.pushState(
-        { sukoonMenuDrawer: true },
+        { ...prevState, sukoonMenuDrawer: true },
         '',
         window.location.href
       );
@@ -164,53 +176,53 @@ export function AppMenuDrawer({
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('popstate', handlePopState);
       window.removeEventListener('keydown', handleKeyDown);
+      if (pushedHistoryRef.current) {
+        pushedHistoryRef.current = false;
+        const curState =
+          window.history.state && typeof window.history.state === 'object'
+            ? (window.history.state as Record<string, unknown>)
+            : null;
+        if (curState?.sukoonMenuDrawer) {
+          window.history.back();
+        }
+      }
     };
   }, [open, onClose, dismissDrawer]);
 
   const handleNavigateProfile = () => {
-    const hadHistory = pushedHistoryRef.current;
     pushedHistoryRef.current = false;
     onClose();
-    if (activeTab === 'profile') {
-      if (hadHistory) window.history.back();
-      return;
-    }
-    onSelectProfile({ replaceHistory: hadHistory });
+    onSelectProfile();
   };
 
   const handleNavigateNamazGuide = () => {
-    const hadHistory = pushedHistoryRef.current;
     pushedHistoryRef.current = false;
     onClose();
-    onSelectNamazGuide({ reuseOverlayHistory: hadHistory });
+    onSelectNamazGuide();
   };
 
   const handleNavigateTazkiyah = () => {
-    const hadHistory = pushedHistoryRef.current;
     pushedHistoryRef.current = false;
     onClose();
-    onSelectTazkiyah({ reuseOverlayHistory: hadHistory });
+    onSelectTazkiyah();
   };
 
   const handleNavigateAsma = () => {
-    const hadHistory = pushedHistoryRef.current;
     pushedHistoryRef.current = false;
     onClose();
-    onSelectAsma({ reuseOverlayHistory: hadHistory });
+    onSelectAsma();
   };
 
   const handleNavigateQaza = () => {
-    const hadHistory = pushedHistoryRef.current;
     pushedHistoryRef.current = false;
     onClose();
-    onSelectQaza({ reuseOverlayHistory: hadHistory });
+    onSelectQaza();
   };
 
   const handleNavigateSettings = () => {
-    const hadHistory = pushedHistoryRef.current;
     pushedHistoryRef.current = false;
     onClose();
-    onSelectSettings({ reuseOverlayHistory: hadHistory });
+    onSelectSettings();
   };
 
   const handleGoogleSignIn = async () => {

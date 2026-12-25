@@ -1,4 +1,12 @@
-import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { AccountSwitchModal } from './components/AccountSwitchModal';
 import { AppMenuDrawer } from './components/AppMenuDrawer';
@@ -6,8 +14,8 @@ import { BottomNav, type AppTab } from './components/BottomNav';
 import { DuasView } from './components/DuasView';
 import { GlobalSearchOverlay } from './components/GlobalSearchOverlay';
 import { HomeView } from './components/HomeView';
-import type { ProfileSection } from './components/ProfileView';
 import { PwaInstallPrompt } from './components/PwaInstallPrompt';
+import { RouteErrorBoundary } from './components/RouteErrorBoundary';
 import { SplashScreen } from './components/SplashScreen';
 import { SurahListView } from './components/SurahListView';
 import { useToast } from './components/ToastProvider';
@@ -48,9 +56,11 @@ import { recordDailyUserHeartbeat } from './services/userTelemetry';
 import {
   hydrateCatalogFromDb,
   useDuasCatalog,
+  useTazkiyahCatalog,
 } from './services/contentCatalog';
 import {
   buildPath,
+  getRouteTitle,
   hidesBottomNav,
   isReaderRoute,
   parseRoute,
@@ -110,11 +120,13 @@ import { syncHijriCalendarConfig } from './services/hijriCalendarService';
 
 export function App() {
   const toast = useToast();
-  const { duaMap: DUA_MAP } = useDuasCatalog();
+  const { duaMap: DUA_MAP, chapterMap: DUA_CHAPTER_MAP } = useDuasCatalog();
+  const { itemMap: TAZKIYAH_ITEM_MAP } = useTazkiyahCatalog();
   const { customDuaMap: CUSTOM_DUA_MAP } = useCustomDuas();
   const [dbReady, setDbReady] = useState(false);
   const [route, setRoute] = useState<AppRoute>(() => parseRoute());
-  const [profileSection, setProfileSection] = useState<ProfileSection>('stats');
+  const routeRef = useRef<AppRoute>(route);
+  routeRef.current = route;
   const [openCreateRoutine, setOpenCreateRoutine] = useState(false);
   const [highlightTemplateId, setHighlightTemplateId] = useState<string | null>(
     null
@@ -122,8 +134,8 @@ export function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [savedDuasNonce, setSavedDuasNonce] = useState(0);
-  const lastBaseRouteRef = useRef<AppRoute>({ type: 'tab', tab: 'home' });
-  const readerReturnRouteRef = useRef<AppRoute>({ type: 'tab', tab: 'home' });
+  const lastBaseRouteRef = useRef<AppRoute | null>(null);
+  const readerReturnRouteRef = useRef<AppRoute | null>(null);
   const inAppNavDepthRef = useRef<number>(
     typeof window !== 'undefined' &&
       typeof (window.history.state as { sukoonDepth?: unknown } | null)?.sukoonDepth === 'number'
@@ -237,12 +249,18 @@ export function App() {
 
   const currentRoutePath = buildPath(route);
 
+  // Keep browser tab & history title synced with the active route
+  useEffect(() => {
+    document.title = getRouteTitle(routeRef.current);
+  }, [currentRoutePath, dbReady]);
+
   // Scroll to top on new route/reader, or restore prior list scroll on Back
   useEffect(() => {
+    const activeRoute = routeRef.current;
     const shouldRestore = restoreScrollRef.current;
     restoreScrollRef.current = false;
 
-    if (shouldRestore && !isReaderRoute(route)) {
+    if (shouldRestore && !isReaderRoute(activeRoute)) {
       const saved = scrollPositionsRef.current[currentRoutePath];
       if (saved !== undefined) {
         requestAnimationFrame(() => {
@@ -252,11 +270,18 @@ export function App() {
       }
     }
 
-    if (route.type === 'surah' && (route.initialAyah > 1 || route.initialPage)) return;
-    if (route.type === 'routineRead' && route.ayah && route.ayah > 1) return;
+    if (
+      activeRoute.type === 'surah' &&
+      (activeRoute.initialAyah > 1 || activeRoute.initialPage)
+    ) {
+      return;
+    }
+    if (activeRoute.type === 'routineRead' && activeRoute.ayah && activeRoute.ayah > 1) {
+      return;
+    }
 
     window.scrollTo({ top: 0, behavior: 'auto' });
-  }, [currentRoutePath, route]);
+  }, [currentRoutePath]);
 
   const navigate = useCallback(
     (
@@ -272,7 +297,8 @@ export function App() {
       const hasTransientOverlaySlot = Boolean(
         curState.sukoonSearchOverlay ||
           curState.sukoonMenuDrawer ||
-          curState.sukoonBottomSheet
+          curState.sukoonBottomSheet ||
+          curState.sukoonRoutineEditor
       );
 
       if (currentPath !== nextPath) {
@@ -303,15 +329,16 @@ export function App() {
             nextPath
           );
         }
-      } else if (!options?.replace && hasTransientOverlaySlot) {
-        // Navigating from an overlay to the current route: clear the transient overlay marker in place
-        window.history.replaceState(
-          { sukoonDepth: inAppNavDepthRef.current },
-          '',
-          nextPath
-        );
+        setRoute(nextRoute);
+        return;
       }
-      setRoute(nextRoute);
+
+      if (!options?.replace && hasTransientOverlaySlot) {
+        // Navigating from an overlay to the current route: pop the transient overlay entry cleanly
+        window.history.back();
+        return;
+      }
+      setRoute((prev) => (buildPath(prev) === nextPath ? prev : nextRoute));
     },
     []
   );
@@ -411,7 +438,7 @@ export function App() {
       ? (activeRouteRoutineQuery?.routine ?? null)
       : undefined;
 
-  // Redirect cleanly if direct /routines/:id/read/:idx points to missing routine or index
+  // Redirect cleanly if direct /routines/:id/read/:idx points to missing routine, index, or deleted dua
   useEffect(() => {
     if (!dbReady || route.type !== 'routineRead') return;
     if (!isRoutineReadReady || activeRouteRoutine === undefined) return;
@@ -420,13 +447,34 @@ export function App() {
       return;
     }
     const items = getRoutineItems(activeRouteRoutine);
-    if (!items[route.itemIndex]) {
+    const activeItem = items[route.itemIndex];
+    if (!activeItem) {
       navigate(
         { type: 'routineDetail', routineId: activeRouteRoutine.id },
         { replace: true }
       );
+      return;
     }
-  }, [dbReady, route, isRoutineReadReady, activeRouteRoutine, navigate]);
+    if (activeItem.kind === 'dua') {
+      const duaExists = isCustomDuaId(activeItem.duaId)
+        ? Boolean(CUSTOM_DUA_MAP[activeItem.duaId])
+        : Boolean(DUA_MAP[activeItem.duaId]);
+      if (!duaExists) {
+        navigate(
+          { type: 'routineDetail', routineId: activeRouteRoutine.id },
+          { replace: true }
+        );
+      }
+    }
+  }, [
+    dbReady,
+    route,
+    isRoutineReadReady,
+    activeRouteRoutine,
+    CUSTOM_DUA_MAP,
+    DUA_MAP,
+    navigate,
+  ]);
 
   // Redirect cleanly if a direct /dua/:id points to a deleted or missing dua
   useEffect(() => {
@@ -447,6 +495,50 @@ export function App() {
       );
     }
   }, [dbReady, route, CUSTOM_DUA_MAP, DUA_MAP, navigate]);
+
+  // Redirect cleanly if direct /dua/:id/quran points to missing/non-Quranic dua or out-of-bounds segment
+  useEffect(() => {
+    if (!dbReady || route.type !== 'duaQuran') return;
+    const dua = DUA_MAP[route.duaId];
+    if (!dua) {
+      navigate({ type: 'tab', tab: 'duas', duaChapterId: null }, { replace: true });
+      return;
+    }
+    const segments = getDuaQuranSegments(dua);
+    if (segments.length === 0) {
+      navigate({ type: 'dua', duaId: route.duaId }, { replace: true });
+      return;
+    }
+    if (route.segment < 0 || route.segment >= segments.length) {
+      const clamped = Math.min(Math.max(route.segment, 0), segments.length - 1);
+      navigate(
+        { type: 'duaQuran', duaId: route.duaId, segment: clamped },
+        { replace: true }
+      );
+    }
+  }, [dbReady, route, DUA_MAP, navigate]);
+
+  // Redirect cleanly if direct /duas/chapter/:id points to a missing chapter after hydration
+  useEffect(() => {
+    if (!dbReady || route.type !== 'tab' || route.tab !== 'duas') return;
+    if (route.duaChapterId && !DUA_CHAPTER_MAP[route.duaChapterId]) {
+      navigate({ type: 'tab', tab: 'duas', duaChapterId: null }, { replace: true });
+    }
+  }, [dbReady, route, DUA_CHAPTER_MAP, navigate]);
+
+  // Canonicalize /tazkiyah?item=... if the item does not exist after hydration
+  useEffect(() => {
+    if (!dbReady || route.type !== 'tazkiyah' || !route.focusItemId) return;
+    if (!TAZKIYAH_ITEM_MAP[route.focusItemId]) {
+      navigate(
+        {
+          type: 'tazkiyah',
+          ...(route.tab ? { tab: route.tab } : {}),
+        },
+        { replace: true }
+      );
+    }
+  }, [dbReady, route, TAZKIYAH_ITEM_MAP, navigate]);
 
   // Apply theme, light/dark mode & glass attributes, PWA status bar color, dynamic favicon/app icon & cache for zero-flash splash
   useEffect(() => {
@@ -511,8 +603,33 @@ export function App() {
   );
 
   const openStats = useCallback(() => {
-    setProfileSection('stats');
     navigate({ type: 'tab', tab: 'profile' });
+  }, [navigate]);
+
+  const handleChangeDuaSubTab = useCallback(
+    (subTab: 'custom' | null) => {
+      navigate(
+        {
+          type: 'tab',
+          tab: 'duas',
+          duaChapterId: null,
+          duaSubTab: subTab,
+        },
+        { replace: true }
+      );
+    },
+    [navigate]
+  );
+
+  const closeDuaChapter = useCallback(() => {
+    if (inAppNavDepthRef.current > 0) {
+      window.history.back();
+      return;
+    }
+    navigate(
+      { type: 'tab', tab: 'duas', duaChapterId: null },
+      { replace: true, restoreScroll: true }
+    );
   }, [navigate]);
 
   const openSettings = useCallback(() => {
@@ -591,7 +708,7 @@ export function App() {
       return;
     }
     const base = lastBaseRouteRef.current;
-    if (base.type === 'tab') {
+    if (base && base.type === 'tab') {
       navigate(base, { replace: true, restoreScroll: true });
     } else {
       navigate({ type: 'tab', tab: 'home' }, { replace: true, restoreScroll: true });
@@ -611,7 +728,7 @@ export function App() {
       return;
     }
     const base = lastBaseRouteRef.current;
-    if (base.type === 'tab' && (base.tab === 'home' || base.tab === 'routines')) {
+    if (base && base.type === 'tab' && (base.tab === 'home' || base.tab === 'routines')) {
       navigate(base, { replace: true, restoreScroll: true });
     } else {
       navigate({ type: 'tab', tab: 'routines' }, { replace: true, restoreScroll: true });
@@ -651,16 +768,17 @@ export function App() {
     }
     const returnTarget = readerReturnRouteRef.current;
     if (
-      returnTarget.type === 'asma' ||
-      returnTarget.type === 'tazkiyah' ||
-      returnTarget.type === 'namazGuide' ||
-      returnTarget.type === 'dua'
+      returnTarget &&
+      (returnTarget.type === 'asma' ||
+        returnTarget.type === 'tazkiyah' ||
+        returnTarget.type === 'namazGuide' ||
+        returnTarget.type === 'dua')
     ) {
       navigate(returnTarget, { replace: true, restoreScroll: true });
       return;
     }
     const prev = lastBaseRouteRef.current;
-    if (!isReaderRoute(prev)) {
+    if (prev && !isReaderRoute(prev)) {
       if (route.type === 'dua' && prev.type === 'tab' && prev.tab === 'home') {
         navigate(prev, { replace: true, restoreScroll: true });
         return;
@@ -872,15 +990,20 @@ export function App() {
 
   if (route.type === 'admin') {
     return (
-      <Suspense fallback={<SplashScreen />}>
-        <LazyAdminPanelView
-          section={route.section}
-          onNavigateSection={(section) =>
-            navigate({ type: 'admin', section })
-          }
-          onExitAdmin={() => navigate({ type: 'tab', tab: 'home' })}
-        />
-      </Suspense>
+      <RouteErrorBoundary
+        resetKey={currentRoutePath}
+        onGoHome={() => navigate({ type: 'tab', tab: 'home' }, { replace: true })}
+      >
+        <Suspense fallback={<SplashScreen />}>
+          <LazyAdminPanelView
+            section={route.section}
+            onNavigateSection={(section) =>
+              navigate({ type: 'admin', section })
+            }
+            onExitAdmin={() => navigate({ type: 'tab', tab: 'home' })}
+          />
+        </Suspense>
+      </RouteErrorBoundary>
     );
   }
 
@@ -892,42 +1015,23 @@ export function App() {
         open={menuOpen}
         activeTab={activeTab}
         onClose={() => setMenuOpen(false)}
-        onSelectProfile={(opts) => {
-          setProfileSection('stats');
-          navigate(
-            { type: 'tab', tab: 'profile' },
-            { replace: Boolean(opts?.replaceHistory) }
-          );
+        onSelectProfile={() => {
+          navigate({ type: 'tab', tab: 'profile' });
         }}
-        onSelectNamazGuide={(opts) => {
-          navigate(
-            { type: 'namazGuide' },
-            { replace: Boolean(opts?.reuseOverlayHistory) }
-          );
+        onSelectNamazGuide={() => {
+          navigate({ type: 'namazGuide' });
         }}
-        onSelectTazkiyah={(opts) => {
-          navigate(
-            { type: 'tazkiyah' },
-            { replace: Boolean(opts?.reuseOverlayHistory) }
-          );
+        onSelectTazkiyah={() => {
+          navigate({ type: 'tazkiyah' });
         }}
-        onSelectAsma={(opts) => {
-          navigate(
-            { type: 'asma' },
-            { replace: Boolean(opts?.reuseOverlayHistory) }
-          );
+        onSelectAsma={() => {
+          navigate({ type: 'asma' });
         }}
-        onSelectQaza={(opts) => {
-          navigate(
-            { type: 'qaza' },
-            { replace: Boolean(opts?.reuseOverlayHistory) }
-          );
+        onSelectQaza={() => {
+          navigate({ type: 'qaza' });
         }}
-        onSelectSettings={(opts) => {
-          navigate(
-            { type: 'settings' },
-            { replace: Boolean(opts?.reuseOverlayHistory) }
-          );
+        onSelectSettings={() => {
+          navigate({ type: 'settings' });
         }}
       />
       <GlobalSearchOverlay
@@ -966,7 +1070,8 @@ export function App() {
     </>
   );
 
-  if (route.type === 'dua') {
+  const renderPrimaryView = (): ReactNode => {
+    if (route.type === 'dua') {
     const dua = isCustomDuaId(route.duaId)
       ? CUSTOM_DUA_MAP[route.duaId]
       : DUA_MAP[route.duaId];
@@ -1000,7 +1105,7 @@ export function App() {
               navigate({ type: 'duaQuran', duaId, segment: 0 })
             }
           />
-          {globalOverlays}
+          
         </>
       );
     }
@@ -1043,7 +1148,7 @@ export function App() {
               onFinished: closeReader,
             }}
           />
-          {globalOverlays}
+          
         </>
       );
     }
@@ -1065,7 +1170,7 @@ export function App() {
           }
           onUpdateSettings={handleUpdateSettings}
         />
-        {globalOverlays}
+        
       </>
     );
   }
@@ -1085,7 +1190,7 @@ export function App() {
           }
           onUpdateSettings={handleUpdateSettings}
         />
-        {globalOverlays}
+        
       </>
     );
   }
@@ -1144,7 +1249,7 @@ export function App() {
                     onFinished: closeReader,
                   }}
                 />
-                {globalOverlays}
+                
               </>
             );
           }
@@ -1169,7 +1274,7 @@ export function App() {
                   navigate({ type: 'surah', surahId, initialAyah: startAyah })
                 }
               />
-              {globalOverlays}
+              
             </>
           );
         }
@@ -1215,7 +1320,7 @@ export function App() {
               }
               onUpdateSettings={handleUpdateSettings}
             />
-            {globalOverlays}
+            
           </>
         );
       }
@@ -1226,7 +1331,7 @@ export function App() {
     return (
       <>
         <FastingScheduleView settings={settings} onBack={closeSubView} />
-        {globalOverlays}
+        
       </>
     );
   }
@@ -1239,7 +1344,7 @@ export function App() {
           onBack={closeSubView}
           onOpenSettings={openSettings}
         />
-        {globalOverlays}
+        
       </>
     );
   }
@@ -1254,7 +1359,7 @@ export function App() {
             navigate({ type: 'tab', tab: 'routines', routineSubTab: 'qaza' })
           }
         />
-        {globalOverlays}
+        
       </>
     );
   }
@@ -1287,7 +1392,7 @@ export function App() {
           onOpenQaza={() => navigate({ type: 'qaza' })}
           onBack={closeSubView}
         />
-        {globalOverlays}
+        
       </>
     );
   }
@@ -1305,7 +1410,7 @@ export function App() {
           }
           onBack={closeSubView}
         />
-        {globalOverlays}
+        
       </>
     );
   }
@@ -1336,7 +1441,7 @@ export function App() {
           onOpenSurah={handleOpenSurah}
           onBack={closeSubView}
         />
-        {globalOverlays}
+        
       </>
     );
   }
@@ -1350,7 +1455,7 @@ export function App() {
           onOpenFastingSchedule={() => navigate({ type: 'ramadan' })}
           onBack={closeSubView}
         />
-        {globalOverlays}
+        
       </>
     );
   }
@@ -1366,7 +1471,7 @@ export function App() {
           onStartItem={handleStartRoutineItem}
           onOpenQaza={() => navigate({ type: 'qaza' })}
         />
-        {globalOverlays}
+        
       </>
     );
   }
@@ -1432,17 +1537,7 @@ export function App() {
           settings={settings}
           selectedChapterId={activeDuaChapterId}
           activeSubTab={activeDuaSubTab}
-          onChangeSubTab={(subTab) =>
-            navigate(
-              {
-                type: 'tab',
-                tab: 'duas',
-                duaChapterId: null,
-                duaSubTab: subTab,
-              },
-              { replace: true }
-            )
-          }
+          onChangeSubTab={handleChangeDuaSubTab}
           savedFilterNonce={savedDuasNonce}
           menuOpen={menuOpen}
           onOpenMenu={() => setMenuOpen(true)}
@@ -1452,6 +1547,7 @@ export function App() {
               { restoreScroll: chapterId === null }
             )
           }
+          onBackFromChapter={closeDuaChapter}
           onOpenDua={handleOpenDua}
           onOpenSurah={handleOpenSurah}
           onOpenNamazGuide={() => openNamazGuide()}
@@ -1486,10 +1582,8 @@ export function App() {
         {activeTab === 'profile' && (
           <ProfileView
             settings={settings}
-            activeSection={profileSection}
             menuOpen={menuOpen}
             onOpenMenu={() => setMenuOpen(true)}
-            onChangeSection={setProfileSection}
             onUpdateSettings={handleUpdateSettings}
             onOpenFastingSchedule={openRamadanSchedule}
             onOpenQaza={() => navigate({ type: 'qaza' })}
@@ -1503,9 +1597,22 @@ export function App() {
       )}
 
       {dbReady && <PwaInstallPrompt hasBottomNav={!hidesBottomNav(route)} />}
-
-      {globalOverlays}
     </div>
+  );
+  };
+
+  return (
+    <>
+      <RouteErrorBoundary
+        resetKey={currentRoutePath}
+        onGoHome={() => navigate({ type: 'tab', tab: 'home' }, { replace: true })}
+      >
+        <Suspense fallback={<div className="min-h-dvh paper-frame" />}>
+          {renderPrimaryView()}
+        </Suspense>
+      </RouteErrorBoundary>
+      {globalOverlays}
+    </>
   );
 }
 

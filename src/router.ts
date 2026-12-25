@@ -18,6 +18,7 @@ import {
   isCustomDuaId,
 } from './services/customDuaSnapshot';
 import { getDuaQuranSegments } from './utils/duaQuran';
+import { toBanglaDigits } from './utils/formatters';
 
 export type AdminSection =
   | 'overview'
@@ -500,4 +501,74 @@ export function hidesBottomNav(route: AppRoute): boolean {
       route.tab === 'duas' &&
       Boolean(route.duaChapterId))
   );
+}
+
+const APP_BRAND_TITLE = 'সুকূন';
+
+export function getRouteTitle(route: AppRoute): string {
+  switch (route.type) {
+    case 'tab':
+      switch (route.tab) {
+        case 'home':
+          return `${APP_BRAND_TITLE} — দৈনিক কুরআন, দুআ ও আমল`;
+        case 'surahs':
+          return `সূরা সমূহ — ${APP_BRAND_TITLE}`;
+        case 'duas': {
+          if (route.duaChapterId) {
+            const chapter = getCatalogSnapshot().chapterMap[route.duaChapterId];
+            if (chapter) {
+              return `${chapter.titleBangla} — দুআ ও জিকির — ${APP_BRAND_TITLE}`;
+            }
+          }
+          if (route.duaSubTab === 'custom') {
+            return `নিজস্ব দুআ — ${APP_BRAND_TITLE}`;
+          }
+          return `দুআ ও জিকির — ${APP_BRAND_TITLE}`;
+        }
+        case 'routines':
+          return route.routineSubTab === 'qaza'
+            ? `কাজা রুটিন — ${APP_BRAND_TITLE}`
+            : `রুটিন — ${APP_BRAND_TITLE}`;
+        case 'profile':
+          return `প্রোফাইল ও পরিসংখ্যান — ${APP_BRAND_TITLE}`;
+      }
+      break;
+    case 'surah': {
+      const meta = SURAH_MAP[route.surahId];
+      return meta
+        ? `${meta.nameBangla} — ${APP_BRAND_TITLE}`
+        : `সূরা — ${APP_BRAND_TITLE}`;
+    }
+    case 'page':
+      return `পৃষ্ঠা ${toBanglaDigits(route.pageNumber)} — ${APP_BRAND_TITLE}`;
+    case 'dua':
+    case 'duaQuran': {
+      const dua = isCustomDuaId(route.duaId)
+        ? getCustomDuasSnapshot().duaMap[route.duaId]
+        : getCatalogSnapshot().duaMap[route.duaId];
+      return dua
+        ? `${dua.titleBangla} — ${APP_BRAND_TITLE}`
+        : `দুআ ও জিকির — ${APP_BRAND_TITLE}`;
+    }
+    case 'ramadan':
+      return `সাহরি ও ইফতারের সময়সূচি — ${APP_BRAND_TITLE}`;
+    case 'prayers':
+      return `নামাজের সময়সূচি — ${APP_BRAND_TITLE}`;
+    case 'qaza':
+      return `কাজা নামাজ — ${APP_BRAND_TITLE}`;
+    case 'namazGuide':
+      return `নামাজ গাইড — ${APP_BRAND_TITLE}`;
+    case 'tazkiyah':
+      return `আত্মশুদ্ধি — ${APP_BRAND_TITLE}`;
+    case 'asma':
+      return `আসমাউল হুসনা — ${APP_BRAND_TITLE}`;
+    case 'settings':
+      return `সেটিংস — ${APP_BRAND_TITLE}`;
+    case 'admin':
+      return `${APP_BRAND_TITLE} স্টুডিও`;
+    case 'routineDetail':
+    case 'routineRead':
+      return `রুটিন — ${APP_BRAND_TITLE}`;
+  }
+  return APP_BRAND_TITLE;
 }

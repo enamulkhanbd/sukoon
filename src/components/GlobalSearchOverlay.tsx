@@ -270,7 +270,15 @@ export function GlobalSearchOverlay({
     }
     if (pushedHistoryRef.current) {
       pushedHistoryRef.current = false;
-      window.history.back();
+      const curState =
+        typeof window !== 'undefined' &&
+        window.history.state &&
+        typeof window.history.state === 'object'
+          ? (window.history.state as Record<string, unknown>)
+          : null;
+      if (curState?.sukoonSearchOverlay) {
+        window.history.back();
+      }
     }
     onClose();
   }, [onClose, recordRecent]);

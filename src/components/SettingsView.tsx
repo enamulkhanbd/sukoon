@@ -460,56 +460,97 @@ export function SettingsView({
           )}
         </section>
 
-        {/* 3b. Cloud CMS Content Sync (Duas, Surahs & Routines) */}
-        {cmsSync.configured && (
-          <section
-            className="pt-6 border-t space-y-2.5"
-            style={{
-              borderColor:
-                'color-mix(in srgb, var(--border-subtle) 70%, transparent)',
-            }}
-          >
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <h3 className="text-base sm:text-sm font-semibold">
-                  কন্টেন্ট আপডেট (দুআ ও রুটিন)
-                </h3>
-                {cmsSync.lastCheckedAt && (
+        {/* 3b. Unified Smart App & Content Update */}
+        <section
+          className="pt-6 border-t space-y-2.5"
+          style={{
+            borderColor:
+              'color-mix(in srgb, var(--border-subtle) 70%, transparent)',
+          }}
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h3 className="text-base sm:text-sm font-semibold">
+                {cmsSync.configured ? 'অ্যাপ ও কন্টেন্ট আপডেট' : 'অ্যাপ আপডেট'}
+              </h3>
+              {pwaUpdate.needRefresh ? (
+                <p
+                  className="text-[13px] sm:text-xs mt-1 leading-relaxed font-medium"
+                  style={{ color: 'var(--accent)' }}
+                >
+                  নতুন অ্যাপ সংস্করণ প্রস্তুত আছে — ট্যাপ করলেই আপডেট হবে।
+                </p>
+              ) : (
+                cmsSync.lastCheckedAt && (
                   <p
                     className="text-[13px] sm:text-xs mt-1 leading-relaxed"
                     style={{ color: 'var(--text-muted)' }}
                   >
                     সর্বশেষ যাচাই: {formatRelativeTimeBn(cmsSync.lastCheckedAt)}
                   </p>
-                )}
-              </div>
-              <Button
-                variant="outline"
-                shape="pill"
-                disabled={cmsSync.syncing}
-                className="shrink-0"
-                onClick={() => {
-                  void syncCmsFromFirestore({
+                )
+              )}
+            </div>
+            <Button
+              variant={pwaUpdate.needRefresh ? 'primary' : 'outline'}
+              shape="pill"
+              disabled={
+                pwaUpdate.checking || pwaUpdate.updating || cmsSync.syncing
+              }
+              className="shrink-0"
+              onClick={async () => {
+                if (pwaUpdate.needRefresh) {
+                  await applyPwaUpdate();
+                  return;
+                }
+                const pwaResult = await checkForPwaUpdate({ force: true });
+                if (pwaResult === 'offline') {
+                  toast.info('ইন্টারনেট সংযোগ নেই। অনলাইনে এসে আবার চেষ্টা করুন।');
+                  return;
+                }
+                if (pwaResult === 'update-found') {
+                  toast.success('নতুন অ্যাপ সংস্করণ পাওয়া গেছে, আপডেট হচ্ছে...');
+                  await applyPwaUpdate();
+                  return;
+                }
+                if (cmsSync.configured) {
+                  await syncCmsFromFirestore({
                     force: true,
                     toast,
                     showNoChangeToast: true,
                   });
-                }}
-              >
-                <RefreshCw
-                  className={`w-4 h-4 sm:w-3.5 sm:h-3.5 text-accent ${cmsSync.syncing ? 'animate-spin' : ''}`}
-                />
-                {cmsSync.syncing ? 'যাচাই হচ্ছে...' : 'আপডেট চেক'}
-              </Button>
-            </div>
-            <p
-              className="text-[13px] sm:text-xs leading-relaxed"
-              style={{ color: 'var(--text-muted)' }}
+                } else {
+                  toast.info('আপনি সর্বশেষ সংস্করণ ব্যবহার করছেন।');
+                }
+              }}
             >
-              নতুন দুআ, সূরা তথ্য, সাজেস্টেড রুটিন ও হিজরি ক্যালেন্ডার আপডেট স্বয়ংক্রিয়ভাবে সিংক হয়; চাইলে এখনই যাচাই করতে পারেন।
-            </p>
-          </section>
-        )}
+              <RefreshCw
+                className={`w-4 h-4 sm:w-3.5 sm:h-3.5 ${
+                  pwaUpdate.needRefresh ? '' : 'text-accent'
+                } ${
+                  pwaUpdate.checking || pwaUpdate.updating || cmsSync.syncing
+                    ? 'animate-spin'
+                    : ''
+                }`}
+              />
+              {pwaUpdate.updating
+                ? 'আপডেট হচ্ছে...'
+                : pwaUpdate.checking || cmsSync.syncing
+                  ? 'যাচাই হচ্ছে...'
+                  : pwaUpdate.needRefresh
+                    ? 'আপডেট করুন'
+                    : 'আপডেট চেক'}
+            </Button>
+          </div>
+          <p
+            className="text-[13px] sm:text-xs leading-relaxed"
+            style={{ color: 'var(--text-muted)' }}
+          >
+            {cmsSync.configured
+              ? 'নতুন অ্যাপ সংস্করণ, দুআ, সূরা তথ্য, সাজেস্টেড রুটিন ও হিজরি ক্যালেন্ডার এক ট্যাপেই যাচাই ও আপডেট করুন।'
+              : 'নতুন অ্যাপ সংস্করণ এলে এখানে ট্যাপ করেই আপডেট করে নিন।'}
+          </p>
+        </section>
 
         {/* Account & cloud sync */}
         {cloud.configured && (
@@ -752,71 +793,6 @@ export function SettingsView({
               ইনস্টল
             </Button>
           )}
-        </section>
-
-        {/* Manual PWA Update Check */}
-        <section
-          className="pt-6 border-t flex items-center justify-between gap-4"
-          style={{ borderColor: 'var(--border-subtle)' }}
-        >
-          <div className="flex items-start gap-3 min-w-0">
-            <span
-              className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 mt-0.5"
-              style={{
-                backgroundColor: 'var(--accent-soft)',
-                color: 'var(--accent)',
-              }}
-            >
-              <RefreshCw
-                className={`w-4 h-4 ${
-                  pwaUpdate.checking || pwaUpdate.updating ? 'animate-spin' : ''
-                }`}
-              />
-            </span>
-            <div>
-              <h3 className="text-[15px] sm:text-sm font-medium leading-snug">
-                অ্যাপ আপডেট
-              </h3>
-              <p
-                className="text-[13px] sm:text-xs mt-0.5 leading-relaxed"
-                style={{ color: 'var(--text-muted)' }}
-              >
-                {pwaUpdate.needRefresh
-                  ? 'নতুন সংস্করণ প্রস্তুত আছে — ট্যাপ করলেই আপডেট হবে।'
-                  : 'নতুন সংস্করণ এলে এখানে ট্যাপ করেই আপডেট করে নিন।'}
-              </p>
-            </div>
-          </div>
-
-          <Button
-            variant={pwaUpdate.needRefresh ? 'primary' : 'soft'}
-            shape="pill"
-            className="shrink-0"
-            disabled={pwaUpdate.checking || pwaUpdate.updating}
-            onClick={async () => {
-              if (pwaUpdate.needRefresh) {
-                await applyPwaUpdate();
-                return;
-              }
-              const result = await checkForPwaUpdate({ force: true });
-              if (result === 'update-found') {
-                toast.success('নতুন আপডেট পাওয়া গেছে, আপডেট হচ্ছে...');
-                await applyPwaUpdate();
-              } else if (result === 'offline') {
-                toast.info('ইন্টারনেট সংযোগ নেই। অনলাইনে এসে আবার চেষ্টা করুন।');
-              } else if (result === 'unsupported') {
-                toast.info('এই ব্রাউজারে অফলাইন সার্ভিস ওয়ার্কার সক্রিয় নয়।');
-              } else {
-                toast.info('আপনি সর্বশেষ সংস্করণ ব্যবহার করছেন।');
-              }
-            }}
-          >
-            {pwaUpdate.updating
-              ? 'আপডেট হচ্ছে...'
-              : pwaUpdate.checking
-                ? 'যাচাই হচ্ছে...'
-                : 'আপডেট করুন'}
-          </Button>
         </section>
       </main>
 

@@ -904,7 +904,7 @@ export function RoutineEditorModal({
                                     ? 'আমার দুআ'
                                     : ch?.titleBangla ?? 'দুআ ও জিকির'}
                                 </span>
-                                <div className="flex items-center gap-1.5 text-[11px]">
+                                <div className="flex items-center gap-1.5 text-xs sm:text-[11px]">
                                   <span className="text-muted">পড়ার সংখ্যা:</span>
                                   <input
                                     type="text"
@@ -915,7 +915,7 @@ export function RoutineEditorModal({
                                     }
                                     onBlur={() => normalizeDuaCountOnBlur(idx)}
                                     aria-label="পড়ার সংখ্যা"
-                                    className="w-14 px-2 py-1 rounded-lg text-center outline-none tabular-nums bg-elevated"
+                                    className="w-16 sm:w-14 min-h-[40px] sm:min-h-0 px-2 py-1.5 sm:py-1 rounded-lg text-base sm:text-xs text-center outline-none tabular-nums bg-elevated border border-subtle focus:border-accent focus-visible:ring-2 focus-visible:ring-accent/30 transition-colors"
                                   />
                                   <span>বার</span>
                                 </div>
@@ -951,7 +951,7 @@ export function RoutineEditorModal({
                                   onClick={() => moveItem(idx, -1)}
                                   disabled={idx === 0}
                                   aria-label="উপরে নিন"
-                                  className="p-1.5 rounded-lg disabled:opacity-30 cursor-pointer text-secondary"
+                                  className="p-2 sm:p-1.5 rounded-lg disabled:opacity-30 cursor-pointer text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
                                 >
                                   <ArrowUp className="w-3.5 h-3.5" />
                                 </button>
@@ -960,7 +960,7 @@ export function RoutineEditorModal({
                                   onClick={() => moveItem(idx, 1)}
                                   disabled={idx === items.length - 1}
                                   aria-label="নিচে নিন"
-                                  className="p-1.5 rounded-lg disabled:opacity-30 cursor-pointer text-secondary"
+                                  className="p-2 sm:p-1.5 rounded-lg disabled:opacity-30 cursor-pointer text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
                                 >
                                   <ArrowDown className="w-3.5 h-3.5" />
                                 </button>
@@ -968,7 +968,7 @@ export function RoutineEditorModal({
                                   type="button"
                                   onClick={() => removeItem(idx)}
                                   aria-label="সরান"
-                                  className="p-1.5 rounded-lg cursor-pointer text-muted"
+                                  className="p-2 sm:p-1.5 rounded-lg cursor-pointer text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
                                 >
                                   <X className="w-3.5 h-3.5" />
                                 </button>
@@ -979,20 +979,16 @@ export function RoutineEditorModal({
                               <button
                                 type="button"
                                 onClick={() => setItemFullSurah(idx)}
-                                className="px-2.5 py-1 rounded-xl text-[11px] font-medium cursor-pointer transition-colors"
-                                style={{
-                                  backgroundColor: isFullSurah
-                                    ? 'var(--accent)'
-                                    : 'var(--bg-elevated)',
-                                  color: isFullSurah
-                                    ? 'var(--accent-text)'
-                                    : 'var(--text-secondary)',
-                                }}
+                                className={`min-h-[36px] sm:min-h-0 px-2.5 py-1.5 sm:py-1 rounded-xl text-xs sm:text-[11px] font-medium cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${
+                                  isFullSurah
+                                    ? 'bg-accent text-accent-text'
+                                    : 'bg-elevated text-secondary'
+                                }`}
                               >
                                 সম্পূর্ণ সূরা
                               </button>
 
-                              <div className="flex items-center gap-1.5 text-[11px]">
+                              <div className="flex items-center gap-1.5 text-xs sm:text-[11px]">
                                 <span className="text-muted">আয়াত:</span>
                                 <input
                                   type="text"
@@ -1007,7 +1003,7 @@ export function RoutineEditorModal({
                                   }
                                   onBlur={() => normalizeItemRangeOnBlur(idx)}
                                   aria-label="শুরুর আয়াত"
-                                  className="w-14 px-2 py-1 rounded-lg text-center outline-none tabular-nums bg-elevated"
+                                  className="w-16 sm:w-14 min-h-[40px] sm:min-h-0 px-2 py-1.5 sm:py-1 rounded-lg text-base sm:text-xs text-center outline-none tabular-nums bg-elevated border border-subtle focus:border-accent focus-visible:ring-2 focus-visible:ring-accent/30 transition-colors"
                                 />
                                 <span>–</span>
                                 <input
@@ -1023,7 +1019,7 @@ export function RoutineEditorModal({
                                   }
                                   onBlur={() => normalizeItemRangeOnBlur(idx)}
                                   aria-label="শেষ আয়াত"
-                                  className="w-14 px-2 py-1 rounded-lg text-center outline-none tabular-nums bg-elevated"
+                                  className="w-16 sm:w-14 min-h-[40px] sm:min-h-0 px-2 py-1.5 sm:py-1 rounded-lg text-base sm:text-xs text-center outline-none tabular-nums bg-elevated border border-subtle focus:border-accent focus-visible:ring-2 focus-visible:ring-accent/30 transition-colors"
                                 />
                               </div>
                             </div>

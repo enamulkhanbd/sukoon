@@ -54,7 +54,7 @@ function getHeatmapCellColors(level: 0 | 1 | 2 | 3 | 4): {
   switch (level) {
     case 0:
       return {
-        bg: 'color-mix(in srgb, var(--text-primary) 5%, transparent)',
+        bg: 'color-mix(in srgb, var(--text-primary) 10%, transparent)',
         text: 'var(--text-muted)',
       };
     case 1:
@@ -642,53 +642,65 @@ export function StatsDashboard({
             )}
           </div>
 
-          <div className="grid grid-cols-7 gap-2 pt-4">
-            {weekly.days.map((day) => {
-              const value = getMetricValue(day, metric);
-              const heightPct =
-                value > 0 ? Math.max(8, Math.round((value / weeklyMax) * 100)) : 3;
-              const isSelected = selectedDayKey === day.dateKey;
+          <div className="grid grid-cols-7 gap-2 pt-2">
+            {(() => {
+              const hasWeeklyBars = weekly.days.some(
+                (d) => getMetricValue(d, metric) > 0
+              );
+              return weekly.days.map((day) => {
+                const value = getMetricValue(day, metric);
+                const heightPct =
+                  value > 0
+                    ? Math.max(8, Math.round((value / weeklyMax) * 100))
+                    : hasWeeklyBars
+                      ? 3
+                      : 18;
+                const isSelected = selectedDayKey === day.dateKey;
 
-              return (
-                <button
-                  key={day.dateKey}
-                  type="button"
-                  onClick={() => setSelectedDayKey(day.dateKey)}
-                  className="flex flex-col items-center gap-2 py-1 cursor-pointer group"
-                >
-                  <span
-                    className="text-[11px] font-medium tabular-nums h-3.5 flex items-center"
-                    style={{
-                      color:
-                        value > 0
-                          ? isSelected
-                            ? 'var(--accent)'
-                            : 'var(--text-muted)'
-                          : 'transparent',
-                    }}
+                return (
+                  <button
+                    key={day.dateKey}
+                    type="button"
+                    onClick={() => setSelectedDayKey(day.dateKey)}
+                    className="flex flex-col items-center gap-2 py-1 rounded-xl cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
                   >
-                    {metric === 'all'
-                      ? day.isActive
-                        ? '•'
-                        : ''
-                      : toBanglaDigits(value)}
-                  </span>
+                    {hasWeeklyBars && (
+                      <span
+                        className="text-[11px] font-medium tabular-nums h-3.5 flex items-center"
+                        style={{
+                          color:
+                            value > 0
+                              ? isSelected
+                                ? 'var(--accent)'
+                                : 'var(--text-muted)'
+                              : 'transparent',
+                        }}
+                      >
+                        {metric === 'all'
+                          ? day.isActive
+                            ? '•'
+                            : ''
+                          : toBanglaDigits(value)}
+                      </span>
+                    )}
 
-                  <div className="w-full h-32 flex items-end justify-center">
                     <div
-                      className="w-3 sm:w-4 rounded-full transition-all duration-300"
-                      style={{
-                        height: `${heightPct}%`,
-                        backgroundColor:
-                          value > 0
-                            ? isSelected || day.isToday
-                              ? 'var(--accent)'
-                              : 'color-mix(in srgb, var(--accent) 48%, transparent)'
-                            : 'color-mix(in srgb, var(--text-primary) 8%, transparent)',
-                        opacity: day.isFuture ? 0.4 : 1,
-                      }}
-                    />
-                  </div>
+                      className={`w-full ${hasWeeklyBars ? 'h-32' : 'h-8'} flex items-end justify-center`}
+                    >
+                      <div
+                        className="w-3 sm:w-4 rounded-full transition-all duration-300"
+                        style={{
+                          height: `${heightPct}%`,
+                          backgroundColor:
+                            value > 0
+                              ? isSelected || day.isToday
+                                ? 'var(--accent)'
+                                : 'color-mix(in srgb, var(--accent) 48%, transparent)'
+                              : 'color-mix(in srgb, var(--text-primary) 10%, transparent)',
+                          opacity: day.isFuture ? 0.4 : 1,
+                        }}
+                      />
+                    </div>
 
                   <div
                     className="px-2 py-1 rounded-full text-center leading-tight transition-colors"
@@ -716,9 +728,10 @@ export function StatsDashboard({
                       {toBanglaDigits(day.dayOfMonth)}
                     </div>
                   </div>
-                </button>
-              );
-            })}
+                  </button>
+                );
+              });
+            })()}
           </div>
 
           {selectedDay && renderDayNote(selectedDay)}
@@ -832,54 +845,63 @@ export function StatsDashboard({
             </div>
 
             <div className="grid grid-cols-12 gap-1 sm:gap-1.5 pt-2">
-              {yearly.months.map((m) => {
-                const val = getMetricValue(m, metric);
-                const heightPct =
-                  val > 0
-                    ? Math.max(8, Math.round((val / yearlyMonthMax) * 100))
-                    : 3;
-                const isSelected = selectedMonthIdx === m.monthIndex;
-
-                return (
-                  <button
-                    key={m.monthIndex}
-                    type="button"
-                    onClick={() => setSelectedMonthIdx(m.monthIndex)}
-                    aria-label={m.labelFull}
-                    className="flex flex-col items-center gap-2 py-1 cursor-pointer"
-                  >
-                    <div className="w-full h-28 flex items-end justify-center">
-                      <div
-                        className="w-2.5 sm:w-3.5 rounded-full transition-all duration-300"
-                        style={{
-                          height: `${heightPct}%`,
-                          backgroundColor:
-                            val > 0
-                              ? isSelected || m.isCurrentMonth
-                                ? 'var(--accent)'
-                                : 'color-mix(in srgb, var(--accent) 48%, transparent)'
-                              : 'color-mix(in srgb, var(--text-primary) 8%, transparent)',
-                          opacity: m.isFuture ? 0.4 : 1,
-                        }}
-                      />
-                    </div>
-                    <span
-                      className="text-[11px] sm:text-[10px] font-medium leading-none px-1 py-0.5 rounded"
-                      style={{
-                        backgroundColor: isSelected
-                          ? 'var(--accent-soft)'
-                          : 'transparent',
-                        color:
-                          isSelected || m.isCurrentMonth
-                            ? 'var(--accent)'
-                            : 'var(--text-muted)',
-                      }}
-                    >
-                      {m.labelShort}
-                    </span>
-                  </button>
+              {(() => {
+                const hasYearlyBars = yearly.months.some(
+                  (m) => getMetricValue(m, metric) > 0
                 );
-              })}
+                return yearly.months.map((m) => {
+                  const val = getMetricValue(m, metric);
+                  const heightPct =
+                    val > 0
+                      ? Math.max(8, Math.round((val / yearlyMonthMax) * 100))
+                      : hasYearlyBars
+                        ? 3
+                        : 18;
+                  const isSelected = selectedMonthIdx === m.monthIndex;
+
+                  return (
+                    <button
+                      key={m.monthIndex}
+                      type="button"
+                      onClick={() => setSelectedMonthIdx(m.monthIndex)}
+                      aria-label={m.labelFull}
+                      className="flex flex-col items-center gap-2 py-1 rounded-lg cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+                    >
+                      <div
+                        className={`w-full ${hasYearlyBars ? 'h-28' : 'h-8'} flex items-end justify-center`}
+                      >
+                        <div
+                          className="w-2.5 sm:w-3.5 rounded-full transition-all duration-300"
+                          style={{
+                            height: `${heightPct}%`,
+                            backgroundColor:
+                              val > 0
+                                ? isSelected || m.isCurrentMonth
+                                  ? 'var(--accent)'
+                                  : 'color-mix(in srgb, var(--accent) 48%, transparent)'
+                                : 'color-mix(in srgb, var(--text-primary) 10%, transparent)',
+                            opacity: m.isFuture ? 0.4 : 1,
+                          }}
+                        />
+                      </div>
+                      <span
+                        className="text-[11px] sm:text-[10px] font-medium leading-none px-0.5 py-0.5 rounded"
+                        style={{
+                          backgroundColor: isSelected
+                            ? 'var(--accent-soft)'
+                            : 'transparent',
+                          color:
+                            isSelected || m.isCurrentMonth
+                              ? 'var(--accent)'
+                              : 'var(--text-muted)',
+                        }}
+                      >
+                        {m.labelShort}
+                      </span>
+                    </button>
+                  );
+                });
+              })()}
             </div>
 
             {selectedMonth && (
@@ -896,10 +918,7 @@ export function StatsDashboard({
                   <span className="text-sm sm:text-xs font-medium">
                     {selectedMonth.labelFull}
                   </span>
-                  <span
-                    className="text-[13px] sm:text-[11px]"
-                    style={{ color: 'var(--text-muted)' }}
-                  >
+                  <span className="text-[13px] sm:text-[11px] text-muted">
                     {toBanglaDigits(selectedMonth.activeDays)} সক্রিয় দিন
                   </span>
                 </div>
@@ -909,6 +928,7 @@ export function StatsDashboard({
                     { label: 'দুআ', val: selectedMonth.duas },
                     { label: 'রুটিন', val: selectedMonth.routines },
                     { label: 'আয়াত', val: selectedMonth.ayahs },
+                    { label: 'মুহাসাবা', val: selectedMonth.muhasabah },
                   ].map((item) => (
                     <div
                       key={item.label}
@@ -925,9 +945,7 @@ export function StatsDashboard({
                       >
                         {toBanglaDigits(item.val)}
                       </span>
-                      <span style={{ color: 'var(--text-secondary)' }}>
-                        {item.label}
-                      </span>
+                      <span className="text-secondary">{item.label}</span>
                     </div>
                   ))}
                 </div>
@@ -936,30 +954,18 @@ export function StatsDashboard({
           </section>
 
           {/* 365-Day Contribution Grid */}
-          <section
-            className="pt-6 border-t space-y-3.5"
-            style={{ borderColor: 'var(--border-subtle)' }}
-          >
+          <section className="pt-6 sukoon-divider-top space-y-3.5">
             <div>
-              <h2
-                className="text-sm sm:text-xs font-medium"
-                style={{ color: 'var(--text-secondary)' }}
-              >
+              <h2 className="text-sm sm:text-xs font-medium text-secondary">
                 বার্ষিক অ্যাক্টিভিটি গ্রিড ({toBanglaDigits(yearly.year)})
               </h2>
-              <p
-                className="text-[13px] sm:text-[11px] mt-0.5"
-                style={{ color: 'var(--text-muted)' }}
-              >
+              <p className="text-[13px] sm:text-[11px] mt-0.5 text-muted">
                 যেকোনো ঘরে ট্যাপ করে ওই দিনের বিস্তারিত দেখুন
               </p>
             </div>
 
             <div className="flex items-start gap-2">
-              <div
-                className="grid grid-rows-7 gap-[3px] text-[11px] sm:text-[9px] leading-[11px] w-7 sm:w-6 shrink-0 pt-[16px] sm:pt-[15px]"
-                style={{ color: 'var(--text-muted)' }}
-              >
+              <div className="grid grid-rows-7 gap-[3px] text-[11px] sm:text-[10px] leading-[13px] sm:leading-[11px] w-7 sm:w-6 shrink-0 pt-[17px] sm:pt-[15px] text-muted">
                 <span>শনি</span>
                 <span className="opacity-0">রবি</span>
                 <span>সোম</span>
@@ -974,12 +980,11 @@ export function StatsDashboard({
                 className="overflow-x-auto pb-1.5 flex-1 min-w-0"
               >
                 <div className="inline-flex flex-col gap-1 min-w-max">
-                  <div className="flex items-center gap-[3px] h-[13px] sm:h-[11px]">
+                  <div className="flex items-center gap-[3px] h-[14px] sm:h-[12px]">
                     {yearly.weeks.map((week) => (
                       <div
                         key={`ml-${week.weekIndex}`}
-                        className="w-[11px] text-[11px] sm:text-[9px] leading-none overflow-visible whitespace-nowrap"
-                        style={{ color: 'var(--text-muted)' }}
+                        className="w-[13px] sm:w-[11px] text-[11px] sm:text-[10px] leading-none overflow-visible whitespace-nowrap text-muted"
                       >
                         {week.monthLabel ?? ''}
                       </div>
@@ -1002,7 +1007,7 @@ export function StatsDashboard({
                             return (
                               <span
                                 key={cell.dateKey}
-                                className="w-[11px] h-[11px]"
+                                className="w-[13px] h-[13px] sm:w-[11px] sm:h-[11px]"
                                 aria-hidden="true"
                               />
                             );
@@ -1024,7 +1029,7 @@ export function StatsDashboard({
                               onClick={() => setSelectedDayKey(cell.dateKey)}
                               title={formatDayDateBn(cell.date)}
                               aria-label={formatDayDateBn(cell.date)}
-                              className="w-[11px] h-[11px] rounded-[2.5px] cursor-pointer transition-transform hover:scale-125"
+                              className="w-[13px] h-[13px] sm:w-[11px] sm:h-[11px] rounded-[2.5px] cursor-pointer transition-transform hover:scale-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
                               style={{
                                 backgroundColor: colors.bg,
                                 opacity: cell.isFuture ? 0.35 : 1,
@@ -1192,13 +1197,7 @@ export function StatsDashboard({
 
       {/* Dedicated Qaza Namaz Statistics Section */}
       {(qazaSummary || periodQazaCompleted > 0) && (
-        <section
-          className="pt-5 space-y-3"
-          style={{
-            borderTop:
-              '1px solid color-mix(in srgb, var(--border-subtle) 70%, transparent)',
-          }}
-        >
+        <section className="pt-5 sukoon-divider-top space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold">কাজা নামাজ</h3>
             {onOpenQaza && (

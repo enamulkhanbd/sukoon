@@ -358,48 +358,35 @@ export function RamadanPrayerSettings({
                   ? 'মাহে রমজানের পূর্ণ সময়সূচি'
                   : 'সাহরি, ইফতার ও মাসিক সময়সূচি'}
               </div>
-              <p
-                className="text-[13px] sm:text-xs mt-0.5 leading-relaxed truncate tabular-nums"
-                style={{ color: 'var(--text-secondary)' }}
-              >
+              <p className="text-[13px] sm:text-xs mt-0.5 leading-relaxed tabular-nums text-secondary">
                 {formatHijriDateBn(fastingContext.hijri)} • সাহরি{' '}
                 {fastingContext.dailyTimes.sehriFormatted} • ইফতার{' '}
                 {fastingContext.dailyTimes.iftarFormatted}
               </p>
             </div>
           </div>
-          <ChevronRight
-            className="w-4 h-4 shrink-0 transition-transform group-hover:translate-x-0.5"
-            style={{ color: 'var(--text-muted)' }}
-          />
+          <ChevronRight className="w-4 h-4 shrink-0 transition-transform group-hover:translate-x-0.5 text-muted" />
         </button>
       )}
 
       {/* Today's 5 Waqts Preview */}
-      <div
-        className="rounded-2xl border p-3.5 space-y-2.5"
-        style={{
-          backgroundColor: 'var(--bg-elevated)',
-          borderColor: 'var(--border-subtle)',
-        }}
-      >
+      <div className="rounded-2xl border border-subtle bg-elevated p-3.5 space-y-2.5">
         <div className="flex items-center justify-between text-xs sm:text-[11px]">
-          <span
-            className="inline-flex items-center gap-1.5 font-medium"
-            style={{ color: 'var(--accent)' }}
-          >
+          <span className="inline-flex items-center gap-1.5 font-medium text-accent">
             <Clock className="w-3.5 h-3.5" />
             আজকের ওয়াক্ত ({fastingLocation.nameBn})
           </span>
-          <span style={{ color: 'var(--text-muted)' }}>
-            মাগরিবে রুটিন রিসেট
-          </span>
+          <span className="text-muted">মাগরিবে রুটিন রিসেট</span>
         </div>
         <div className="grid grid-cols-5 gap-1 text-center">
           {(
             [
               { id: 'fajr', label: 'ফজর', time: clock.todayWaqts.fajr },
-              { id: 'dhuhr', label: 'যোহর', time: clock.todayWaqts.dhuhr },
+              {
+                id: 'dhuhr',
+                label: clock.gregorianDate.getDay() === 5 ? 'জুমুআহ' : 'যোহর',
+                time: clock.todayWaqts.dhuhr,
+              },
               { id: 'asr', label: 'আসর', time: clock.todayWaqts.asr },
               { id: 'maghrib', label: 'মাগরিব', time: clock.todayWaqts.maghrib },
               { id: 'isha', label: 'এশা', time: clock.todayWaqts.isha },

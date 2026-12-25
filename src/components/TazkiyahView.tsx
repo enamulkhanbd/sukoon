@@ -357,7 +357,7 @@ export function TazkiyahView({
             elevated
             value={query}
             onChange={setQuery}
-            placeholder="গুণাবলী বা কবীরা গুনাহ খুঁজুন (যেমন: ইখলাস, সবর, গীবত, সুদ)..."
+            placeholder="গুণাবলী বা গুনাহ খুঁজুন (ইখলাস, সবর, গীবত)..."
           />
         </div>
       </section>

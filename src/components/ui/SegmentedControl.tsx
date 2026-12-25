@@ -55,7 +55,7 @@ export function SegmentedControl<T extends string | number>({
             type="button"
             aria-pressed={active}
             onClick={() => onChange(opt.value)}
-            className={`flex items-center justify-center gap-1.5 rounded-xl font-medium whitespace-nowrap transition-colors cursor-pointer active:scale-[0.98] ${itemSizeClass} ${
+            className={`flex items-center justify-center gap-1.5 rounded-xl font-medium whitespace-nowrap transition-colors cursor-pointer active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${itemSizeClass} ${
               active ? 'bg-accent text-accent-text' : 'bg-transparent text-secondary'
             }`}
           >

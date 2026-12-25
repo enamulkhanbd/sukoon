@@ -49,6 +49,7 @@
 
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
+  --color-danger-text: var(--danger-text);
 }
 
 /* Editorial hairline utilities */

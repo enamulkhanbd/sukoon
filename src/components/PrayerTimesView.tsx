@@ -23,7 +23,7 @@ import {
 } from '../utils/islamicTime';
 import { addDays, formatDateKey, MONTH_NAMES_BN } from '../utils/stats';
 import { TopBar } from './NavigationChrome';
-import { Badge, Section } from './ui';
+import { Badge, IconButton, Section } from './ui';
 
 interface PrayerTimesViewProps {
   settings: Settings;
@@ -319,14 +319,14 @@ export function PrayerTimesView({
         subtitle={todayDateLabelBn}
         onBack={onBack}
         rightActions={
-          <button
-            type="button"
+          <IconButton
+            label="লোকেশন ও হিসাব পদ্ধতি পরিবর্তন"
+            variant="surface"
+            size="sm"
             onClick={onOpenSettings}
-            aria-label="লোকেশন ও হিসাব পদ্ধতি পরিবর্তন"
-            className="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer transition-opacity active:opacity-70 text-secondary"
           >
             <Settings2 className="w-4 h-4" />
-          </button>
+          </IconButton>
         }
       />
 
@@ -347,14 +347,14 @@ export function PrayerTimesView({
                     ? 'চলমান ওয়াক্ত'
                     : 'পরবর্তী ওয়াক্ত'}
               </span>
-              <h1
+              <h2
                 className="text-2xl font-bold leading-tight"
                 style={{
                   color: isForbidden ? 'var(--danger)' : 'var(--text-primary)',
                 }}
               >
                 {heroTitleBn}
-              </h1>
+              </h2>
               <p className="text-xs tabular-nums text-secondary">
                 {heroRangeBn}
               </p>
@@ -433,7 +433,7 @@ export function PrayerTimesView({
           <button
             type="button"
             onClick={onOpenSettings}
-            className="font-semibold shrink-0 cursor-pointer transition-opacity active:opacity-70 text-accent"
+            className="min-h-[40px] sm:min-h-0 px-2 -mr-2 inline-flex items-center rounded-lg font-semibold shrink-0 cursor-pointer transition-opacity active:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 text-accent"
           >
             পরিবর্তন করুন
           </button>

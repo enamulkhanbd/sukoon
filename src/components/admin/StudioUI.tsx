@@ -575,9 +575,10 @@ export function StudioSwitch({
         }}
       >
         <span
-          className={`pointer-events-none inline-block h-4 w-4 rounded-full bg-white shadow-sm transform transition-transform duration-150 mt-0.5 ${
+          className={`pointer-events-none inline-block h-4 w-4 rounded-full shadow-sm transform transition-transform duration-150 mt-0.5 ${
             checked ? 'translate-x-[18px]' : 'translate-x-0.5'
           }`}
+          style={{ backgroundColor: 'var(--st-bg-input)' }}
         />
       </span>
       <span className="min-w-0">

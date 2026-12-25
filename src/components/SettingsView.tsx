@@ -71,6 +71,7 @@ import {
   Badge,
   Button,
   ConfirmDialog,
+  ProgressBar,
   SegmentedControl,
   Switch,
 } from './ui';
@@ -282,13 +283,7 @@ export function SettingsView({
         </section>
 
         {/* 2. Reading Environment & Typography */}
-        <section
-          className="pt-6 border-t space-y-5"
-          style={{
-            borderColor:
-              'color-mix(in srgb, var(--border-subtle) 70%, transparent)',
-          }}
-        >
+        <section className="pt-6 sukoon-divider-top space-y-5">
           <h3 className="text-base sm:text-sm font-semibold">পড়ার পরিবেশ</h3>
 
           <FontSizeControl
@@ -301,10 +296,7 @@ export function SettingsView({
               <div className="text-sm sm:text-xs font-medium">
                 তিলাওয়াতের সময় স্ক্রিন চালু রাখুন
               </div>
-              <div
-                className="text-[13px] sm:text-[11px] mt-0.5"
-                style={{ color: 'var(--text-muted)' }}
-              >
+              <div className="text-[13px] sm:text-[11px] mt-0.5 text-muted">
                 Screen Wake Lock ব্যবহার করে স্ক্রিন বন্ধ হওয়া রোধ করে
               </div>
             </div>
@@ -327,10 +319,7 @@ export function SettingsView({
           <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-sm sm:text-xs font-medium">অটো-স্ক্রল গতি</span>
-              <span
-                className="text-[13px] sm:text-[11px]"
-                style={{ color: 'var(--text-muted)' }}
-              >
+              <span className="text-[13px] sm:text-[11px] text-muted">
                 স্পর্শ করলে স্বয়ংক্রিয়ভাবে বিরতি নেয়
               </span>
             </div>
@@ -356,19 +345,10 @@ export function SettingsView({
         </section>
 
         {/* 3. Location, Prayer Times, Hijri & Fasting Schedule */}
-        <section
-          className="pt-6 border-t space-y-4"
-          style={{
-            borderColor:
-              'color-mix(in srgb, var(--border-subtle) 70%, transparent)',
-          }}
-        >
+        <section className="pt-6 sukoon-divider-top space-y-4">
           <div>
             <h3 className="text-base sm:text-sm font-semibold">অবস্থান, হিজরি ও রোজার সময়সূচি</h3>
-            <p
-              className="text-sm sm:text-xs mt-1"
-              style={{ color: 'var(--text-secondary)' }}
-            >
+            <p className="text-sm sm:text-xs mt-1 text-secondary">
               আপনার শহর, হিসাবের পদ্ধতি, সময়ের ফরম্যাট ও হিজরি তারিখ সমন্বয় করুন
             </p>
           </div>
@@ -380,20 +360,11 @@ export function SettingsView({
         </section>
 
         {/* 4. Offline Quran Storage */}
-        <section
-          className="pt-6 border-t space-y-4"
-          style={{
-            borderColor:
-              'color-mix(in srgb, var(--border-subtle) 70%, transparent)',
-          }}
-        >
+        <section className="pt-6 sukoon-divider-top space-y-4">
           <div className="flex items-start justify-between gap-3">
             <div>
               <h3 className="text-base sm:text-sm font-semibold">অফলাইন কুরআন সংরক্ষণ</h3>
-              <p
-                className="text-sm sm:text-xs mt-1 tabular-nums"
-                style={{ color: 'var(--text-secondary)' }}
-              >
+              <p className="text-sm sm:text-xs mt-1 tabular-nums text-secondary">
                 {toBanglaDigits(cachedCount)} / ১১৪ সূরা সংরক্ষিত (
                 {toBanglaDigits(offlinePercent)}%)
               </p>
@@ -406,31 +377,16 @@ export function SettingsView({
             )}
           </div>
 
-          <div
-            className="h-[3px] rounded-full overflow-hidden"
-            style={{
-              backgroundColor:
-                'color-mix(in srgb, var(--text-primary) 10%, transparent)',
-            }}
-          >
-            <div
-              className="h-full rounded-full transition-all duration-300"
-              style={{
-                width: `${
-                  downloading && downloadProgress
-                    ? Math.round((downloadProgress.completed / 114) * 100)
-                    : offlinePercent
-                }%`,
-                backgroundColor: 'var(--accent)',
-              }}
-            />
-          </div>
+          <ProgressBar
+            value={
+              downloading && downloadProgress
+                ? Math.round((downloadProgress.completed / 114) * 100)
+                : offlinePercent
+            }
+          />
 
           {downloading && downloadProgress && (
-            <p
-              className="text-xs flex items-center gap-2"
-              style={{ color: 'var(--accent)' }}
-            >
+            <p className="text-xs flex items-center gap-2 text-accent">
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
               <span>
                 ডাউনলোড হচ্ছে: {toBanglaDigits(downloadProgress.completed)}/১১৪ •{' '}
@@ -461,13 +417,7 @@ export function SettingsView({
         </section>
 
         {/* 3b. Unified Smart App & Content Update */}
-        <section
-          className="pt-6 border-t space-y-2.5"
-          style={{
-            borderColor:
-              'color-mix(in srgb, var(--border-subtle) 70%, transparent)',
-          }}
-        >
+        <section className="pt-6 sukoon-divider-top space-y-2.5">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
               <h3 className="text-base sm:text-sm font-semibold">
@@ -554,31 +504,16 @@ export function SettingsView({
 
         {/* Account & cloud sync */}
         {cloud.configured && (
-          <section
-            className="pt-6 border-t space-y-4"
-            style={{
-              borderColor:
-                'color-mix(in srgb, var(--border-subtle) 70%, transparent)',
-            }}
-          >
+          <section className="pt-6 sukoon-divider-top space-y-4">
             <div className="flex items-start gap-3">
-              <span
-                className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 mt-0.5"
-                style={{
-                  backgroundColor: 'var(--accent-soft)',
-                  color: 'var(--accent)',
-                }}
-              >
+              <span className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 mt-0.5 bg-accent-soft text-accent">
                 <Cloud className="w-4 h-4" />
               </span>
               <div className="min-w-0">
                 <h3 className="text-base sm:text-sm font-semibold">
                   অ্যাকাউন্ট ও ক্লাউড সিংক
                 </h3>
-                <p
-                  className="text-[13px] sm:text-xs mt-1 leading-relaxed"
-                  style={{ color: 'var(--text-muted)' }}
-                >
+                <p className="text-[13px] sm:text-xs mt-1 leading-relaxed text-muted">
                   {cloud.user
                     ? `${cloud.user.email ?? 'Gmail'} দিয়ে যুক্ত • ${
                         cloud.syncing
@@ -593,10 +528,7 @@ export function SettingsView({
             </div>
 
             {cloud.error && (
-              <p
-                className="text-[13px] sm:text-xs leading-snug"
-                style={{ color: 'var(--danger)' }}
-              >
+              <p className="text-[13px] sm:text-xs leading-snug text-danger">
                 {cloud.error}
               </p>
             )}
@@ -628,8 +560,7 @@ export function SettingsView({
                   type="button"
                   onClick={() => setConfirmDeleteCloud(true)}
                   disabled={cloud.syncing}
-                  className="inline-flex items-center gap-1.5 min-h-[40px] text-[13px] sm:text-xs font-medium cursor-pointer disabled:opacity-50"
-                  style={{ color: 'var(--danger)' }}
+                  className="inline-flex items-center gap-1.5 min-h-[40px] text-[13px] sm:text-xs font-medium cursor-pointer disabled:opacity-50 text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 rounded-lg"
                 >
                   <Trash2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                   ক্লাউডে রাখা আমার ডেটা মুছে ফেলুন
@@ -654,19 +585,10 @@ export function SettingsView({
         )}
 
         {/* 4. Data Portability & Backup */}
-        <section
-          className="pt-6 border-t space-y-4"
-          style={{
-            borderColor:
-              'color-mix(in srgb, var(--border-subtle) 70%, transparent)',
-          }}
-        >
+        <section className="pt-6 sukoon-divider-top space-y-4">
           <div>
             <h3 className="text-base sm:text-sm font-semibold">ডেটা পোর্টেবিলিটি ও ব্যাকআপ</h3>
-            <p
-              className="text-[13px] sm:text-xs mt-1 leading-relaxed"
-              style={{ color: 'var(--text-muted)' }}
-            >
+            <p className="text-[13px] sm:text-xs mt-1 leading-relaxed text-muted">
               {cloud.user
                 ? 'আপনার ডেটা এই ডিভাইসে এবং সিংক করা Gmail অ্যাকাউন্টের ক্লাউডে সংরক্ষিত আছে। এর বাইরে চাইলে JSON ফাইল হিসেবেও ব্যাকআপ বা রিস্টোর করতে পারেন।'
                 : 'আপনার রুটিন, পরিসংখ্যান ও সব ডেটা এই ডিভাইসেই সুরক্ষিত। চাইলে JSON ফাইল হিসেবে ব্যাকআপ বা রিস্টোর করুন।'}
@@ -706,23 +628,14 @@ export function SettingsView({
         </section>
 
         {/* Privacy */}
-        <section
-          className="pt-6 border-t space-y-3"
-          style={{
-            borderColor:
-              'color-mix(in srgb, var(--border-subtle) 70%, transparent)',
-          }}
-        >
+        <section className="pt-6 sukoon-divider-top space-y-3">
           <h3 className="text-base sm:text-sm font-semibold">গোপনীয়তা</h3>
           <div className="flex items-center justify-between gap-4">
             <div className="min-w-0">
               <div className="text-sm sm:text-xs font-medium">
                 বেনামী ব্যবহার-পরিসংখ্যান পাঠান
               </div>
-              <div
-                className="text-[13px] sm:text-[11px] mt-0.5 leading-relaxed"
-                style={{ color: 'var(--text-muted)' }}
-              >
+              <div className="text-[13px] sm:text-[11px] mt-0.5 leading-relaxed text-muted">
                 দিনে একবার একটি এলোমেলো ইনস্টল আইডি, প্ল্যাটফর্ম (Android, iOS বা
                 ডেস্কটপ), থিম ও অ্যাপ ইনস্টল করা আছে কিনা পাঠানো হয়। নাম, ইমেইল,
                 অবস্থান বা আপনার আমলের কোনো তথ্য নয়। শুধু কতজন অ্যাপ ব্যবহার করছেন তা
@@ -747,21 +660,9 @@ export function SettingsView({
         </section>
 
         {/* 5. PWA Install */}
-        <section
-          className="pt-6 border-t flex items-center justify-between gap-4 pb-2"
-          style={{
-            borderColor:
-              'color-mix(in srgb, var(--border-subtle) 70%, transparent)',
-          }}
-        >
+        <section className="pt-6 sukoon-divider-top flex items-center justify-between gap-4 pb-2">
           <div className="flex items-start gap-3 min-w-0">
-            <span
-              className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 mt-0.5"
-              style={{
-                backgroundColor: 'var(--accent-soft)',
-                color: 'var(--accent)',
-              }}
-            >
+            <span className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 mt-0.5 bg-accent-soft text-accent">
               <Smartphone className="w-4 h-4" />
             </span>
             <div>

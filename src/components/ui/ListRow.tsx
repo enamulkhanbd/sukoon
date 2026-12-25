@@ -27,7 +27,7 @@ export function ListRow({
 }: ListRowProps) {
   const baseClass = `w-full min-h-[48px] sm:min-h-0 py-3.5 sm:py-3 flex items-center justify-between gap-3.5 sm:gap-3 text-left ${
     divided ? 'sukoon-divider-soft-top' : ''
-  } ${onClick ? 'cursor-pointer transition-opacity active:opacity-70' : ''} ${className}`.trim();
+  } ${onClick ? 'cursor-pointer rounded-lg transition-opacity active:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50' : ''} ${className}`.trim();
 
   const content = (
     <>

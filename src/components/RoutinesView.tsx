@@ -973,20 +973,15 @@ export function RoutinesView({
     return (
       <div
         key={tpl.id}
-        role="button"
-        tabIndex={0}
-        onClick={() => setPreviewTemplate(tpl)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            setPreviewTemplate(tpl);
-          }
-        }}
-        className={`py-3.5 sm:py-3 flex items-center justify-between gap-3 transition-opacity active:opacity-75 cursor-pointer group ${
+        className={`py-3.5 sm:py-3 flex items-center justify-between gap-3 group ${
           index > 0 ? 'sukoon-divider-soft-top' : 'pt-1'
         } ${isAdopted ? 'opacity-80' : ''}`}
       >
-        <div className="min-w-0 flex-1 space-y-0.5">
+        <button
+          type="button"
+          onClick={() => setPreviewTemplate(tpl)}
+          className="min-w-0 flex-1 text-left space-y-0.5 cursor-pointer rounded-lg transition-opacity active:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+        >
           <div className="flex items-center gap-2 min-w-0 flex-wrap">
             <h3 className="font-semibold text-[15px] leading-snug truncate">
               {tpl.title}
@@ -1005,25 +1000,28 @@ export function RoutinesView({
           <p className="text-[11px] truncate text-muted pt-0.5">
             {scheduleText} • {formatRoutineSummaryBn(summary)}
           </p>
-        </div>
+        </button>
 
         {isAdopted ? (
-          <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => setPreviewTemplate(tpl)}
+            aria-label={`${tpl.title} বিস্তারিত দেখুন`}
+            className="flex items-center gap-1.5 shrink-0 min-h-[40px] sm:min-h-0 px-1 rounded-lg cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+          >
             <span
               className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-accent-soft text-accent"
               title="যোগ করা আছে"
-              aria-label="যোগ করা আছে"
             >
               <Check className="w-3.5 h-3.5" />
             </span>
             <ChevronRight className="w-4 h-4 shrink-0 transition-transform group-hover:translate-x-0.5 text-muted" />
-          </div>
+          </button>
         ) : (
           <PillButton
             variant="soft"
             size="sm"
-            onClick={(e) => {
-              e.stopPropagation();
+            onClick={() => {
               void handleAdoptTemplate(tpl, false);
             }}
             aria-label={`${tpl.title} যোগ করুন`}

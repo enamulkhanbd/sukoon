@@ -23,12 +23,12 @@ import {
 } from '../utils/islamicTime';
 import { addDays, formatDateKey } from '../utils/stats';
 
-/** Fixed Jummah identity — not theme tokens, so Friday stays special on Paper, Olive, and Sky. */
-const JUMMAH_INK = '#14362c';
-const JUMMAH_INK_SOFT = 'rgba(20, 54, 44, 0.72)';
-const JUMMAH_SAFFRON = '#7a4e0c';
-const JUMMAH_GOLD = '#e8c56a';
-const JUMMAH_EMERALD = '#0f6b4c';
+/** Theme-aware Jummah identity tokens defined in src/index.css (Light + Dark). */
+const JUMMAH_INK = 'var(--jummah-ink)';
+const JUMMAH_INK_SOFT = 'var(--jummah-ink-soft)';
+const JUMMAH_SAFFRON = 'var(--jummah-saffron)';
+const JUMMAH_GOLD = 'var(--jummah-gold)';
+const JUMMAH_EMERALD = 'var(--jummah-emerald)';
 
 function JummahMark({ className }: { className?: string }) {
   return (
@@ -185,7 +185,7 @@ export function PrayerTimesCard({
   const iconColor = isForbidden
     ? 'var(--danger)'
     : isJummah
-      ? '#fbf6ea'
+      ? 'var(--jummah-icon)'
       : 'var(--accent)';
   const iconBg = isForbidden
     ? 'color-mix(in srgb, var(--danger) 14%, transparent)'
@@ -195,7 +195,7 @@ export function PrayerTimesCard({
   const trackBg = isForbidden
     ? 'color-mix(in srgb, var(--danger) 16%, transparent)'
     : isJummah
-      ? 'rgba(20, 54, 44, 0.12)'
+      ? 'var(--jummah-track)'
       : 'color-mix(in srgb, var(--accent) 16%, transparent)';
   const progressBg = isForbidden
     ? 'var(--danger)'
@@ -205,11 +205,8 @@ export function PrayerTimesCard({
 
   const sectionStyle = isJummah
     ? {
-        backgroundColor: '#f8efd4',
-        backgroundImage: [
-          'radial-gradient(75% 160% at 100% -20%, rgba(255, 250, 232, 0.95) 0%, rgba(255, 250, 232, 0) 52%)',
-          'linear-gradient(108deg, #e5f2ea 0%, #f7edd4 46%, #efd08a 100%)',
-        ].join(', '),
+        backgroundColor: 'var(--jummah-bg)',
+        backgroundImage: 'var(--jummah-bg-image)',
       }
     : {
         backgroundColor: isForbidden
@@ -226,7 +223,7 @@ export function PrayerTimesCard({
       type="button"
       onClick={onOpenPrayerTimes}
       aria-label={ariaSummary}
-      className="relative w-full text-left overflow-hidden rounded-xl px-4 py-3 sm:px-3.5 sm:py-2.5 space-y-2.5 sm:space-y-2 cursor-pointer group transition-opacity active:opacity-80"
+      className="relative w-full text-left overflow-hidden rounded-xl px-4 py-3 sm:px-3.5 sm:py-2.5 space-y-2.5 sm:space-y-2 cursor-pointer group transition-opacity active:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
       style={sectionStyle}
     >
       {/* Header Row */}
@@ -253,7 +250,7 @@ export function PrayerTimesCard({
               {titleBn}
             </p>
             <p
-              className="text-[13px] sm:text-[11px] leading-snug truncate tabular-nums"
+              className="text-[13px] sm:text-[11px] leading-snug tabular-nums"
               style={{ color: subtitleColor }}
             >
               {subtitleBn}
@@ -269,7 +266,7 @@ export function PrayerTimesCard({
             {remainingFormattedBn} বাকি
           </p>
           <p
-            className="text-[11px] sm:text-[10px] leading-tight"
+            className="text-[11px] leading-tight"
             style={{ color: mutedColor }}
           >
             {countdownCaptionBn}
@@ -306,7 +303,7 @@ export function PrayerTimesCard({
             <span className="truncate">{contextualNafl.labelBn}</span>
             {contextualNafl.isActive && (
               <span
-                className="inline-flex items-center gap-1 text-[10px] font-semibold shrink-0"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold shrink-0"
                 style={{ color: toneColor }}
               >
                 <span

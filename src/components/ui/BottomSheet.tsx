@@ -12,6 +12,7 @@ interface BottomSheetProps {
   iconBgClass?: string;
   maxWidthClass?: string;
   ariaLabel?: string;
+  glass?: boolean;
   footer?: ReactNode;
   children: ReactNode;
 }
@@ -29,6 +30,7 @@ export function BottomSheet({
   iconBgClass = 'bg-accent-soft text-accent',
   maxWidthClass = 'max-w-lg',
   ariaLabel,
+  glass = false,
   footer,
   children,
 }: BottomSheetProps) {
@@ -126,7 +128,9 @@ export function BottomSheet({
         role="dialog"
         aria-modal="true"
         aria-label={ariaLabel ?? title}
-        className={`w-full ${maxWidthClass} max-h-[90vh] flex flex-col rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl bg-elevated border border-subtle`}
+        className={`w-full ${maxWidthClass} max-h-[90vh] flex flex-col rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl ${
+          glass ? 'sukoon-glass-sheet' : 'bg-elevated border border-subtle'
+        }`}
         style={{
           transform: sheet.panelTransform,
           transition: sheet.dragging
@@ -136,27 +140,33 @@ export function BottomSheet({
       >
         {/* Drag Handle Header */}
         <div
-          className="px-5 pt-3.5 pb-4 sm:pt-3 sm:pb-3.5 border-b border-subtle flex items-center justify-between gap-3 touch-none"
+          className="px-5 pt-2.5 pb-4 sm:pt-3 sm:pb-3.5 border-b border-subtle touch-none"
           {...sheet.dragHandleProps}
         >
-          <div className="flex items-center gap-3 sm:gap-2.5 min-w-0">
-            {icon && (
-              <span
-                className={`w-9 h-9 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shrink-0 ${iconBgClass}`}
-              >
-                {icon}
-              </span>
-            )}
-            <div className="min-w-0">
-              <h2 className="text-base sm:text-sm font-semibold truncate">{title}</h2>
-              {subtitle && (
-                <p className="text-[13px] sm:text-[11px] text-muted truncate">{subtitle}</p>
+          <div
+            aria-hidden="true"
+            className="w-9 h-1 rounded-full mx-auto mb-2.5 sm:hidden bg-muted/45"
+          />
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 sm:gap-2.5 min-w-0">
+              {icon && (
+                <span
+                  className={`w-9 h-9 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shrink-0 ${iconBgClass}`}
+                >
+                  {icon}
+                </span>
               )}
+              <div className="min-w-0">
+                <h2 className="text-base sm:text-sm font-semibold truncate">{title}</h2>
+                {subtitle && (
+                  <p className="text-[13px] sm:text-[11px] text-muted truncate">{subtitle}</p>
+                )}
+              </div>
             </div>
+            <IconButton label="বন্ধ করুন" onClick={dismissSheet}>
+              <X className="w-[18px] h-[18px] sm:w-4 sm:h-4" />
+            </IconButton>
           </div>
-          <IconButton label="বন্ধ করুন" onClick={dismissSheet}>
-            <X className="w-[18px] h-[18px] sm:w-4 sm:h-4" />
-          </IconButton>
         </div>
 
         {/* Scrollable Content */}

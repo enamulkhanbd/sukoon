@@ -26,7 +26,7 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   subtle: 'bg-surface text-secondary font-medium',
   outline: 'bg-elevated border border-subtle text-primary font-medium',
   ghost: 'bg-transparent text-secondary font-medium',
-  danger: 'bg-danger text-white font-semibold',
+  danger: 'bg-danger text-danger-text font-semibold',
   'danger-soft': 'bg-danger-soft text-danger font-semibold',
 };
 
@@ -59,7 +59,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={`inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all active:opacity-80 disabled:opacity-45 disabled:cursor-default ${
+      className={`inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all active:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-45 disabled:cursor-default ${
         fullWidth ? 'w-full' : ''
       } ${SHAPE_CLASSES[shape]} ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${className}`.trim()}
       {...rest}

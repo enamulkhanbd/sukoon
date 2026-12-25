@@ -572,48 +572,41 @@ export function ThemePicker({
   onSelect,
 }: ThemePickerProps) {
   return (
-    <div
-      className="grid grid-cols-3 gap-1 p-1 rounded-2xl"
-      style={{
-        backgroundColor:
-          'color-mix(in srgb, var(--text-primary) 5%, transparent)',
-      }}
-    >
-      {THEME_OPTIONS.map((t) => {
+    <SegmentedControl
+      ariaLabel="থিম নির্বাচন"
+      value={value}
+      options={THEME_OPTIONS.map((t) => {
         const active = value === t.id;
         const { swatchBg, swatchAccent } = getThemeVariantMeta(t.id, mode);
-        return (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => onSelect(t.id, t.label)}
-            aria-pressed={active}
-            className="flex items-center justify-center gap-2 min-h-[44px] sm:min-h-0 py-2.5 sm:py-2 px-2.5 rounded-xl text-sm sm:text-xs font-medium whitespace-nowrap transition-colors cursor-pointer active:scale-[0.98]"
-            style={{
-              backgroundColor: active ? 'var(--accent)' : 'transparent',
-              color: active ? 'var(--accent-text)' : 'var(--text-secondary)',
-            }}
-          >
-            <span
-              className="w-4 h-4 rounded-full border shrink-0 flex items-center justify-center"
-              style={{
-                backgroundColor: swatchBg,
-                borderColor: active
-                  ? 'color-mix(in srgb, var(--accent-text) 55%, transparent)'
-                  : 'color-mix(in srgb, var(--text-primary) 24%, transparent)',
-              }}
-              aria-hidden="true"
-            >
+        return {
+          value: t.id,
+          label: (
+            <>
               <span
-                className="w-1.5 h-1.5 rounded-full"
-                style={{ backgroundColor: swatchAccent }}
-              />
-            </span>
-            <span>{t.label}</span>
-          </button>
-        );
+                className="w-4 h-4 rounded-full border shrink-0 flex items-center justify-center"
+                style={{
+                  backgroundColor: swatchBg,
+                  borderColor: active
+                    ? 'color-mix(in srgb, var(--accent-text) 55%, transparent)'
+                    : 'color-mix(in srgb, var(--text-primary) 24%, transparent)',
+                }}
+                aria-hidden="true"
+              >
+                <span
+                  className="w-1.5 h-1.5 rounded-full"
+                  style={{ backgroundColor: swatchAccent }}
+                />
+              </span>
+              <span>{t.label}</span>
+            </>
+          ),
+        };
       })}
-    </div>
+      onChange={(themeId) => {
+        const opt = THEME_OPTIONS.find((t) => t.id === themeId);
+        onSelect(themeId, opt?.label ?? themeId);
+      }}
+    />
   );
 }
 
@@ -636,51 +629,44 @@ interface GlassPickerProps {
 /** Apple-style 3-step glass transparency selector (Clear / Frosted / Solid). */
 export function GlassPicker({ value, onSelect }: GlassPickerProps) {
   return (
-    <div
-      className="grid grid-cols-3 gap-1 p-1 rounded-2xl"
-      style={{
-        backgroundColor:
-          'color-mix(in srgb, var(--text-primary) 5%, transparent)',
-      }}
-    >
-      {GLASS_OPTIONS.map((opt) => {
+    <SegmentedControl
+      ariaLabel="গ্লাস ইফেক্ট নির্বাচন"
+      value={value}
+      options={GLASS_OPTIONS.map((opt) => {
         const active = value === opt.id;
-        return (
-          <button
-            key={opt.id}
-            type="button"
-            onClick={() => onSelect(opt.id, opt.label)}
-            aria-pressed={active}
-            className="flex items-center justify-center gap-1.5 sm:gap-2 min-h-[44px] sm:min-h-0 py-2.5 sm:py-2 px-2 rounded-xl text-sm sm:text-xs font-medium whitespace-nowrap transition-colors cursor-pointer active:scale-[0.98]"
-            style={{
-              backgroundColor: active ? 'var(--accent)' : 'transparent',
-              color: active ? 'var(--accent-text)' : 'var(--text-secondary)',
-            }}
-          >
-            <span
-              className="w-3.5 h-3.5 rounded-full border shrink-0 relative overflow-hidden"
-              style={{
-                borderColor: active
-                  ? 'color-mix(in srgb, var(--accent-text) 70%, transparent)'
-                  : 'color-mix(in srgb, var(--text-primary) 30%, transparent)',
-              }}
-              aria-hidden="true"
-            >
+        return {
+          value: opt.id,
+          label: (
+            <>
               <span
-                className="absolute inset-0"
+                className="w-3.5 h-3.5 rounded-full border shrink-0 relative overflow-hidden"
                 style={{
-                  backgroundColor: active
-                    ? 'var(--accent-text)'
-                    : 'var(--text-secondary)',
-                  opacity: opt.fillOpacity,
+                  borderColor: active
+                    ? 'color-mix(in srgb, var(--accent-text) 70%, transparent)'
+                    : 'color-mix(in srgb, var(--text-primary) 30%, transparent)',
                 }}
-              />
-            </span>
-            <span>{opt.label}</span>
-          </button>
-        );
+                aria-hidden="true"
+              >
+                <span
+                  className="absolute inset-0"
+                  style={{
+                    backgroundColor: active
+                      ? 'var(--accent-text)'
+                      : 'var(--text-secondary)',
+                    opacity: opt.fillOpacity,
+                  }}
+                />
+              </span>
+              <span>{opt.label}</span>
+            </>
+          ),
+        };
       })}
-    </div>
+      onChange={(glassId) => {
+        const opt = GLASS_OPTIONS.find((o) => o.id === glassId);
+        onSelect(glassId, opt?.label ?? glassId);
+      }}
+    />
   );
 }
 
@@ -765,11 +751,8 @@ export function FontSizeControl({
     <div className="space-y-2.5">
       <div className="flex items-center justify-between text-sm sm:text-xs">
         <span className="font-medium">{label}</span>
-        <span
-          className="font-medium tabular-nums"
-          style={{ color: 'var(--accent)' }}
-        >
-          {toBanglaDigits(activeStop.size)} px
+        <span className="font-medium tabular-nums text-accent">
+          {toBanglaDigits(activeStop.size)} পিক্সেল
         </span>
       </div>
 
@@ -786,19 +769,17 @@ export function FontSizeControl({
           />
           {/* Filled Track */}
           <div
-            className="absolute inset-y-0 left-0 rounded-full transition-[width] duration-150"
+            className="absolute inset-y-0 left-0 rounded-full transition-[width] duration-150 bg-accent"
             style={{
               width: `${percent}%`,
-              backgroundColor: 'var(--accent)',
             }}
           />
           {/* Elevated Circular Thumb */}
           <span
             aria-hidden="true"
-            className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-5 h-5 rounded-full border shadow-sm transition-[left] duration-150 pointer-events-none"
+            className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-5 h-5 rounded-full border shadow-sm transition-[left] duration-150 pointer-events-none bg-elevated"
             style={{
               left: `${percent}%`,
-              backgroundColor: 'var(--bg-elevated)',
               borderColor:
                 'color-mix(in srgb, var(--accent) 45%, var(--border-subtle))',
             }}
@@ -813,7 +794,7 @@ export function FontSizeControl({
           step={1}
           value={percent}
           aria-label={label}
-          aria-valuetext={`${toBanglaDigits(activeStop.size)} px`}
+          aria-valuetext={`${toBanglaDigits(activeStop.size)} পিক্সেল`}
           onKeyDown={handleKeyDown}
           onChange={(e) => {
             const next = snapByTrackPosition(Number(e.target.value));
@@ -824,7 +805,7 @@ export function FontSizeControl({
       </div>
 
       {/* Clickable Grouped-Spacing Preset Stop Labels */}
-      <div className="relative h-6 mx-2.5">
+      <div className="relative h-9 sm:h-6 mx-2.5">
         {FONT_SIZE_STOPS.map((stop) => {
           const active = activeStop.size === stop.size;
           return (
@@ -833,11 +814,11 @@ export function FontSizeControl({
               type="button"
               onClick={() => onChange(stop.size)}
               aria-pressed={active}
-              className="absolute top-0 -translate-x-1/2 px-1 py-1 sm:px-0.5 sm:py-0.5 text-xs sm:text-[11px] tabular-nums transition-colors cursor-pointer"
+              className={`absolute top-0 -translate-x-1/2 min-h-[36px] min-w-[28px] sm:min-h-0 sm:min-w-0 inline-flex items-center justify-center px-1 sm:px-0.5 rounded-lg text-xs sm:text-[11px] tabular-nums transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ${
+                active ? 'text-primary font-bold' : 'text-muted font-normal'
+              }`}
               style={{
                 left: `${stop.pos}%`,
-                color: active ? 'var(--text-primary)' : 'var(--text-muted)',
-                fontWeight: active ? 700 : 400,
               }}
             >
               {toBanglaDigits(stop.size)}

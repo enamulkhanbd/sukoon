@@ -39,7 +39,7 @@ export function Accordion({
           type="button"
           aria-expanded={open}
           onClick={onToggle}
-          className="w-full min-h-[46px] sm:min-h-0 px-4 py-3 sm:px-3.5 sm:py-2.5 flex items-center justify-between gap-3 text-left cursor-pointer bg-surface transition-opacity active:opacity-80"
+          className="w-full min-h-[46px] sm:min-h-0 px-4 py-3 sm:px-3.5 sm:py-2.5 flex items-center justify-between gap-3 text-left cursor-pointer bg-surface transition-opacity active:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/50"
         >
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
             {icon && <span className="shrink-0 text-accent">{icon}</span>}
@@ -76,7 +76,7 @@ export function Accordion({
         type="button"
         aria-expanded={open}
         onClick={onToggle}
-        className="w-full min-h-[48px] sm:min-h-0 py-3.5 sm:py-3 flex items-center justify-between gap-3 text-left cursor-pointer transition-opacity active:opacity-75"
+        className="w-full min-h-[48px] sm:min-h-0 py-3.5 sm:py-3 flex items-center justify-between gap-3 text-left cursor-pointer rounded-lg transition-opacity active:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
       >
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
           {icon && <span className="shrink-0 text-accent">{icon}</span>}

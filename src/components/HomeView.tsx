@@ -399,18 +399,11 @@ export function HomeView({
         {featuredCard && (
           <section
             aria-label="বিশেষ আমল"
-            className="rounded-2xl p-4 sm:p-5 border space-y-3 relative"
-            style={{
-              backgroundColor: 'var(--bg-elevated)',
-              borderColor: 'var(--border-subtle)',
-            }}
+            className="rounded-2xl p-4 sm:p-5 border border-subtle bg-elevated space-y-3 relative"
           >
             <div className="flex items-start justify-between gap-2">
               <div className="space-y-1 min-w-0">
-                <div
-                  className="inline-flex items-center gap-1.5 text-xs sm:text-[11px] font-semibold"
-                  style={{ color: 'var(--accent)' }}
-                >
+                <div className="inline-flex items-center gap-1.5 text-xs sm:text-[11px] font-semibold text-accent">
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>{featuredCard.badgeLabel || 'বিশেষ আমল'}</span>
                 </div>
@@ -432,20 +425,13 @@ export function HomeView({
             {featuredCard.arabicSnippet && (
               <p
                 dir="rtl"
-                className="font-indopak text-xl sm:text-2xl leading-[2.1] text-right px-3 py-2 rounded-xl"
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  color: 'var(--text-primary)',
-                }}
+                className="font-indopak text-xl sm:text-2xl leading-[2.1] text-right px-3 py-2 rounded-xl bg-surface text-primary"
               >
                 {normalizeIndoPakText(featuredCard.arabicSnippet)}
               </p>
             )}
 
-            <p
-              className="text-sm sm:text-[13px] leading-relaxed whitespace-pre-line"
-              style={{ color: 'var(--text-secondary)' }}
-            >
+            <p className="text-sm sm:text-[13px] leading-relaxed whitespace-pre-line text-secondary">
               {featuredCard.bodyBangla}
             </p>
 

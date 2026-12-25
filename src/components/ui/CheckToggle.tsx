@@ -34,7 +34,7 @@ export function CheckToggle({
         e.stopPropagation();
         onChange(!checked);
       }}
-      className={`w-10 h-10 sm:w-8 sm:h-8 -m-2 sm:-m-1.5 rounded-full flex items-center justify-center shrink-0 cursor-pointer transition-transform active:scale-90 disabled:opacity-40 disabled:cursor-default ${className}`.trim()}
+      className={`w-10 h-10 sm:w-8 sm:h-8 -m-2 sm:-m-1.5 rounded-full flex items-center justify-center shrink-0 cursor-pointer transition-transform active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-40 disabled:cursor-default ${className}`.trim()}
     >
       <span
         className={`${ringClass} rounded-full flex items-center justify-center transition-colors ${

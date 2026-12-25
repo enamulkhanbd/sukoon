@@ -324,11 +324,7 @@ export function SurahListView({
         {query.trim().length === 0 && ((clock.isJummah && kahfSurah) || waqtSurah) && (
           <section
             aria-label="সময়োপযোগী সূরা সাজেশন"
-            className="rounded-2xl p-4 border space-y-3"
-            style={{
-              backgroundColor: 'var(--bg-elevated)',
-              borderColor: 'var(--border-subtle)',
-            }}
+            className="rounded-2xl p-4 border border-subtle bg-elevated space-y-3"
           >
             {clock.isJummah && kahfSurah && (
               <div
@@ -404,17 +400,6 @@ export function SurahListView({
               </div>
             )}
 
-            {clock.isJummah && kahfSurah && waqtSurah && (
-              <div
-                className="h-px w-full"
-                style={{
-                  backgroundColor:
-                    'color-mix(in srgb, var(--border-subtle) 70%, transparent)',
-                }}
-                aria-hidden="true"
-              />
-            )}
-
             {waqtSurah &&
               (clock.isJummah ? (
                 <button
@@ -425,7 +410,7 @@ export function SurahListView({
                       getResumeAyahFor(waqtSurah.id, waqtSurah.versesCount)
                     )
                   }
-                  className="w-full flex items-center justify-between gap-2.5 text-left transition-opacity active:opacity-75 cursor-pointer group"
+                  className="w-full min-h-[40px] sm:min-h-0 pt-2.5 sm:pt-2 sukoon-divider-top flex items-center justify-between gap-2.5 text-left transition-opacity active:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 rounded-lg cursor-pointer group"
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <Clock className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent)' }} />
@@ -611,8 +596,7 @@ export function SurahListView({
                       }}
                       className="py-3.5 border-b last:border-b-0 transition-opacity active:opacity-70 cursor-pointer"
                       style={{
-                        borderColor:
-                          'color-mix(in srgb, var(--border-subtle) 70%, transparent)',
+                        borderColor: 'var(--divider-hairline)',
                       }}
                     >
                       <div className="flex items-center justify-between gap-3">
@@ -711,8 +695,7 @@ export function SurahListView({
                     onClick={() => onOpenSurah(item.startSurah.id, item.startAyah)}
                     className="w-full py-3.5 border-b last:border-b-0 flex items-center justify-between gap-3 text-left transition-opacity active:opacity-70 cursor-pointer"
                     style={{
-                      borderColor:
-                        'color-mix(in srgb, var(--border-subtle) 70%, transparent)',
+                      borderColor: 'var(--divider-hairline)',
                     }}
                   >
                     <div className="flex items-center gap-3.5 min-w-0">
@@ -783,8 +766,7 @@ export function SurahListView({
                       onClick={() => onOpenPage(item.page)}
                       className="w-full py-3.5 border-b last:border-b-0 flex items-center justify-between gap-3 text-left transition-opacity active:opacity-70 cursor-pointer"
                       style={{
-                        borderColor:
-                          'color-mix(in srgb, var(--border-subtle) 70%, transparent)',
+                        borderColor: 'var(--divider-hairline)',
                       }}
                     >
                       <div className="flex items-center gap-3.5 min-w-0">

@@ -225,8 +225,7 @@ export function DuasView({
         }}
         className="w-full py-4 border-b last:border-b-0 space-y-2 transition-opacity active:opacity-70 cursor-pointer group"
         style={{
-          borderColor:
-            'color-mix(in srgb, var(--border-subtle) 70%, transparent)',
+          borderColor: 'var(--divider-hairline)',
         }}
       >
         <div className="flex items-start justify-between gap-3">
@@ -321,8 +320,7 @@ export function DuasView({
         }}
         className="w-full py-4 border-b last:border-b-0 space-y-2 transition-opacity active:opacity-70 cursor-pointer group"
         style={{
-          borderColor:
-            'color-mix(in srgb, var(--border-subtle) 70%, transparent)',
+          borderColor: 'var(--divider-hairline)',
         }}
       >
         <div className="flex items-start justify-between gap-3">
@@ -926,8 +924,7 @@ export function DuasView({
                   onClick={() => setSelectedChapterId(ch.id)}
                   className="w-full py-3.5 border-b last:border-b-0 flex items-center justify-between gap-3 text-left transition-opacity active:opacity-70 cursor-pointer group"
                   style={{
-                    borderColor:
-                      'color-mix(in srgb, var(--border-subtle) 70%, transparent)',
+                    borderColor: 'var(--divider-hairline)',
                   }}
                 >
                   <div className="flex items-start gap-3.5 min-w-0">

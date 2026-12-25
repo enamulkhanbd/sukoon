@@ -47,8 +47,8 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
       ref={ref}
       id={id}
       aria-invalid={error ? true : undefined}
-      className={`w-full bg-surface text-primary border outline-none transition-colors placeholder:text-muted ${
-        error ? 'border-danger' : 'border-subtle'
+      className={`w-full bg-surface text-primary border outline-none transition-colors placeholder:text-muted focus:border-accent focus-visible:ring-2 focus-visible:ring-accent/30 ${
+        error ? 'border-danger focus:border-danger' : 'border-subtle'
       } ${INPUT_SHAPE_CLASSES[shape]} ${INPUT_SIZE_CLASSES[size]} ${className}`.trim()}
       {...rest}
     />
@@ -116,8 +116,8 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
         dir={arabic ? 'rtl' : rest.dir}
         lang={arabic ? 'ar' : rest.lang}
         aria-invalid={error ? true : undefined}
-        className={`w-full px-3.5 py-3 sm:py-2.5 rounded-2xl bg-surface text-primary border outline-none transition-colors resize-y placeholder:text-muted ${
-          error ? 'border-danger' : 'border-subtle'
+        className={`w-full px-3.5 py-3 sm:py-2.5 rounded-2xl bg-surface text-primary border outline-none transition-colors resize-y placeholder:text-muted focus:border-accent focus-visible:ring-2 focus-visible:ring-accent/30 ${
+          error ? 'border-danger focus:border-danger' : 'border-subtle'
         } ${
           arabic
             ? 'text-lg font-indopak leading-loose text-right'

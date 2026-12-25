@@ -44,7 +44,7 @@ export function Chip({
     <button
       type={type}
       aria-pressed={selected}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-full font-medium shrink-0 cursor-pointer transition-colors active:opacity-80 disabled:opacity-45 disabled:cursor-default ${
+      className={`inline-flex items-center justify-center gap-1.5 rounded-full font-medium shrink-0 cursor-pointer transition-colors active:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-45 disabled:cursor-default ${
         bordered ? 'border' : ''
       } ${SIZE_CLASSES[size]} ${colorClasses} ${className}`.trim()}
       {...rest}

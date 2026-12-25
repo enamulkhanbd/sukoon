@@ -72,7 +72,7 @@ interface NamazGuideViewProps {
 const GUIDE_TABS: ReadonlyArray<UnderlineTabOption<NamazGuideTab>> = [
   { id: 'steps', label: 'ধাপে ধাপে নামাজ' },
   { id: 'prayers', label: 'সকল নামাজ' },
-  { id: 'rulings', label: 'ফরজ, ওয়াজিব ও সুন্নাত' },
+  { id: 'rulings', label: 'ফরজ ও সুন্নাত' },
 ];
 
 function getRelationBadgeMeta(relation: NamazDuaRelation): {
@@ -365,7 +365,7 @@ export function NamazGuideView({
             {activeTab === 'steps' && (
               <nav
                 aria-label="নামাজের ধাপসমূহ"
-                className="flex items-center gap-1.5 overflow-x-auto no-scrollbar -mx-5 px-5 pt-2.5 pb-2.5"
+                className="flex items-center gap-1.5 overflow-x-auto no-scrollbar -mx-5 px-5 pr-8 pt-2.5 pb-2.5 [mask-image:linear-gradient(to_right,black_90%,transparent_100%)]"
               >
                 {NAMAZ_GUIDE_STEPS.map((step, idx) => {
                   const selected = idx === stepIndex;
@@ -392,7 +392,7 @@ export function NamazGuideView({
                         <span>{step.shortTitleBn}</span>
                         {step.isOptional && !selected && (
                           <span
-                            className="text-[10px] opacity-75"
+                            className="text-[11px] opacity-75"
                             aria-hidden="true"
                           >
                             • ঐচ্ছিক
@@ -760,18 +760,16 @@ export function NamazGuideView({
             <span>পূর্ববর্তী</span>
           </Button>
 
-          <button
-            type="button"
+          <Button
+            variant="subtle"
+            size="sm"
+            shape="pill"
             onClick={() => setIndexSheetOpen(true)}
             aria-label="সব ধাপের তালিকা খুলুন"
-            className="px-3 py-1.5 rounded-full text-xs font-medium tabular-nums whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-            style={{
-              backgroundColor: 'var(--bg-surface)',
-              color: 'var(--text-secondary)',
-            }}
+            className="tabular-nums whitespace-nowrap shrink-0"
           >
             {toBanglaDigits(stepIndex + 1)} / {toBanglaDigits(totalSteps)}
-          </button>
+          </Button>
 
           {isLastStep ? (
             <Button

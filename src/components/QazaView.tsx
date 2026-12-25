@@ -15,7 +15,6 @@ import {
   Settings2,
   Sparkles,
   Trash2,
-  X,
 } from 'lucide-react';
 import {
   completeFullDayQaza,
@@ -39,7 +38,7 @@ import { TopBar } from './NavigationChrome';
 import { QazaAddMissedSheet } from './QazaAddMissedSheet';
 import { QazaSetupSheet } from './QazaSetupSheet';
 import { useToast } from './ToastProvider';
-import { Badge, Button, ConfirmDialog, IconButton, ListRow, PillButton, ProgressBar, Section } from './ui';
+import { Badge, BottomSheet, Button, ConfirmDialog, IconButton, ListRow, PillButton, ProgressBar, Section } from './ui';
 
 interface QazaViewProps {
   settings: Settings;
@@ -164,14 +163,14 @@ export function QazaView({ settings, onBack }: QazaViewProps) {
         title="কাজা নামাজ"
         onBack={onBack}
         rightActions={
-          <button
-            type="button"
+          <IconButton
+            label="কাজা নামাজের নিয়মাবলি"
+            variant="surface"
+            size="sm"
             onClick={() => setFiqhInfoOpen(true)}
-            aria-label="কাজা নামাজের নিয়মাবলি"
-            className="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer transition-opacity active:opacity-70 text-secondary"
           >
             <Info className="w-4 h-4" />
-          </button>
+          </IconButton>
         }
       />
 
@@ -184,7 +183,7 @@ export function QazaView({ settings, onBack }: QazaViewProps) {
                 <Calculator className="w-6 h-6" />
               </div>
               <div className="space-y-1.5">
-                <h1 className="text-lg font-bold">কাজা নামাজের সহজ হিসাব</h1>
+                <h2 className="text-lg font-bold">কাজা নামাজের সহজ হিসাব</h2>
                 <p className="text-xs leading-relaxed max-w-sm mx-auto text-secondary">
                   বিগত বছরের ছুটে যাওয়া ৫ ওয়াক্ত ফরজ ও বিতর নামাজের হিসাব তৈরি করুন, দৈনিক লক্ষ্য ঠিক করুন এবং কোনো চাপ ছাড়াই ধীরে ধীরে আদায় করুন।
                 </p>
@@ -512,57 +511,44 @@ export function QazaView({ settings, onBack }: QazaViewProps) {
         onClose={() => setAddMissedOpen(false)}
       />
 
-      {/* Fiqh Quick Reference Modal */}
-      {fiqhInfoOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4"
-          style={{ backgroundColor: 'var(--backdrop-scrim)' }}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setFiqhInfoOpen(false);
-          }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="কাজা নামাজের জরুরি মাসআলা"
-            className="w-full max-w-md rounded-3xl p-5 space-y-3.5 shadow-2xl border border-subtle bg-elevated"
+      {/* Fiqh Quick Reference Sheet */}
+      <BottomSheet
+        open={fiqhInfoOpen}
+        onClose={() => setFiqhInfoOpen(false)}
+        title="কাজা নামাজের জরুরি মাসআলা"
+        icon={<Info className="w-4 h-4" />}
+        maxWidthClass="max-w-md"
+        footer={
+          <Button
+            variant="primary"
+            size="lg"
+            shape="compact"
+            fullWidth
+            onClick={() => setFiqhInfoOpen(false)}
           >
-            <div className="flex items-center justify-between">
-              <h3 className="text-base sm:text-sm font-bold">কাজা নামাজের জরুরি মাসআলা</h3>
-              <IconButton label="বন্ধ করুন" onClick={() => setFiqhInfoOpen(false)}>
-                <X className="w-4 h-4" />
-              </IconButton>
-            </div>
-            <ul className="space-y-2.5 text-sm sm:text-xs leading-relaxed list-disc pl-4 text-secondary">
-              <li>
-                <strong className="text-primary">কোন নামাজের কাজা হয়:</strong>{' '}
-                শুধু ৫ ওয়াক্ত ফরজ (ফজর ২, জোহর ৪, আসর ৪, মাগরিব ৩, এশা ৪) এবং হানাফি মাজহাব অনুযায়ী ওয়াজিব বিতর (৩ রাকাত) নামাজের কাজা আদায় করতে হয়। সুন্নত ও নফলের কাজা নেই।
-              </li>
-              <li>
-                <strong className="text-primary">কখন পড়া যাবে না:</strong>{' '}
-                নিষিদ্ধ ৩ ওয়াক্ত—(১) সূর্যোদয়ের সময়, (২) ঠিক দুপুর (যাওয়াল), এবং (৩) সূর্যাস্তের সময়—কাজা নামাজ পড়া যাবে না। এছাড়া দিনের যেকোনো সময় পড়া যাবে।
-              </li>
-              <li>
-                <strong className="text-primary">সফরের কাজা:</strong>{' '}
-                সফরে ছুটে যাওয়া ৪ রাকাত ফরজ নামাজ কাজা করার সময় ২ রাকাত (কসর) পড়তে হয়।
-              </li>
-              <li>
-                <strong className="text-primary">নিয়ত ও তাওবা:</strong>{' '}
-                অতীতের অবহেলার জন্য আন্তরিক তাওবা করে প্রতিদিন অল্প অল্প করে আদায় চালিয়ে যান—ইনশাআল্লাহ আল্লাহ সহজ করে দেবেন।
-              </li>
-            </ul>
-            <Button
-              variant="primary"
-              size="lg"
-              shape="compact"
-              fullWidth
-              onClick={() => setFiqhInfoOpen(false)}
-            >
-              বুঝেছি
-            </Button>
-          </div>
-        </div>
-      )}
+            বুঝেছি
+          </Button>
+        }
+      >
+        <ul className="space-y-2.5 text-sm sm:text-xs leading-relaxed list-disc pl-4 text-secondary">
+          <li>
+            <strong className="text-primary">কোন নামাজের কাজা হয়:</strong>{' '}
+            শুধু ৫ ওয়াক্ত ফরজ (ফজর ২, জোহর ৪, আসর ৪, মাগরিব ৩, এশা ৪) এবং হানাফি মাজহাব অনুযায়ী ওয়াজিব বিতর (৩ রাকাত) নামাজের কাজা আদায় করতে হয়। সুন্নত ও নফলের কাজা নেই।
+          </li>
+          <li>
+            <strong className="text-primary">কখন পড়া যাবে না:</strong>{' '}
+            নিষিদ্ধ ৩ ওয়াক্ত—(১) সূর্যোদয়ের সময়, (২) ঠিক দুপুর (যাওয়াল), এবং (৩) সূর্যাস্তের সময়—কাজা নামাজ পড়া যাবে না। এছাড়া দিনের যেকোনো সময় পড়া যাবে।
+          </li>
+          <li>
+            <strong className="text-primary">সফরের কাজা:</strong>{' '}
+            সফরে ছুটে যাওয়া ৪ রাকাত ফরজ নামাজ কাজা করার সময় ২ রাকাত (কসর) পড়তে হয়।
+          </li>
+          <li>
+            <strong className="text-primary">নিয়ত ও তাওবা:</strong>{' '}
+            অতীতের অবহেলার জন্য আন্তরিক তাওবা করে প্রতিদিন অল্প অল্প করে আদায় চালিয়ে যান—ইনশাআল্লাহ আল্লাহ সহজ করে দেবেন।
+          </li>
+        </ul>
+      </BottomSheet>
 
       {/* Delete Confirmation Modal */}
       <ConfirmDialog

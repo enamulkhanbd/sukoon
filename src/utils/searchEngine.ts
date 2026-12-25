@@ -1,4 +1,6 @@
 import type { DuaChapter, DuaItem } from '../data/duas';
+import type { NamazSpecialPrayerId } from '../data/namazGuideIds';
+import { NAMAZ_PRAYER_META_LIST } from '../data/namazPrayersMeta';
 import { SURAH_MAP, SURAHS, type SurahMeta } from '../data/surahs';
 import {
   TAZKIYAH_CATEGORY_MAP,
@@ -2232,6 +2234,8 @@ export function searchTazkiyah(
 export type AppActionId =
   | 'ramadan'
   | 'namazGuide'
+  | 'namazAllPrayers'
+  | 'namazPrayer'
   | 'namazRulings'
   | 'tazkiyah'
   | 'asma'
@@ -2246,13 +2250,14 @@ export type AppActionId =
 
 export interface AppActionResult {
   id: AppActionId;
+  prayerId?: NamazSpecialPrayerId;
   titleBangla: string;
   subtitleBangla: string;
   score: number;
 }
 
 interface AppActionDef {
-  id: Exclude<AppActionId, 'lastRead'>;
+  id: Exclude<AppActionId, 'lastRead' | 'namazPrayer'>;
   titleBangla: string;
   subtitleBangla: string;
   keywords: string;
@@ -2272,6 +2277,14 @@ const STATIC_APP_ACTIONS: AppActionDef[] = [
     subtitleBangla: 'শুরু থেকে সালাম পর্যন্ত সকল দুআ ও সহীহ বিকল্প',
     keywords:
       'নামাজ গাইড সালাত গাইড নামাজের নিয়ম নামাজের দুআ তাকবীর সানা রুকু সিজদা জলসা তাশাহহুদ আত্তাহিয়্যাতু দরূদ দরুদ মাসূরা দুআয়ে কুনূত কুনুত বিতর সালাম namaz guide salah guide salat prayer steps sana ruku sujood tashahhud durood qunoot qunut witr masurah',
+  },
+  {
+    id: 'namazAllPrayers',
+    titleBangla: 'সকল ধরনের নামাজ ও মাসআলা গাইড',
+    subtitleBangla:
+      'জানাজা, দুই ঈদ, তাহাজ্জুদ, ইস্তিখারা, কসরসহ ২৪টি গাইড ও ৫ ওয়াক্ত চার্ট',
+    keywords:
+      'সকল নামাজ বিশেষ নামাজ নফল নামাজ ৫ ওয়াক্ত রাকাত চার্ট সব নামাজ all prayers special namaz nafl salah rakat chart',
   },
   {
     id: 'namazRulings',
@@ -2340,10 +2353,20 @@ export function searchAppActions(
 
   const defs: Array<{
     id: AppActionId;
+    prayerId?: NamazSpecialPrayerId;
     titleBangla: string;
     subtitleBangla: string;
     keywords: string;
-  }> = [...STATIC_APP_ACTIONS];
+  }> = [
+    ...STATIC_APP_ACTIONS,
+    ...NAMAZ_PRAYER_META_LIST.map((prayer) => ({
+      id: 'namazPrayer' as const,
+      prayerId: prayer.id,
+      titleBangla: prayer.titleBn,
+      subtitleBangla: `${prayer.rulingBadgeBn} • ${prayer.rakatShortBn}`,
+      keywords: `${prayer.titleBn} ${prayer.subtitleBn} ${prayer.searchKeywords}`,
+    })),
+  ];
 
   if (lastRead && SURAH_MAP[lastRead.surahId]) {
     defs.unshift({
@@ -2376,6 +2399,7 @@ export function searchAppActions(
     if (allMatched && score > 0) {
       results.push({
         id: def.id,
+        ...(def.prayerId ? { prayerId: def.prayerId } : {}),
         titleBangla: def.titleBangla,
         subtitleBangla: def.subtitleBangla,
         score,

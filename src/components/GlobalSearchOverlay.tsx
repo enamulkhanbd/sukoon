@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { searchAsmaNames } from '../data/asmaUlHusna';
 import type { DuaItem } from '../data/duas';
+import type { NamazSpecialPrayerId } from '../data/namazGuideIds';
 import { db, sortRoutines, type Routine } from '../db/database';
 import type { AsmaTabRoute, TazkiyahTabRoute } from '../router';
 import { useCatalog } from '../services/contentCatalog';
@@ -41,6 +42,7 @@ import {
   hasArabicChars,
   searchAllLocal,
   type AppActionId,
+  type AppActionResult,
   type DuaMatchField,
   type HighlightSegment,
   type SmartJumpResult,
@@ -155,6 +157,8 @@ export interface GlobalSearchOverlayProps {
   onOpenStats: () => void;
   onOpenFastingSchedule: () => void;
   onOpenNamazGuide: () => void;
+  onOpenNamazAllPrayers: () => void;
+  onOpenNamazPrayer: (prayerId: NamazSpecialPrayerId) => void;
   onOpenNamazRulings: () => void;
   onOpenTazkiyah: (options?: {
     tab?: TazkiyahTabRoute;
@@ -182,6 +186,8 @@ export function GlobalSearchOverlay({
   onOpenStats,
   onOpenFastingSchedule,
   onOpenNamazGuide,
+  onOpenNamazAllPrayers,
+  onOpenNamazPrayer,
   onOpenNamazRulings,
   onOpenTazkiyah,
   onOpenAsma,
@@ -556,15 +562,25 @@ export function GlobalSearchOverlay({
   );
 
   const runAction = useCallback(
-    (actionId: AppActionId) => {
+    (action: AppActionResult) => {
       recordRecent(trimmed);
       closeForNavigation();
-      switch (actionId) {
+      switch (action.id) {
         case 'ramadan':
           onOpenFastingSchedule();
           break;
         case 'namazGuide':
           onOpenNamazGuide();
+          break;
+        case 'namazAllPrayers':
+          onOpenNamazAllPrayers();
+          break;
+        case 'namazPrayer':
+          if (action.prayerId) {
+            onOpenNamazPrayer(action.prayerId);
+          } else {
+            onOpenNamazAllPrayers();
+          }
           break;
         case 'namazRulings':
           onOpenNamazRulings();
@@ -605,6 +621,8 @@ export function GlobalSearchOverlay({
       closeForNavigation,
       onOpenFastingSchedule,
       onOpenNamazGuide,
+      onOpenNamazAllPrayers,
+      onOpenNamazPrayer,
       onOpenNamazRulings,
       onOpenTazkiyah,
       onOpenAsma,
@@ -762,7 +780,7 @@ export function GlobalSearchOverlay({
       });
     }
     for (const act of visible.actions) {
-      list.push(() => runAction(act.id));
+      list.push(() => runAction(act));
     }
 
     return list;
@@ -883,6 +901,8 @@ export function GlobalSearchOverlay({
       case 'ramadan':
         return <CalendarDays className={cls} style={{ color: 'var(--gold)' }} />;
       case 'namazGuide':
+      case 'namazAllPrayers':
+      case 'namazPrayer':
       case 'namazRulings':
         return <Compass className={cls} style={{ color: 'var(--accent)' }} />;
       case 'tazkiyah':
@@ -2090,10 +2110,10 @@ export function GlobalSearchOverlay({
                   </div>
                   <div className="space-y-0.5">
                     {visible.actions.map((act) => {
-                      const row = registerRowProps(() => runAction(act.id));
+                      const row = registerRowProps(() => runAction(act));
                       return (
                         <button
-                          key={act.id}
+                          key={act.prayerId ? `${act.id}:${act.prayerId}` : act.id}
                           ref={row.ref}
                           type="button"
                           onMouseEnter={row.onMouseEnter}

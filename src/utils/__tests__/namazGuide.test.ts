@@ -4,10 +4,21 @@ import {
   NAMAZ_GUIDE_STEPS,
   NAMAZ_RULING_MAP,
   NAMAZ_RULING_SECTIONS,
+  NAMAZ_SPECIAL_PRAYER_IDS,
   isNamazGuideTab,
+  isNamazPrayerCategory,
   isNamazRulingCategory,
+  isNamazSpecialPrayerId,
   isNamazStepId,
 } from '../../data/namazGuide';
+import {
+  DAILY_FIVE_WAQT_SUMMARY,
+  NAMAZ_PRAYER_CATEGORY_LIST,
+  NAMAZ_PRAYER_META_LIST,
+  NAMAZ_PRAYER_META_MAP,
+  NAMAZ_SPECIAL_PRAYER_MAP,
+  NAMAZ_SPECIAL_PRAYERS,
+} from '../../data/namazPrayers';
 
 describe('namazGuide dataset integrity', () => {
   it('contains all 14 sequential steps with unique IDs, ruling badges, and map parity', () => {
@@ -28,12 +39,18 @@ describe('namazGuide dataset integrity', () => {
     expect(isNamazStepId('')).toBe(false);
     expect(isNamazStepId(null)).toBe(false);
     expect(isNamazGuideTab('steps')).toBe(true);
+    expect(isNamazGuideTab('prayers')).toBe(true);
     expect(isNamazGuideTab('rulings')).toBe(true);
     expect(isNamazGuideTab('other')).toBe(false);
     expect(isNamazRulingCategory('farz')).toBe(true);
     expect(isNamazRulingCategory('wajib')).toBe(true);
     expect(isNamazRulingCategory('sunnah')).toBe(true);
     expect(isNamazRulingCategory('nafl')).toBe(false);
+    expect(isNamazPrayerCategory('obligatory')).toBe(true);
+    expect(isNamazPrayerCategory('sunnah-nafl')).toBe(true);
+    expect(isNamazPrayerCategory('special-occasion')).toBe(true);
+    expect(isNamazPrayerCategory('practical-fiqh')).toBe(true);
+    expect(isNamazPrayerCategory('unknown')).toBe(false);
   });
 
   it('provides non-empty guidance, unique variant IDs, and authentic content on every step', () => {
@@ -133,6 +150,90 @@ describe('namazGuide dataset integrity', () => {
         }
       }
       expect(runningOrder).toBe(section.totalCount);
+    }
+  });
+
+  it('contains all 24 special prayers & practical fiqh guides with metadata parity and complete fields', () => {
+    expect(NAMAZ_SPECIAL_PRAYER_IDS).toHaveLength(24);
+    expect(NAMAZ_SPECIAL_PRAYERS).toHaveLength(24);
+    expect(NAMAZ_PRAYER_META_LIST).toHaveLength(24);
+    expect(NAMAZ_PRAYER_CATEGORY_LIST).toHaveLength(4);
+
+    const seenPrayerIds = new Set<string>();
+    const seenStepIds = new Set<string>();
+    const seenDuaIds = new Set<string>();
+
+    NAMAZ_SPECIAL_PRAYERS.forEach((guide, idx) => {
+      expect(guide.order).toBe(idx + 1);
+      expect(seenPrayerIds.has(guide.id)).toBe(false);
+      seenPrayerIds.add(guide.id);
+      expect(isNamazSpecialPrayerId(guide.id)).toBe(true);
+      expect(NAMAZ_SPECIAL_PRAYER_MAP[guide.id]).toBe(guide);
+
+      const meta = NAMAZ_PRAYER_META_MAP[guide.id];
+      expect(meta).toBeDefined();
+      expect(meta.category).toBe(guide.category);
+      expect(meta.titleBn).toBe(guide.titleBn);
+      expect(meta.searchKeywords.trim().length).toBeGreaterThan(0);
+
+      expect(guide.titleBn.trim().length).toBeGreaterThan(0);
+      expect(guide.subtitleBn.trim().length).toBeGreaterThan(0);
+      expect(guide.rakatBn.trim().length).toBeGreaterThan(0);
+      expect(guide.timeBn.trim().length).toBeGreaterThan(0);
+      expect(guide.congregationBn.trim().length).toBeGreaterThan(0);
+      expect(guide.virtueBn.trim().length).toBeGreaterThan(0);
+      expect(guide.virtueReferenceBn.trim().length).toBeGreaterThan(0);
+      expect(guide.steps.length).toBeGreaterThanOrEqual(2);
+      expect(guide.importantNotesBn.length).toBeGreaterThanOrEqual(1);
+
+      for (const step of guide.steps) {
+        expect(seenStepIds.has(step.id)).toBe(false);
+        seenStepIds.add(step.id);
+        expect(step.titleBn.trim().length).toBeGreaterThan(0);
+        expect(step.detailBn.trim().length).toBeGreaterThan(0);
+      }
+
+      if (guide.duas) {
+        for (const dua of guide.duas) {
+          expect(seenDuaIds.has(dua.id)).toBe(false);
+          seenDuaIds.add(dua.id);
+          expect(dua.titleBn.trim().length).toBeGreaterThan(0);
+          expect(dua.arabic.trim().length).toBeGreaterThan(0);
+          expect(dua.transliteration.trim().length).toBeGreaterThan(0);
+          expect(dua.translationBn.trim().length).toBeGreaterThan(0);
+          expect(dua.reference.trim().length).toBeGreaterThan(0);
+        }
+      }
+
+      if (guide.relatedAction?.type === 'step') {
+        expect(isNamazStepId(guide.relatedAction.stepId)).toBe(true);
+      }
+    });
+
+    expect(isNamazSpecialPrayerId('unknown-prayer')).toBe(false);
+    expect(isNamazSpecialPrayerId(null)).toBe(false);
+
+    // Key requested guides exist with rich duas
+    expect(NAMAZ_SPECIAL_PRAYER_MAP.janaza.duas?.length).toBeGreaterThanOrEqual(4);
+    expect(NAMAZ_SPECIAL_PRAYER_MAP['eid-ul-fitr'].duas?.length).toBeGreaterThanOrEqual(2);
+    expect(NAMAZ_SPECIAL_PRAYER_MAP['eid-ul-adha'].duas?.length).toBeGreaterThanOrEqual(1);
+    expect(NAMAZ_SPECIAL_PRAYER_MAP.istikhara.duas?.length).toBeGreaterThanOrEqual(1);
+    expect(NAMAZ_SPECIAL_PRAYER_MAP['salatut-tasbih'].duas?.length).toBeGreaterThanOrEqual(1);
+    expect(NAMAZ_SPECIAL_PRAYER_MAP['qaza-rules'].relatedAction?.type).toBe('qaza');
+  });
+
+  it('provides accurate 5-waqt daily rakat summary (17 total farz rakats)', () => {
+    expect(DAILY_FIVE_WAQT_SUMMARY).toHaveLength(5);
+    const totalFarz = DAILY_FIVE_WAQT_SUMMARY.reduce(
+      (sum, row) => sum + row.farzRakat,
+      0
+    );
+    expect(totalFarz).toBe(17);
+    for (const row of DAILY_FIVE_WAQT_SUMMARY) {
+      expect(row.waqtBn.trim().length).toBeGreaterThan(0);
+      expect(row.timeWindowBn.trim().length).toBeGreaterThan(0);
+      expect(row.breakdownBn.trim().length).toBeGreaterThan(0);
+      expect(row.totalRakat).toBeGreaterThanOrEqual(row.farzRakat);
     }
   });
 });

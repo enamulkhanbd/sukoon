@@ -3,9 +3,11 @@ import { ASMA_MAP } from './data/asmaUlHusna';
 import {
   isNamazGuideTab,
   isNamazRulingCategory,
+  isNamazSpecialPrayerId,
   isNamazStepId,
   type NamazGuideTab,
   type NamazRulingCategory,
+  type NamazSpecialPrayerId,
   type NamazStepId,
 } from './data/namazGuideIds';
 import { SURAH_MAP } from './data/surahs';
@@ -52,6 +54,7 @@ export type AppRoute =
       type: 'namazGuide';
       tab?: NamazGuideTab;
       stepId?: NamazStepId;
+      prayerId?: NamazSpecialPrayerId;
       ruling?: NamazRulingCategory;
     }
   | { type: 'tazkiyah'; tab?: TazkiyahTabRoute; focusItemId?: string }
@@ -156,14 +159,18 @@ export function parseRoute(
   if (path === '/namaz-guide' || path === '/salah-guide') {
     const rawTab = params.get('tab');
     const rawStep = params.get('step');
+    const rawPrayer = params.get('prayer');
     const rawRuling = params.get('ruling');
     const stepId = isNamazStepId(rawStep) ? rawStep : undefined;
+    const prayerId = isNamazSpecialPrayerId(rawPrayer) ? rawPrayer : undefined;
     const ruling = isNamazRulingCategory(rawRuling) ? rawRuling : undefined;
     const tab: NamazGuideTab | undefined = isNamazGuideTab(rawTab)
       ? rawTab
-      : ruling
-        ? 'rulings'
-        : undefined;
+      : prayerId
+        ? 'prayers'
+        : ruling
+          ? 'rulings'
+          : undefined;
     return {
       type: 'namazGuide',
       ...(tab ? { tab } : {}),
@@ -171,9 +178,13 @@ export function parseRoute(
         ? ruling
           ? { ruling }
           : {}
-        : stepId
-          ? { stepId }
-          : {}),
+        : tab === 'prayers'
+          ? prayerId
+            ? { prayerId }
+            : {}
+          : stepId
+            ? { stepId }
+            : {}),
     };
   }
   if (path === '/tazkiyah') {
@@ -410,6 +421,11 @@ export function buildPath(route: AppRoute): string {
         qs.set('tab', 'rulings');
         if (route.ruling && route.ruling !== 'farz') {
           qs.set('ruling', route.ruling);
+        }
+      } else if (route.tab === 'prayers') {
+        qs.set('tab', 'prayers');
+        if (route.prayerId) {
+          qs.set('prayer', route.prayerId);
         }
       } else if (route.stepId && route.stepId !== 'takbir') {
         qs.set('step', route.stepId);

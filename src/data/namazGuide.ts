@@ -3,12 +3,18 @@ import { NAMAZ_STEP_RULING_MAP } from './namazRulings';
 
 export {
   isNamazGuideTab,
+  isNamazPrayerCategory,
   isNamazRulingCategory,
+  isNamazSpecialPrayerId,
   isNamazStepId,
+  NAMAZ_PRAYER_CATEGORIES,
   NAMAZ_RULING_CATEGORIES,
+  NAMAZ_SPECIAL_PRAYER_IDS,
   NAMAZ_STEP_IDS,
   type NamazGuideTab,
+  type NamazPrayerCategory,
   type NamazRulingCategory,
+  type NamazSpecialPrayerId,
   type NamazStepId,
 } from './namazGuideIds';
 export {

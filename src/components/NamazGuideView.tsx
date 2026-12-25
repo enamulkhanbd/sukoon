@@ -20,10 +20,16 @@ import {
   type NamazGuideTab,
   type NamazGuideVariant,
   type NamazRulingCategory,
+  type NamazSpecialPrayerId,
   type NamazStepId,
 } from '../data/namazGuide';
+import {
+  NAMAZ_PRAYER_META_LIST,
+  NAMAZ_PRAYER_META_MAP,
+} from '../data/namazPrayersMeta';
 import type { Settings } from '../db/database';
 import { normalizeIndoPakText, toBanglaDigits } from '../utils/formatters';
+import { NamazPrayersTab } from './NamazPrayersTab';
 import {
   TopBar,
   TopBarIconButton,
@@ -46,22 +52,26 @@ import {
 interface NamazGuideRouteUpdate {
   tab: NamazGuideTab;
   stepId?: NamazStepId;
+  prayerId?: NamazSpecialPrayerId;
   ruling?: NamazRulingCategory;
 }
 
 interface NamazGuideViewProps {
   initialTab?: NamazGuideTab;
   initialStepId?: NamazStepId;
+  initialPrayerId?: NamazSpecialPrayerId;
   initialRuling?: NamazRulingCategory;
   settings: Settings;
   onChangeRoute?: (next: NamazGuideRouteUpdate) => void;
   onOpenSurah: (surahId: number, startAyah?: number) => void;
   onOpenAfterSalahChapter?: () => void;
+  onOpenQaza?: () => void;
   onBack: () => void;
 }
 
 const GUIDE_TABS: ReadonlyArray<UnderlineTabOption<NamazGuideTab>> = [
   { id: 'steps', label: 'ধাপে ধাপে নামাজ' },
+  { id: 'prayers', label: 'সকল নামাজ' },
   { id: 'rulings', label: 'ফরজ, ওয়াজিব ও সুন্নাত' },
 ];
 
@@ -88,17 +98,22 @@ function resolveStepIndex(stepId?: NamazStepId): number {
 export function NamazGuideView({
   initialTab = 'steps',
   initialStepId,
+  initialPrayerId,
   initialRuling = 'farz',
   settings,
   onChangeRoute,
   onOpenSurah,
   onOpenAfterSalahChapter,
+  onOpenQaza,
   onBack,
 }: NamazGuideViewProps) {
   const toast = useToast();
   const [activeTab, setActiveTab] = useState<NamazGuideTab>(initialTab);
   const [activeRuling, setActiveRuling] =
     useState<NamazRulingCategory>(initialRuling);
+  const [activePrayerId, setActivePrayerId] = useState<
+    NamazSpecialPrayerId | undefined
+  >(initialPrayerId);
   const [stepIndex, setStepIndex] = useState<number>(() =>
     resolveStepIndex(initialStepId)
   );
@@ -118,6 +133,12 @@ export function NamazGuideView({
   useEffect(() => {
     setActiveRuling((prev) => (prev === initialRuling ? prev : initialRuling));
   }, [initialRuling]);
+
+  useEffect(() => {
+    setActivePrayerId((prev) =>
+      prev === initialPrayerId ? prev : initialPrayerId
+    );
+  }, [initialPrayerId]);
 
   useEffect(() => {
     const resolved = resolveStepIndex(initialStepId);
@@ -144,19 +165,39 @@ export function NamazGuideView({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
+  const selectPrayer = useCallback((nextPrayerId?: NamazSpecialPrayerId) => {
+    setActivePrayerId(nextPrayerId);
+    onChangeRouteRef.current?.({
+      tab: 'prayers',
+      ...(nextPrayerId ? { prayerId: nextPrayerId } : {}),
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
   const handleSelectTab = useCallback(
     (nextTab: NamazGuideTab) => {
-      if (nextTab === activeTab) return;
+      if (nextTab === activeTab) {
+        if (nextTab === 'prayers' && activePrayerId) {
+          selectPrayer(undefined);
+        }
+        return;
+      }
       setActiveTab(nextTab);
       if (nextTab === 'rulings') {
         setIndexSheetOpen(false);
         onChangeRouteRef.current?.({ tab: 'rulings', ruling: activeRuling });
+      } else if (nextTab === 'prayers') {
+        setIndexSheetOpen(false);
+        onChangeRouteRef.current?.({
+          tab: 'prayers',
+          ...(activePrayerId ? { prayerId: activePrayerId } : {}),
+        });
       } else {
         onChangeRouteRef.current?.({ tab: 'steps', stepId: activeStep.id });
       }
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
-    [activeTab, activeRuling, activeStep.id]
+    [activeTab, activePrayerId, activeRuling, activeStep.id, selectPrayer]
   );
 
   const selectRuling = useCallback((nextRuling: NamazRulingCategory) => {
@@ -287,9 +328,19 @@ export function NamazGuideView({
         subtitle={
           activeTab === 'steps'
             ? `ধাপ ${toBanglaDigits(stepIndex + 1)} / ${toBanglaDigits(totalSteps)} • ${activeStep.phaseBn}`
-            : 'ফরজ ১৩ • ওয়াজিব ১৪ • সুন্নাত ২১'
+            : activeTab === 'prayers'
+              ? activePrayerId
+                ? NAMAZ_PRAYER_META_MAP[activePrayerId].titleBn
+                : `${toBanglaDigits(NAMAZ_PRAYER_META_LIST.length)}টি নামাজ ও মাসআলা • ৫ ওয়াক্ত চার্ট`
+              : 'ফরজ ১৩ • ওয়াজিব ১৪ • সুন্নাত ২১'
         }
-        onBack={onBack}
+        onBack={() => {
+          if (activeTab === 'prayers' && activePrayerId) {
+            selectPrayer(undefined);
+            return;
+          }
+          onBack();
+        }}
         rightActions={
           activeTab === 'steps' ? (
             <TopBarIconButton
@@ -750,6 +801,18 @@ export function NamazGuideView({
         </div>
       </footer>
         </>
+      )}
+
+      {/* All Prayer Types & Practical Fiqh Directory / Detail View */}
+      {activeTab === 'prayers' && (
+        <NamazPrayersTab
+          selectedPrayerId={activePrayerId}
+          settings={settings}
+          onSelectPrayer={selectPrayer}
+          onJumpToStep={jumpToStepFromRuling}
+          onOpenSurah={onOpenSurah}
+          onOpenQaza={onOpenQaza}
+        />
       )}
 
       {/* Farz (13), Wajib (14) & Sunnah (21) Open Editorial View */}

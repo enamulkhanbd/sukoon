@@ -15,6 +15,7 @@ import type { DuaItem } from './data/duas';
 import type {
   NamazGuideTab,
   NamazRulingCategory,
+  NamazSpecialPrayerId,
   NamazStepId,
 } from './data/namazGuideIds';
 import {
@@ -530,6 +531,7 @@ export function App() {
     (options?: {
       tab?: NamazGuideTab;
       stepId?: NamazStepId;
+      prayerId?: NamazSpecialPrayerId;
       ruling?: NamazRulingCategory;
       replace?: boolean;
     }) => {
@@ -538,6 +540,7 @@ export function App() {
           type: 'namazGuide',
           ...(options?.tab ? { tab: options.tab } : {}),
           ...(options?.stepId ? { stepId: options.stepId } : {}),
+          ...(options?.prayerId ? { prayerId: options.prayerId } : {}),
           ...(options?.ruling ? { ruling: options.ruling } : {}),
         },
         options?.replace ? { replace: true } : undefined
@@ -948,6 +951,10 @@ export function App() {
         onOpenStats={openStats}
         onOpenFastingSchedule={openRamadanSchedule}
         onOpenNamazGuide={() => openNamazGuide()}
+        onOpenNamazAllPrayers={() => openNamazGuide({ tab: 'prayers' })}
+        onOpenNamazPrayer={(prayerId) =>
+          openNamazGuide({ tab: 'prayers', prayerId })
+        }
         onOpenNamazRulings={() => openNamazGuide({ tab: 'rulings' })}
         onOpenTazkiyah={openTazkiyah}
         onOpenAsma={openAsma}
@@ -1258,6 +1265,7 @@ export function App() {
         <NamazGuideView
           initialTab={route.tab}
           initialStepId={route.stepId}
+          initialPrayerId={route.prayerId}
           initialRuling={route.ruling}
           settings={settings}
           onChangeRoute={(next) =>
@@ -1266,6 +1274,7 @@ export function App() {
                 type: 'namazGuide',
                 tab: next.tab,
                 ...(next.stepId ? { stepId: next.stepId } : {}),
+                ...(next.prayerId ? { prayerId: next.prayerId } : {}),
                 ...(next.ruling ? { ruling: next.ruling } : {}),
               },
               { replace: true }
@@ -1275,6 +1284,7 @@ export function App() {
           onOpenAfterSalahChapter={() =>
             navigate({ type: 'tab', tab: 'duas', duaChapterId: 13 })
           }
+          onOpenQaza={() => navigate({ type: 'qaza' })}
           onBack={closeSubView}
         />
         {globalOverlays}

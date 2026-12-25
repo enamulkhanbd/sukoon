@@ -143,11 +143,35 @@ describe('router profile & legacy URL handling', () => {
     expect(parseRoute('/namaz-guide', '?tab=invalid&ruling=unknown')).toEqual({
       type: 'namazGuide',
     });
+    expect(parseRoute('/namaz-guide', '?tab=prayers')).toEqual({
+      type: 'namazGuide',
+      tab: 'prayers',
+    });
+    expect(parseRoute('/namaz-guide', '?tab=prayers&prayer=janaza')).toEqual({
+      type: 'namazGuide',
+      tab: 'prayers',
+      prayerId: 'janaza',
+    });
+    expect(parseRoute('/namaz-guide', '?prayer=eid-ul-fitr')).toEqual({
+      type: 'namazGuide',
+      tab: 'prayers',
+      prayerId: 'eid-ul-fitr',
+    });
+    expect(parseRoute('/namaz-guide', '?tab=prayers&prayer=unknown')).toEqual({
+      type: 'namazGuide',
+      tab: 'prayers',
+    });
     expect(buildPath({ type: 'namazGuide' })).toBe('/namaz-guide');
     expect(buildPath({ type: 'namazGuide', stepId: 'takbir' })).toBe('/namaz-guide');
     expect(buildPath({ type: 'namazGuide', stepId: 'before-salam' })).toBe(
       '/namaz-guide?step=before-salam'
     );
+    expect(buildPath({ type: 'namazGuide', tab: 'prayers' })).toBe(
+      '/namaz-guide?tab=prayers'
+    );
+    expect(
+      buildPath({ type: 'namazGuide', tab: 'prayers', prayerId: 'janaza' })
+    ).toBe('/namaz-guide?tab=prayers&prayer=janaza');
     expect(buildPath({ type: 'namazGuide', tab: 'rulings' })).toBe(
       '/namaz-guide?tab=rulings'
     );

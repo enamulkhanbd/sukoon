@@ -215,6 +215,51 @@ describe('searchEngine entity search & ranking', () => {
 
     const namazSunnahBn = searchAppActions('নামাজের সুন্নাত');
     expect(namazSunnahBn.some((a) => a.id === 'namazRulings')).toBe(true);
+
+    const janazaBn = searchAppActions('জানাজার নামাজ');
+    expect(
+      janazaBn.some((a) => a.id === 'namazPrayer' && a.prayerId === 'janaza')
+    ).toBe(true);
+
+    const eidFitrBn = searchAppActions('ঈদুল ফিতর');
+    expect(
+      eidFitrBn.some(
+        (a) => a.id === 'namazPrayer' && a.prayerId === 'eid-ul-fitr'
+      )
+    ).toBe(true);
+
+    const eidAdhaEn = searchAppActions('eid ul adha');
+    expect(
+      eidAdhaEn.some(
+        (a) => a.id === 'namazPrayer' && a.prayerId === 'eid-ul-adha'
+      )
+    ).toBe(true);
+
+    const tahajjudEn = searchAppActions('tahajjud');
+    expect(
+      tahajjudEn.some(
+        (a) => a.id === 'namazPrayer' && a.prayerId === 'tahajjud'
+      )
+    ).toBe(true);
+
+    const istikharaBn = searchAppActions('ইস্তিখারা');
+    expect(
+      istikharaBn.some(
+        (a) => a.id === 'namazPrayer' && a.prayerId === 'istikhara'
+      )
+    ).toBe(true);
+
+    const masbuqEn = searchAppActions('masbuq');
+    expect(
+      masbuqEn.some((a) => a.id === 'namazPrayer' && a.prayerId === 'masbuq')
+    ).toBe(true);
+
+    const sajdahSahwBn = searchAppActions('সিজদায়ে সাহু');
+    expect(
+      sajdahSahwBn.some(
+        (a) => a.id === 'namazPrayer' && a.prayerId === 'sajdah-sahw-tilawah'
+      )
+    ).toBe(true);
   });
 
   it('deep-searches Routines by title, contained Surah/Dua, and weekday', () => {

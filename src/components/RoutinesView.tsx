@@ -63,7 +63,14 @@ import {
 } from '../utils/formatters';
 import { searchDuas, searchSurahs } from '../utils/searchEngine';
 import { QazaRoutineTab } from './QazaRoutineTab';
-import { Button, Callout, EmptyState, IconButton, PillButton } from './ui';
+import {
+  Button,
+  Callout,
+  EmptyState,
+  FloatingPopover,
+  IconButton,
+  PillButton,
+} from './ui';
 import {
   SoftSearchInput,
   TabHeader,
@@ -243,7 +250,11 @@ export function RoutinesView({
 
   // Reorder Mode state
   const [isReordering, setIsReordering] = useState(false);
-  const [openMenuRoutineId, setOpenMenuRoutineId] = useState<string | null>(null);
+  const [openMenuState, setOpenMenuState] = useState<{
+    routineId: string;
+    anchorEl: HTMLButtonElement;
+  } | null>(null);
+  const closeRoutineMenu = useCallback(() => setOpenMenuState(null), []);
   const [reorderDraftIds, setReorderDraftIds] = useState<string[]>([]);
   const [dragSession, setDragSession] = useState<{
     id: string;
@@ -724,25 +735,7 @@ export function RoutinesView({
   };
 
   useEffect(() => {
-    if (!openMenuRoutineId) return;
-    const handlePointerDown = (e: PointerEvent) => {
-      if (!(e.target as HTMLElement).closest('[data-routine-menu]')) {
-        setOpenMenuRoutineId(null);
-      }
-    };
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpenMenuRoutineId(null);
-    };
-    window.addEventListener('pointerdown', handlePointerDown);
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('pointerdown', handlePointerDown);
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [openMenuRoutineId]);
-
-  useEffect(() => {
-    setOpenMenuRoutineId(null);
+    setOpenMenuState(null);
   }, [activeTab, isReordering]);
 
   useEffect(() => {
@@ -1606,7 +1599,7 @@ export function RoutinesView({
                 prog
               ).length;
               const percentage = prog?.percentage ?? 0;
-              const isMenuOpen = openMenuRoutineId === routine.id;
+              const isMenuOpen = openMenuState?.routineId === routine.id;
               const hasProgress = Boolean(prog && prog.completedAyahsCount > 0);
               const scheduleText =
                 routine.assignedDays.length === 7
@@ -1693,8 +1686,11 @@ export function RoutinesView({
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          setOpenMenuRoutineId((prev) =>
-                            prev === routine.id ? null : routine.id
+                          const trigger = e.currentTarget;
+                          setOpenMenuState((prev) =>
+                            prev?.routineId === routine.id
+                              ? null
+                              : { routineId: routine.id, anchorEl: trigger }
                           );
                         }}
                         title="আরও অপশন"
@@ -1711,69 +1707,73 @@ export function RoutinesView({
                         <MoreVertical className="w-4 h-4" />
                       </button>
 
-                      {isMenuOpen && (
-                        <div
-                          role="menu"
-                          onClick={(e) => e.stopPropagation()}
-                          className="absolute right-0 top-full mt-1 z-30 min-w-[168px] rounded-2xl border py-1.5 shadow-lg"
-                          style={{
-                            backgroundColor: 'var(--bg-elevated)',
-                            borderColor: 'var(--border-subtle)',
+                      <FloatingPopover
+                        open={isMenuOpen}
+                        anchorEl={isMenuOpen ? openMenuState?.anchorEl ?? null : null}
+                        onClose={closeRoutineMenu}
+                        role="menu"
+                        ariaLabel={`${routine.title} অপশন`}
+                        preferredSide="bottom"
+                        align="end"
+                        offset={6}
+                        className="min-w-[168px] rounded-2xl border py-1.5 shadow-lg"
+                        style={{
+                          backgroundColor: 'var(--bg-elevated)',
+                          borderColor: 'var(--border-subtle)',
+                        }}
+                      >
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            closeRoutineMenu();
+                            openEditModal(routine);
                           }}
+                          className="w-full px-3.5 py-2 text-left text-xs font-medium flex items-center gap-2.5 cursor-pointer transition-opacity active:opacity-70"
+                          style={{ color: 'var(--text-primary)' }}
                         >
+                          <Edit3
+                            className="w-3.5 h-3.5 shrink-0"
+                            style={{ color: 'var(--text-muted)' }}
+                          />
+                          সম্পাদনা করুন
+                        </button>
+                        {hasProgress && (
                           <button
                             type="button"
                             role="menuitem"
                             onClick={() => {
-                              setOpenMenuRoutineId(null);
-                              openEditModal(routine);
+                              closeRoutineMenu();
+                              void handleResetProgress(routine);
                             }}
                             className="w-full px-3.5 py-2 text-left text-xs font-medium flex items-center gap-2.5 cursor-pointer transition-opacity active:opacity-70"
                             style={{ color: 'var(--text-primary)' }}
                           >
-                            <Edit3
+                            <RotateCcw
                               className="w-3.5 h-3.5 shrink-0"
                               style={{ color: 'var(--text-muted)' }}
                             />
-                            সম্পাদনা করুন
+                            অগ্রগতি রিসেট
                           </button>
-                          {hasProgress && (
-                            <button
-                              type="button"
-                              role="menuitem"
-                              onClick={() => {
-                                setOpenMenuRoutineId(null);
-                                void handleResetProgress(routine);
-                              }}
-                              className="w-full px-3.5 py-2 text-left text-xs font-medium flex items-center gap-2.5 cursor-pointer transition-opacity active:opacity-70"
-                              style={{ color: 'var(--text-primary)' }}
-                            >
-                              <RotateCcw
-                                className="w-3.5 h-3.5 shrink-0"
-                                style={{ color: 'var(--text-muted)' }}
-                              />
-                              অগ্রগতি রিসেট
-                            </button>
-                          )}
-                          <div
-                            className="my-1 border-t"
-                            style={{ borderColor: 'var(--border-subtle)' }}
-                          />
-                          <button
-                            type="button"
-                            role="menuitem"
-                            onClick={() => {
-                              setOpenMenuRoutineId(null);
-                              void handleDelete(routine);
-                            }}
-                            className="w-full px-3.5 py-2 text-left text-xs font-medium flex items-center gap-2.5 cursor-pointer transition-opacity active:opacity-70"
-                            style={{ color: 'var(--danger)' }}
-                          >
-                            <Trash2 className="w-3.5 h-3.5 shrink-0" />
-                            মুছে ফেলুন
-                          </button>
-                        </div>
-                      )}
+                        )}
+                        <div
+                          className="my-1 border-t"
+                          style={{ borderColor: 'var(--border-subtle)' }}
+                        />
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            closeRoutineMenu();
+                            void handleDelete(routine);
+                          }}
+                          className="w-full px-3.5 py-2 text-left text-xs font-medium flex items-center gap-2.5 cursor-pointer transition-opacity active:opacity-70"
+                          style={{ color: 'var(--danger)' }}
+                        >
+                          <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                          মুছে ফেলুন
+                        </button>
+                      </FloatingPopover>
                     </div>
                   </div>
 

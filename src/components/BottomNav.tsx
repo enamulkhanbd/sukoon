@@ -29,6 +29,7 @@ export function BottomNav({ activeTab, onChange }: BottomNavProps) {
   return (
     <nav
       aria-label="প্রধান নেভিগেশন"
+      data-bottom-nav
       className="fixed bottom-0 inset-x-0 z-30 pointer-events-none px-3 safe-bottom"
     >
       <div className="max-w-md mx-auto pointer-events-auto grid grid-cols-5 gap-1 sm:gap-0.5 p-2 sm:p-1.5 rounded-[28px] sukoon-glass-pill">

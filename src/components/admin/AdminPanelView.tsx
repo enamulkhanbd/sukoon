@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   ArrowLeft,
@@ -38,6 +38,7 @@ import type { AdminSection } from '../../router';
 import { getThemeVariantMeta } from '../../utils/themeRegistry';
 import { SukoonEmblem, SukoonLogo } from '../SukoonLogo';
 import { useToast } from '../ToastProvider';
+import { FloatingPopover } from '../ui';
 import type { DraftScope } from './adminDrafts';
 import { AdminChaptersTab } from './AdminChaptersTab';
 import { AdminDuasTab } from './AdminDuasTab';
@@ -93,7 +94,10 @@ export default function AdminPanelView({
   const setTab = onNavigateSection;
   const [launchIntent, setLaunchIntent] = useState<StudioLaunchIntent | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [themePopoverOpen, setThemePopoverOpen] = useState(false);
+  const [themePopoverAnchor, setThemePopoverAnchor] =
+    useState<HTMLButtonElement | null>(null);
+  const themePopoverOpen = themePopoverAnchor !== null;
+  const closeThemePopover = useCallback(() => setThemePopoverAnchor(null), []);
   const [authLoading, setAuthLoading] = useState(true);
   const [signingIn, setSigningIn] = useState(false);
   const [user, setUser] = useState<AuthUserSummary | null>(null);
@@ -112,25 +116,6 @@ export default function AdminPanelView({
       await db.settings.put({ ...DEFAULT_SETTINGS, ...patch });
     }
   };
-
-  useEffect(() => {
-    if (!themePopoverOpen) return;
-    const handleClickOutside = (e: MouseEvent) => {
-      const el = e.target instanceof Element ? e.target : null;
-      if (!el?.closest('[data-studio-theme-popover]')) {
-        setThemePopoverOpen(false);
-      }
-    };
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setThemePopoverOpen(false);
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    window.addEventListener('keydown', handleKey);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      window.removeEventListener('keydown', handleKey);
-    };
-  }, [themePopoverOpen]);
 
   useEffect(() => {
     if (!configured) {
@@ -545,122 +530,129 @@ export default function AdminPanelView({
         style={{ borderColor: 'var(--st-border)' }}
         data-studio-theme-popover
       >
-        {themePopoverOpen && (
-          <div
-            className="absolute bottom-[calc(100%+6px)] left-2.5 right-2.5 rounded-lg border p-3 space-y-3 z-50"
-            style={{
-              backgroundColor: 'var(--st-bg)',
-              borderColor: 'var(--st-border)',
-              boxShadow: 'var(--st-shadow-md)',
-            }}
-          >
-            <div className="space-y-1.5">
-              <p
-                className="text-[10.5px] font-semibold uppercase tracking-[0.07em]"
-                style={{ color: 'var(--st-text-muted)' }}
-              >
-                Theme
-              </p>
-              <div className="grid grid-cols-3 gap-1.5">
-                {THEME_OPTIONS.map((opt) => {
-                  const meta = getThemeVariantMeta(opt.id, activeMode);
-                  const selected = activeTheme === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => void updateStudioTheme({ theme: opt.id })}
-                      className="px-2 py-1.5 rounded-[6px] border flex flex-col items-center gap-1 text-[11px] font-medium cursor-pointer transition-colors"
+        <FloatingPopover
+          open={themePopoverOpen}
+          anchorEl={themePopoverAnchor}
+          onClose={closeThemePopover}
+          preferredSide="top"
+          align="end"
+          offset={6}
+          avoidBottomNav={false}
+          zIndexClass="z-[70]"
+          ariaLabel="Theme & appearance"
+          className="sukoon-studio w-[224px] rounded-lg border p-3 space-y-3"
+          style={{
+            backgroundColor: 'var(--st-bg)',
+            borderColor: 'var(--st-border)',
+            boxShadow: 'var(--st-shadow-md)',
+          }}
+        >
+          <div className="space-y-1.5">
+            <p
+              className="text-[10.5px] font-semibold uppercase tracking-[0.07em]"
+              style={{ color: 'var(--st-text-muted)' }}
+            >
+              Theme
+            </p>
+            <div className="grid grid-cols-3 gap-1.5">
+              {THEME_OPTIONS.map((opt) => {
+                const meta = getThemeVariantMeta(opt.id, activeMode);
+                const selected = activeTheme === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => void updateStudioTheme({ theme: opt.id })}
+                    className="px-2 py-1.5 rounded-[6px] border flex flex-col items-center gap-1 text-[11px] font-medium cursor-pointer transition-colors"
+                    style={{
+                      backgroundColor: selected
+                        ? 'var(--st-bg-active)'
+                        : 'var(--st-bg-subtle)',
+                      borderColor: selected
+                        ? 'var(--st-accent)'
+                        : 'var(--st-border)',
+                      color: 'var(--st-text)',
+                    }}
+                  >
+                    <span
+                      className="w-4 h-4 rounded-full border flex items-center justify-center"
                       style={{
-                        backgroundColor: selected
-                          ? 'var(--st-bg-active)'
-                          : 'var(--st-bg-subtle)',
-                        borderColor: selected
-                          ? 'var(--st-accent)'
-                          : 'var(--st-border)',
-                        color: 'var(--st-text)',
+                        backgroundColor: meta.swatchBg,
+                        borderColor: meta.swatchAccent,
                       }}
                     >
-                      <span
-                        className="w-4 h-4 rounded-full border flex items-center justify-center"
-                        style={{
-                          backgroundColor: meta.swatchBg,
-                          borderColor: meta.swatchAccent,
-                        }}
-                      >
-                        {selected ? (
-                          <Check
-                            className="w-2.5 h-2.5"
-                            style={{ color: meta.swatchAccent }}
-                          />
-                        ) : (
-                          <span
-                            className="w-1.5 h-1.5 rounded-full"
-                            style={{ backgroundColor: meta.swatchAccent }}
-                          />
-                        )}
-                      </span>
-                      <span>{opt.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <p
-                className="text-[10.5px] font-semibold uppercase tracking-[0.07em]"
-                style={{ color: 'var(--st-text-muted)' }}
-              >
-                Appearance
-              </p>
-              <div
-                className="grid grid-cols-2 p-0.5 rounded-[6px] border text-[11.5px] font-medium"
-                style={{
-                  backgroundColor: 'var(--st-bg-subtle)',
-                  borderColor: 'var(--st-border)',
-                }}
-              >
-                <button
-                  type="button"
-                  onClick={() => void updateStudioTheme({ colorMode: 'light' })}
-                  className="h-7 rounded-[4px] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
-                  style={{
-                    backgroundColor:
-                      activeMode === 'light' ? 'var(--st-bg)' : 'transparent',
-                    color:
-                      activeMode === 'light'
-                        ? 'var(--st-text)'
-                        : 'var(--st-text-muted)',
-                    boxShadow:
-                      activeMode === 'light' ? 'var(--st-shadow-sm)' : 'none',
-                  }}
-                >
-                  <Sun className="w-3.5 h-3.5" />
-                  Light
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void updateStudioTheme({ colorMode: 'dark' })}
-                  className="h-7 rounded-[4px] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
-                  style={{
-                    backgroundColor:
-                      activeMode === 'dark' ? 'var(--st-bg)' : 'transparent',
-                    color:
-                      activeMode === 'dark'
-                        ? 'var(--st-text)'
-                        : 'var(--st-text-muted)',
-                    boxShadow:
-                      activeMode === 'dark' ? 'var(--st-shadow-sm)' : 'none',
-                  }}
-                >
-                  <Moon className="w-3.5 h-3.5" />
-                  Dark
-                </button>
-              </div>
+                      {selected ? (
+                        <Check
+                          className="w-2.5 h-2.5"
+                          style={{ color: meta.swatchAccent }}
+                        />
+                      ) : (
+                        <span
+                          className="w-1.5 h-1.5 rounded-full"
+                          style={{ backgroundColor: meta.swatchAccent }}
+                        />
+                      )}
+                    </span>
+                    <span>{opt.label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
-        )}
+
+          <div className="space-y-1.5">
+            <p
+              className="text-[10.5px] font-semibold uppercase tracking-[0.07em]"
+              style={{ color: 'var(--st-text-muted)' }}
+            >
+              Appearance
+            </p>
+            <div
+              className="grid grid-cols-2 p-0.5 rounded-[6px] border text-[11.5px] font-medium"
+              style={{
+                backgroundColor: 'var(--st-bg-subtle)',
+                borderColor: 'var(--st-border)',
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => void updateStudioTheme({ colorMode: 'light' })}
+                className="h-7 rounded-[4px] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                style={{
+                  backgroundColor:
+                    activeMode === 'light' ? 'var(--st-bg)' : 'transparent',
+                  color:
+                    activeMode === 'light'
+                      ? 'var(--st-text)'
+                      : 'var(--st-text-muted)',
+                  boxShadow:
+                    activeMode === 'light' ? 'var(--st-shadow-sm)' : 'none',
+                }}
+              >
+                <Sun className="w-3.5 h-3.5" />
+                Light
+              </button>
+              <button
+                type="button"
+                onClick={() => void updateStudioTheme({ colorMode: 'dark' })}
+                className="h-7 rounded-[4px] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                style={{
+                  backgroundColor:
+                    activeMode === 'dark' ? 'var(--st-bg)' : 'transparent',
+                  color:
+                    activeMode === 'dark'
+                      ? 'var(--st-text)'
+                      : 'var(--st-text-muted)',
+                  boxShadow:
+                    activeMode === 'dark' ? 'var(--st-shadow-sm)' : 'none',
+                }}
+              >
+                <Moon className="w-3.5 h-3.5" />
+                Dark
+              </button>
+            </div>
+          </div>
+        </FloatingPopover>
 
         {/* Account Row */}
         <div className="flex items-center justify-between gap-1.5 px-1">
@@ -700,7 +692,10 @@ export default function AdminPanelView({
           <div className="flex items-center gap-0.5 shrink-0">
             <button
               type="button"
-              onClick={() => setThemePopoverOpen((v) => !v)}
+              onClick={(e) => {
+                const btn = e.currentTarget;
+                setThemePopoverAnchor((prev) => (prev === btn ? null : btn));
+              }}
               className="studio-hover p-1.5 rounded-[6px] cursor-pointer transition-colors shrink-0"
               style={{
                 backgroundColor: themePopoverOpen

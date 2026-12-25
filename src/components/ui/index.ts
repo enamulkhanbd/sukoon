@@ -14,6 +14,7 @@ export { Chip, type ChipProps, type ChipSize, type ChipSurface } from './Chip';
 export { ConfirmDialog, type ConfirmDialogProps } from './ConfirmDialog';
 export { Divider, type DividerProps, type DividerVariant } from './Divider';
 export { EmptyState, type EmptyStateProps } from './EmptyState';
+export { FloatingPopover, type FloatingPopoverProps } from './FloatingPopover';
 export {
   IconButton,
   type IconButtonProps,

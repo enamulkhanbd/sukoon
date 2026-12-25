@@ -22,6 +22,10 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import {
+  computeFloatingPosition,
+  getViewportMetrics,
+} from '../../utils/floatingPosition';
 
 export type StudioBadgeTone = 'neutral' | 'emerald' | 'amber' | 'blue' | 'danger';
 
@@ -240,7 +244,6 @@ export function StudioDropdown<T extends string | number = string>({
     top: number;
     left: number;
     width: number;
-    openUpward: boolean;
     maxHeight: number;
   } | null>(null);
 
@@ -270,17 +273,37 @@ export function StudioDropdown<T extends string | number = string>({
     const el = triggerRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
-    const viewportH = window.innerHeight;
-    const viewportW = window.innerWidth;
-    const spaceBelow = viewportH - rect.bottom - 10;
-    const spaceAbove = rect.top - 10;
-    const desiredH = Math.min(280, Math.max(120, options.length * 34 + (showSearch ? 44 : 12)));
-    const openUpward = spaceBelow < Math.min(200, desiredH) && spaceAbove > spaceBelow;
-    const maxHeight = Math.max(120, Math.min(280, openUpward ? spaceAbove - 4 : spaceBelow - 4));
-    const width = Math.min(Math.max(rect.width, 180), viewportW - 16);
-    const left = Math.min(Math.max(8, rect.left), viewportW - width - 8);
-    const top = openUpward ? rect.top - 4 : rect.bottom + 4;
-    setCoords({ top, left, width, openUpward, maxHeight });
+    const viewport = getViewportMetrics();
+    const estimatedHeight = Math.min(
+      280,
+      Math.max(88, filtered.length * 34 + (showSearch ? 44 : 12))
+    );
+    const pos = computeFloatingPosition({
+      anchorRect: {
+        top: rect.top,
+        bottom: rect.bottom,
+        left: rect.left,
+        right: rect.right,
+        width: rect.width,
+        height: rect.height,
+      },
+      menuSize: {
+        width: Math.max(rect.width, 180),
+        height: estimatedHeight,
+      },
+      viewport,
+      preferredSide: 'bottom',
+      align: 'stretch',
+      offset: 4,
+      padding: 8,
+      maxHeightCap: 280,
+    });
+    setCoords({
+      top: pos.top,
+      left: pos.left,
+      width: pos.width ?? Math.max(rect.width, 180),
+      maxHeight: pos.maxHeight,
+    });
   };
 
   useEffect(() => {
@@ -298,7 +321,7 @@ export function StudioDropdown<T extends string | number = string>({
       }
     });
 
-    const handlePointerDown = (e: MouseEvent) => {
+    const handlePointerDown = (e: PointerEvent) => {
       const target = e.target as Node;
       if (
         triggerRef.current?.contains(target) ||
@@ -337,17 +360,22 @@ export function StudioDropdown<T extends string | number = string>({
 
     const handleReposition = () => updatePosition();
 
-    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('pointerdown', handlePointerDown);
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('resize', handleReposition);
     window.addEventListener('scroll', handleReposition, true);
+    const vv = window.visualViewport;
+    vv?.addEventListener('resize', handleReposition);
+    vv?.addEventListener('scroll', handleReposition);
 
     return () => {
       cancelAnimationFrame(frame);
-      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('pointerdown', handlePointerDown);
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('resize', handleReposition);
       window.removeEventListener('scroll', handleReposition, true);
+      vv?.removeEventListener('resize', handleReposition);
+      vv?.removeEventListener('scroll', handleReposition);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, filtered, activeIndex, showSearch, value]);
@@ -405,8 +433,7 @@ export function StudioDropdown<T extends string | number = string>({
             className="sukoon-studio fixed z-[100] rounded-lg border overflow-hidden flex flex-col"
             role="listbox"
             style={{
-              top: coords.openUpward ? undefined : coords.top,
-              bottom: coords.openUpward ? window.innerHeight - coords.top : undefined,
+              top: coords.top,
               left: coords.left,
               width: coords.width,
               maxHeight: coords.maxHeight,

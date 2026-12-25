@@ -3,9 +3,12 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import {
   AlertTriangle,
   ArrowRight,
+  BookOpen,
+  Calculator,
   Check,
   CheckCircle2,
   ChevronRight,
+  Compass,
   Flame,
   Search,
   Sparkles,
@@ -76,6 +79,7 @@ interface HomeViewProps {
   onOpenStats: () => void;
   onOpenFastingSchedule: () => void;
   onOpenPrayerTimes: () => void;
+  onOpenNamazGuide: () => void;
   onOpenTazkiyah: (options?: {
     tab?: TazkiyahTabRoute;
     focusItemId?: string;
@@ -104,6 +108,7 @@ export function HomeView({
   onOpenStats,
   onOpenFastingSchedule,
   onOpenPrayerTimes,
+  onOpenNamazGuide,
   onOpenTazkiyah,
   onOpenAsma,
   onOpenQazaSetup,
@@ -394,6 +399,68 @@ export function HomeView({
           timeFormat={fastingTimeFormat}
           onOpenPrayerTimes={onOpenPrayerTimes}
         />
+
+        {/* Quick-Access Editorial Strip for Core Guides & Ibadah */}
+        <nav
+          aria-label="দ্রুত প্রবেশ"
+          className="grid grid-cols-4 gap-2 pt-0.5"
+        >
+          {[
+            {
+              id: 'namaz-guide',
+              label: 'নামাজ গাইড',
+              icon: Compass,
+              onClick: onOpenNamazGuide,
+            },
+            {
+              id: 'qaza',
+              label: 'কাজা নামাজ',
+              icon: Calculator,
+              onClick: onOpenQazaSetup,
+            },
+            {
+              id: 'asma',
+              label: '৯৯ নাম',
+              icon: BookOpen,
+              onClick: () => onOpenAsma(),
+            },
+            {
+              id: 'tazkiyah',
+              label: 'আত্মশুদ্ধি',
+              icon: Sparkles,
+              onClick: () => onOpenTazkiyah(),
+            },
+          ].map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={item.onClick}
+                className="py-1.5 px-1 flex flex-col items-center justify-start gap-2 rounded-2xl transition-opacity active:opacity-75 cursor-pointer group"
+              >
+                <span
+                  className="w-11 h-11 sm:w-10 sm:h-10 rounded-full flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:scale-[1.04] group-active:scale-95"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    color: 'var(--accent)',
+                  }}
+                >
+                  <Icon
+                    className="w-[18px] h-[18px] sm:w-[17px] sm:h-[17px]"
+                    strokeWidth={1.9}
+                  />
+                </span>
+                <span
+                  className="text-[12px] sm:text-[11.5px] font-medium leading-tight text-center tracking-tight"
+                  style={{ color: 'var(--text-primary)' }}
+                >
+                  {item.label}
+                </span>
+              </button>
+            );
+          })}
+        </nav>
 
         {/* Admin-Published Home Spotlight Card */}
         {featuredCard && (

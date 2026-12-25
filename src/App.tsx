@@ -1404,6 +1404,7 @@ export function App() {
           onOpenStats={openStats}
           onOpenFastingSchedule={openRamadanSchedule}
           onOpenPrayerTimes={openPrayerTimes}
+          onOpenNamazGuide={() => openNamazGuide()}
           onOpenTazkiyah={openTazkiyah}
           onOpenAsma={openAsma}
           onOpenQazaSetup={() => navigate({ type: 'qaza' })}

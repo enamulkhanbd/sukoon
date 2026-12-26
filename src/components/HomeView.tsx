@@ -527,7 +527,7 @@ export function HomeView({
             )}
           </div>
 
-          <div className="grid grid-cols-5 gap-1 pt-0.5">
+          <div className="grid grid-cols-4 gap-1 pt-0.5">
             {[
               {
                 label: 'জিকির',
@@ -557,12 +557,13 @@ export function HomeView({
                 target: todayTargets.ayahs,
                 active: todayMetrics.ayahs > 0,
               },
-              {
-                label: 'মুহাসাবা',
-                current: todayMetrics.muhasabah,
-                target: todayTargets.muhasabah,
-                active: todayMetrics.muhasabah > 0,
-              },
+              // Hidden from homepage Today's Amal for now (restore grid-cols-5 if re-enabled)
+              // {
+              //   label: 'মুহাসাবা',
+              //   current: todayMetrics.muhasabah,
+              //   target: todayTargets.muhasabah,
+              //   active: todayMetrics.muhasabah > 0,
+              // },
             ].map((stat) => (
               <div key={stat.label} className="text-center py-1 min-w-0">
                 <div className="inline-flex items-baseline justify-center tabular-nums leading-none whitespace-nowrap">

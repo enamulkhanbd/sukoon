@@ -168,14 +168,26 @@ export function NamazGuideView({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
-  const selectPrayer = useCallback((nextPrayerId?: NamazSpecialPrayerId) => {
-    setActivePrayerId(nextPrayerId);
-    onChangeRouteRef.current?.({
-      tab: 'prayers',
-      ...(nextPrayerId ? { prayerId: nextPrayerId, push: true } : {}),
-    });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
+  const selectPrayer = useCallback(
+    (nextPrayerId?: NamazSpecialPrayerId, options?: { replace?: boolean }) => {
+      setActivePrayerId(nextPrayerId);
+      const shouldPush = Boolean(nextPrayerId) && !options?.replace;
+      onChangeRouteRef.current?.({
+        tab: 'prayers',
+        ...(nextPrayerId ? { prayerId: nextPrayerId, push: shouldPush } : {}),
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    []
+  );
+
+  const handleBackFromPrayer = useCallback(() => {
+    if (onBackFromPrayer) {
+      onBackFromPrayer();
+    } else {
+      selectPrayer(undefined);
+    }
+  }, [onBackFromPrayer, selectPrayer]);
 
   const handleSelectTab = useCallback(
     (nextTab: NamazGuideTab) => {
@@ -339,11 +351,7 @@ export function NamazGuideView({
         }
         onBack={() => {
           if (activeTab === 'prayers' && activePrayerId) {
-            if (onBackFromPrayer) {
-              onBackFromPrayer();
-            } else {
-              selectPrayer(undefined);
-            }
+            handleBackFromPrayer();
             return;
           }
           onBack();
@@ -814,6 +822,7 @@ export function NamazGuideView({
           selectedPrayerId={activePrayerId}
           settings={settings}
           onSelectPrayer={selectPrayer}
+          onBackToList={handleBackFromPrayer}
           onJumpToStep={jumpToStepFromRuling}
           onOpenSurah={onOpenSurah}
           onOpenQaza={onOpenQaza}

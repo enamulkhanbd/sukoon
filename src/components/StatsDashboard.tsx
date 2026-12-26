@@ -322,7 +322,8 @@ export function StatsDashboard({
     { id: 'duas', label: 'দুআ', value: activeTotals.duas },
     { id: 'routines', label: 'রুটিন', value: activeTotals.routines },
     { id: 'ayahs', label: 'আয়াত', value: activeTotals.ayahs },
-    { id: 'muhasabah', label: 'মুহাসাবা', value: activeTotals.muhasabah },
+    // Hidden from stats UI for now (restore grid-cols-5 if re-enabled)
+    // { id: 'muhasabah', label: 'মুহাসাবা', value: activeTotals.muhasabah },
   ];
 
   const renderDayNote = (day: DayMetrics) => {
@@ -368,7 +369,8 @@ export function StatsDashboard({
             { label: 'দুআ', val: day.duas },
             { label: 'রুটিন', val: day.routines },
             { label: 'আয়াত', val: day.ayahs },
-            { label: 'মুহাসাবা', val: day.muhasabah },
+            // Hidden from stats UI for now
+            // { label: 'মুহাসাবা', val: day.muhasabah },
           ].map((item) => (
             <div key={item.label} className="inline-flex items-baseline gap-1.5">
               <span
@@ -524,7 +526,7 @@ export function StatsDashboard({
 
       {/* Open Typographic Metric Ledger + Quiet Streak Line (Zero Cards) */}
       <section className="space-y-4">
-        <div className="grid grid-cols-5 gap-1.5">
+        <div className="grid grid-cols-4 gap-1.5">
           {metricLedger.map((item) => {
             const active = metric === item.id;
             return (
@@ -928,7 +930,8 @@ export function StatsDashboard({
                     { label: 'দুআ', val: selectedMonth.duas },
                     { label: 'রুটিন', val: selectedMonth.routines },
                     { label: 'আয়াত', val: selectedMonth.ayahs },
-                    { label: 'মুহাসাবা', val: selectedMonth.muhasabah },
+                    // Hidden from stats UI for now
+                    // { label: 'মুহাসাবা', val: selectedMonth.muhasabah },
                   ].map((item) => (
                     <div
                       key={item.label}

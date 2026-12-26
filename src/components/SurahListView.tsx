@@ -26,6 +26,10 @@ interface SurahListViewProps {
   settings: Settings;
   menuOpen: boolean;
   onOpenMenu: () => void;
+  activeSubTab?: 'juz' | 'page' | null;
+  selectedTag?: string | null;
+  onChangeSubTab?: (subTab: 'juz' | 'page' | null) => void;
+  onChangeTag?: (tag: string | null) => void;
   onOpenSurah: (
     surahId: number,
     initialAyah?: number,
@@ -114,14 +118,39 @@ export function SurahListView({
   settings,
   menuOpen,
   onOpenMenu,
+  activeSubTab = null,
+  selectedTag: controlledTag,
+  onChangeSubTab,
+  onChangeTag,
   onOpenSurah,
   onOpenPage,
 }: SurahListViewProps) {
   const [query, setQuery] = useState('');
-  const [browseTab, setBrowseTab] = useState<BrowseTab>('surah');
-  const [selectedTag, setSelectedTag] = useState<string | null>(null);
+  const [browseTab, setBrowseTab] = useState<BrowseTab>(
+    () => activeSubTab ?? 'surah'
+  );
+  const [uncontrolledTag, setUncontrolledTag] = useState<string | null>(null);
+  const selectedTag =
+    controlledTag !== undefined ? controlledTag : uncontrolledTag;
   const [visiblePageCount, setVisiblePageCount] = useState(PAGE_BATCH_SIZE);
   const pageSentinelRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setBrowseTab(activeSubTab ?? 'surah');
+  }, [activeSubTab]);
+
+  const handleSelectBrowseTab = (next: BrowseTab) => {
+    setBrowseTab(next);
+    onChangeSubTab?.(next === 'surah' ? null : next);
+  };
+
+  const handleSelectTag = (next: string | null) => {
+    if (onChangeTag) {
+      onChangeTag(next);
+    } else {
+      setUncontrolledTag(next);
+    }
+  };
   const clock = useIslamicClock(settings);
   const { surahInfoMap, allSurahTags } = useAllSurahOverrides();
 
@@ -521,7 +550,7 @@ export function SurahListView({
         <section>
           <UnderlineTabs
             value={browseTab}
-            onChange={setBrowseTab}
+            onChange={handleSelectBrowseTab}
             ariaLabel="কুরআন বিভাগ"
             tabs={[
               { id: 'surah', label: 'সূরা', count: toBanglaDigits(TOTAL_SURAHS_COUNT) },
@@ -537,7 +566,7 @@ export function SurahListView({
                 surface="elevated"
                 bordered
                 selected={selectedTag === null}
-                onClick={() => setSelectedTag(null)}
+                onClick={() => handleSelectTag(null)}
               >
                 সব সূরা
               </Chip>
@@ -550,7 +579,7 @@ export function SurahListView({
                     surface="elevated"
                     bordered
                     selected={active}
-                    onClick={() => setSelectedTag(active ? null : tag)}
+                    onClick={() => handleSelectTag(active ? null : tag)}
                   >
                     {tag}
                   </Chip>

@@ -80,8 +80,8 @@ interface RoutinesViewProps {
   onOpenMenu: () => void;
   onOpenRoutineDetails: (routine: Routine) => void;
   onOpenQaza: () => void;
-  activeSubTab?: 'qaza' | null;
-  onChangeSubTab?: (subTab: 'qaza' | null) => void;
+  activeSubTab?: 'suggested' | 'qaza' | null;
+  onChangeSubTab?: (subTab: 'suggested' | 'qaza' | null) => void;
   shouldOpenCreate?: boolean;
   onHandledCreate?: () => void;
   highlightTemplateId?: string | null;
@@ -157,26 +157,20 @@ export function RoutinesView({
   const { templates: routineTemplates, templateMap: routineTemplateMap } =
     useRoutineTemplates();
   const [activeTab, setActiveTab] = useState<'mine' | 'suggested' | 'qaza'>(
-    activeSubTab === 'qaza' ? 'qaza' : 'mine'
+    activeSubTab ?? 'mine'
   );
 
   useEffect(() => {
-    if (activeSubTab === 'qaza') {
-      setActiveTab('qaza');
-    } else if (activeTab === 'qaza') {
-      setActiveTab('mine');
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    setActiveTab(activeSubTab ?? 'mine');
   }, [activeSubTab]);
 
-  const handleSelectTab = (next: 'mine' | 'suggested' | 'qaza') => {
-    setActiveTab(next);
-    if (next === 'qaza') {
-      onChangeSubTab?.('qaza');
-    } else if (activeSubTab === 'qaza') {
-      onChangeSubTab?.(null);
-    }
-  };
+  const handleSelectTab = useCallback(
+    (next: 'mine' | 'suggested' | 'qaza') => {
+      setActiveTab(next);
+      onChangeSubTab?.(next === 'mine' ? null : next);
+    },
+    [onChangeSubTab]
+  );
 
   const [previewTemplate, setPreviewTemplate] =
     useState<ActiveRoutineTemplate | null>(null);
@@ -476,17 +470,17 @@ export function RoutinesView({
 
   useEffect(() => {
     if (highlightTemplateId && routineTemplateMap[highlightTemplateId]) {
-      setActiveTab('suggested');
+      handleSelectTab('suggested');
       setPreviewTemplate(routineTemplateMap[highlightTemplateId]);
       onClearHighlightTemplate?.();
     }
-  }, [highlightTemplateId, routineTemplateMap, onClearHighlightTemplate]);
+  }, [highlightTemplateId, routineTemplateMap, onClearHighlightTemplate, handleSelectTab]);
 
   useEffect(() => {
     if (activeTab === 'suggested' && routineTemplates.length === 0) {
-      setActiveTab('mine');
+      handleSelectTab('mine');
     }
-  }, [activeTab, routineTemplates.length]);
+  }, [activeTab, routineTemplates.length, handleSelectTab]);
 
   const adoptedRoutineByTemplateId = useMemo(() => {
     const map = new Map<string, Routine>();
@@ -573,7 +567,7 @@ export function RoutinesView({
     setPreviewTemplate(null);
     toast.success(`“${tpl.title}” আপনার রুটিনে যুক্ত হয়েছে`);
     if (openEditorAfter) {
-      setActiveTab('mine');
+      handleSelectTab('mine');
       openEditModal(newRoutine);
     }
   };
@@ -1194,7 +1188,7 @@ export function RoutinesView({
                   <Button
                     variant="outline"
                     shape="pill"
-                    onClick={() => setActiveTab('suggested')}
+                    onClick={() => handleSelectTab('suggested')}
                     className="bg-surface"
                   >
                     <Sparkles className="w-3.5 h-3.5 text-accent" />

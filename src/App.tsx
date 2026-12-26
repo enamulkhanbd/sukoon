@@ -10,6 +10,7 @@ import {
 import { useLiveQuery } from 'dexie-react-hooks';
 import { AccountSwitchModal } from './components/AccountSwitchModal';
 import { AppMenuDrawer } from './components/AppMenuDrawer';
+import { AsmaDetailSheet } from './components/AsmaDetailSheet';
 import { BottomNav, type AppTab } from './components/BottomNav';
 import { DuasView } from './components/DuasView';
 import { GlobalSearchOverlay } from './components/GlobalSearchOverlay';
@@ -19,6 +20,7 @@ import { RouteErrorBoundary } from './components/RouteErrorBoundary';
 import { SplashScreen } from './components/SplashScreen';
 import { SurahListView } from './components/SurahListView';
 import { useToast } from './components/ToastProvider';
+import { ASMA_MAP } from './data/asmaUlHusna';
 import type { DuaItem } from './data/duas';
 import type {
   NamazGuideTab,
@@ -66,6 +68,9 @@ import {
   parseRoute,
   type AppRoute,
   type AsmaTabRoute,
+  type DuaSubTabRoute,
+  type RoutineSubTabRoute,
+  type SurahSubTabRoute,
   type TazkiyahTabRoute,
 } from './router';
 import { getDuaQuranSegments } from './utils/duaQuran';
@@ -133,7 +138,7 @@ export function App() {
   );
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [savedDuasNonce, setSavedDuasNonce] = useState(0);
+  const [asmaSheetId, setAsmaSheetId] = useState<string | null>(null);
   const lastBaseRouteRef = useRef<AppRoute | null>(null);
   const readerReturnRouteRef = useRef<AppRoute | null>(null);
   const inAppNavDepthRef = useRef<number>(
@@ -606,14 +611,56 @@ export function App() {
     navigate({ type: 'tab', tab: 'profile' });
   }, [navigate]);
 
+  const handleChangeSurahSubTab = useCallback(
+    (subTab: SurahSubTabRoute | null) => {
+      navigate(
+        {
+          type: 'tab',
+          tab: 'surahs',
+          ...(subTab ? { surahSubTab: subTab } : {}),
+        },
+        { replace: true }
+      );
+    },
+    [navigate]
+  );
+
+  const handleChangeSurahTag = useCallback(
+    (tag: string | null) => {
+      navigate(
+        {
+          type: 'tab',
+          tab: 'surahs',
+          ...(tag ? { surahTag: tag } : {}),
+        },
+        { replace: true }
+      );
+    },
+    [navigate]
+  );
+
   const handleChangeDuaSubTab = useCallback(
-    (subTab: 'custom' | null) => {
+    (subTab: DuaSubTabRoute | null) => {
       navigate(
         {
           type: 'tab',
           tab: 'duas',
           duaChapterId: null,
           duaSubTab: subTab,
+        },
+        { replace: true }
+      );
+    },
+    [navigate]
+  );
+
+  const handleChangeRoutineSubTab = useCallback(
+    (subTab: RoutineSubTabRoute | null) => {
+      navigate(
+        {
+          type: 'tab',
+          tab: 'routines',
+          ...(subTab ? { routineSubTab: subTab } : {}),
         },
         { replace: true }
       );
@@ -684,12 +731,32 @@ export function App() {
     [navigate]
   );
 
+  const openAsmaSheet = useCallback((asmaId: string) => {
+    if (!ASMA_MAP[asmaId]) return;
+    const curState =
+      typeof window !== 'undefined' &&
+      window.history.state &&
+      typeof window.history.state === 'object'
+        ? (window.history.state as Record<string, unknown>)
+        : null;
+    if (curState?.sukoonSearchOverlay) {
+      window.history.back();
+      window.setTimeout(() => setAsmaSheetId(asmaId), 0);
+      return;
+    }
+    setAsmaSheetId(asmaId);
+  }, []);
+
   const openAsma = useCallback(
     (options?: {
       tab?: AsmaTabRoute;
       focusId?: string;
       replace?: boolean;
     }) => {
+      if (options?.focusId && !options.tab && !options.replace) {
+        openAsmaSheet(options.focusId);
+        return;
+      }
       navigate(
         {
           type: 'asma',
@@ -699,7 +766,7 @@ export function App() {
         options?.replace ? { replace: true } : undefined
       );
     },
-    [navigate]
+    [navigate, openAsmaSheet]
   );
 
   const closeSubView = useCallback(() => {
@@ -1048,8 +1115,12 @@ export function App() {
           navigate({ type: 'tab', tab: 'duas', duaChapterId: chapterId })
         }
         onOpenSavedDuas={() => {
-          setSavedDuasNonce((n) => n + 1);
-          navigate({ type: 'tab', tab: 'duas', duaChapterId: null });
+          navigate({
+            type: 'tab',
+            tab: 'duas',
+            duaChapterId: null,
+            duaSubTab: 'saved',
+          });
         }}
         onOpenRoutineDetails={openRoutineDetails}
         onOpenStats={openStats}
@@ -1065,6 +1136,21 @@ export function App() {
         onOpenQaza={() => navigate({ type: 'qaza' })}
         onOpenSettings={openSettings}
         onOpenRoutinesTab={() => navigate({ type: 'tab', tab: 'routines' })}
+      />
+      <AsmaDetailSheet
+        name={asmaSheetId ? ASMA_MAP[asmaSheetId] ?? null : null}
+        onClose={() => setAsmaSheetId(null)}
+        onSelectName={(next) => setAsmaSheetId(next.id)}
+        bookmarkedIds={settings.bookmarkedAsmaIds ?? []}
+        memorizedIds={settings.memorizedAsmaIds ?? []}
+        onToggleBookmark={handleToggleAsmaBookmark}
+        onToggleMemorized={handleToggleAsmaMemorized}
+        onOpenSurah={handleOpenSurah}
+        onOpenAllNames={
+          route.type !== 'asma'
+            ? () => navigate({ type: 'asma' })
+            : undefined
+        }
       />
       <AccountSwitchModal />
     </>
@@ -1355,9 +1441,19 @@ export function App() {
         <QazaView
           settings={settings}
           onBack={closeSubView}
-          onOpenQazaRoutine={() =>
-            navigate({ type: 'tab', tab: 'routines', routineSubTab: 'qaza' })
-          }
+          onOpenQazaRoutine={() => {
+            const base = lastBaseRouteRef.current;
+            if (
+              inAppNavDepthRef.current > 0 &&
+              base?.type === 'tab' &&
+              base.tab === 'routines' &&
+              base.routineSubTab === 'qaza'
+            ) {
+              window.history.back();
+              return;
+            }
+            navigate({ type: 'tab', tab: 'routines', routineSubTab: 'qaza' });
+          }}
         />
         
       </>
@@ -1382,9 +1478,16 @@ export function App() {
                 ...(next.prayerId ? { prayerId: next.prayerId } : {}),
                 ...(next.ruling ? { ruling: next.ruling } : {}),
               },
-              { replace: true }
+              { replace: !next.push }
             )
           }
+          onBackFromPrayer={() => {
+            if (inAppNavDepthRef.current > 0) {
+              window.history.back();
+              return;
+            }
+            navigate({ type: 'namazGuide', tab: 'prayers' }, { replace: true });
+          }}
           onOpenSurah={handleOpenSurah}
           onOpenAfterSalahChapter={() =>
             navigate({ type: 'tab', tab: 'duas', duaChapterId: 13 })
@@ -1476,6 +1579,14 @@ export function App() {
     );
   }
 
+  const activeSurahSubTab =
+    route.type === 'tab' && route.tab === 'surahs'
+      ? route.surahSubTab ?? null
+      : null;
+  const activeSurahTag =
+    route.type === 'tab' && route.tab === 'surahs'
+      ? route.surahTag ?? null
+      : null;
   const activeDuaChapterId =
     route.type === 'tab' && route.tab === 'duas'
       ? route.duaChapterId ?? null
@@ -1502,7 +1613,11 @@ export function App() {
           onOpenDua={handleOpenDua}
           onOpenRoutineTemplate={(templateId) => {
             setHighlightTemplateId(templateId);
-            navigate({ type: 'tab', tab: 'routines' });
+            navigate({
+              type: 'tab',
+              tab: 'routines',
+              routineSubTab: 'suggested',
+            });
           }}
           onDismissFeaturedCard={handleDismissFeaturedCard}
           onOpenRoutineDetails={openRoutineDetails}
@@ -1528,6 +1643,10 @@ export function App() {
           settings={settings}
           menuOpen={menuOpen}
           onOpenMenu={() => setMenuOpen(true)}
+          activeSubTab={activeSurahSubTab}
+          selectedTag={activeSurahTag}
+          onChangeSubTab={handleChangeSurahSubTab}
+          onChangeTag={handleChangeSurahTag}
           onOpenSurah={handleOpenSurah}
           onOpenPage={handleOpenPage}
         />
@@ -1538,7 +1657,6 @@ export function App() {
           selectedChapterId={activeDuaChapterId}
           activeSubTab={activeDuaSubTab}
           onChangeSubTab={handleChangeDuaSubTab}
-          savedFilterNonce={savedDuasNonce}
           menuOpen={menuOpen}
           onOpenMenu={() => setMenuOpen(true)}
           onSelectChapter={(chapterId) =>
@@ -1563,16 +1681,7 @@ export function App() {
             onOpenRoutineDetails={openRoutineDetails}
             onOpenQaza={() => navigate({ type: 'qaza' })}
             activeSubTab={activeRoutineSubTab}
-            onChangeSubTab={(subTab) =>
-              navigate(
-                {
-                  type: 'tab',
-                  tab: 'routines',
-                  ...(subTab ? { routineSubTab: subTab } : {}),
-                },
-                { replace: true }
-              )
-            }
+            onChangeSubTab={handleChangeRoutineSubTab}
             shouldOpenCreate={openCreateRoutine}
             onHandledCreate={() => setOpenCreateRoutine(false)}
             highlightTemplateId={highlightTemplateId}

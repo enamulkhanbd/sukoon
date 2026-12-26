@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Bookmark,
   BookOpen,
@@ -42,9 +42,8 @@ import {
 interface DuasViewProps {
   settings: Settings;
   selectedChapterId?: number | null;
-  activeSubTab?: 'custom' | null;
-  onChangeSubTab?: (subTab: 'custom' | null) => void;
-  savedFilterNonce?: number;
+  activeSubTab?: 'all' | 'saved' | 'custom' | null;
+  onChangeSubTab?: (subTab: 'all' | 'saved' | 'custom' | null) => void;
   menuOpen: boolean;
   onOpenMenu: () => void;
   onSelectChapter?: (chapterId: number | null) => void;
@@ -62,7 +61,6 @@ export function DuasView({
   selectedChapterId: controlledChapterId,
   activeSubTab = null,
   onChangeSubTab,
-  savedFilterNonce = 0,
   menuOpen,
   onOpenMenu,
   onSelectChapter,
@@ -93,15 +91,12 @@ export function DuasView({
     setOpenAccordionKeys((prev) => ({ ...prev, [key]: !prev[key] }));
   };
   const [filter, setFilter] = useState<ViewFilter>(() =>
-    activeSubTab === 'custom' ? 'custom' : 'chapters'
+    activeSubTab ?? 'chapters'
   );
   const [uncontrolledChapterId, setUncontrolledChapterId] = useState<
     number | null
   >(null);
   const [createSheetOpen, setCreateSheetOpen] = useState(false);
-  const lastHandledSavedNonceRef = useRef(0);
-  const onChangeSubTabRef = useRef(onChangeSubTab);
-  onChangeSubTabRef.current = onChangeSubTab;
 
   const selectedChapterId =
     controlledChapterId !== undefined
@@ -109,25 +104,8 @@ export function DuasView({
       : uncontrolledChapterId;
 
   useEffect(() => {
-    if (activeSubTab === 'custom') {
-      setFilter('custom');
-    } else if (filter === 'custom') {
-      setFilter('chapters');
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    setFilter(activeSubTab ?? 'chapters');
   }, [activeSubTab]);
-
-  useEffect(() => {
-    if (
-      savedFilterNonce > 0 &&
-      savedFilterNonce !== lastHandledSavedNonceRef.current
-    ) {
-      lastHandledSavedNonceRef.current = savedFilterNonce;
-      setFilter('saved');
-      onChangeSubTabRef.current?.(null);
-      setQuery('');
-    }
-  }, [savedFilterNonce]);
 
   useEffect(() => {
     setChapterSearchOpen(false);
@@ -144,9 +122,12 @@ export function DuasView({
   };
 
   const handleSelectTab = (next: ViewFilter) => {
-    setSelectedChapterId(null);
     setFilter(next);
-    onChangeSubTab?.(next === 'custom' ? 'custom' : null);
+    if (onChangeSubTab) {
+      onChangeSubTab(next === 'chapters' ? null : next);
+    } else if (selectedChapterId !== null) {
+      setSelectedChapterId(null);
+    }
   };
 
   const bookmarkedSet = useMemo(

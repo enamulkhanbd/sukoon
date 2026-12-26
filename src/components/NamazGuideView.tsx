@@ -54,6 +54,7 @@ interface NamazGuideRouteUpdate {
   stepId?: NamazStepId;
   prayerId?: NamazSpecialPrayerId;
   ruling?: NamazRulingCategory;
+  push?: boolean;
 }
 
 interface NamazGuideViewProps {
@@ -66,6 +67,7 @@ interface NamazGuideViewProps {
   onOpenSurah: (surahId: number, startAyah?: number) => void;
   onOpenAfterSalahChapter?: () => void;
   onOpenQaza?: () => void;
+  onBackFromPrayer?: () => void;
   onBack: () => void;
 }
 
@@ -105,6 +107,7 @@ export function NamazGuideView({
   onOpenSurah,
   onOpenAfterSalahChapter,
   onOpenQaza,
+  onBackFromPrayer,
   onBack,
 }: NamazGuideViewProps) {
   const toast = useToast();
@@ -169,7 +172,7 @@ export function NamazGuideView({
     setActivePrayerId(nextPrayerId);
     onChangeRouteRef.current?.({
       tab: 'prayers',
-      ...(nextPrayerId ? { prayerId: nextPrayerId } : {}),
+      ...(nextPrayerId ? { prayerId: nextPrayerId, push: true } : {}),
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
@@ -336,7 +339,11 @@ export function NamazGuideView({
         }
         onBack={() => {
           if (activeTab === 'prayers' && activePrayerId) {
-            selectPrayer(undefined);
+            if (onBackFromPrayer) {
+              onBackFromPrayer();
+            } else {
+              selectPrayer(undefined);
+            }
             return;
           }
           onBack();

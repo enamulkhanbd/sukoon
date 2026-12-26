@@ -255,9 +255,24 @@ describe('router profile & legacy URL handling', () => {
   it('produces Bangla document titles for routes via getRouteTitle', () => {
     expect(getRouteTitle({ type: 'tab', tab: 'home' })).toContain('সুকূন');
     expect(getRouteTitle({ type: 'tab', tab: 'surahs' })).toBe('সূরা সমূহ — সুকূন');
+    expect(getRouteTitle({ type: 'tab', tab: 'surahs', surahSubTab: 'juz' })).toBe(
+      'পারা সমূহ — সুকূন'
+    );
+    expect(getRouteTitle({ type: 'tab', tab: 'surahs', surahSubTab: 'page' })).toBe(
+      'পৃষ্ঠা সমূহ — সুকূন'
+    );
+    expect(getRouteTitle({ type: 'tab', tab: 'duas', duaSubTab: 'all' })).toBe(
+      'সব দুআ — সুকূন'
+    );
+    expect(getRouteTitle({ type: 'tab', tab: 'duas', duaSubTab: 'saved' })).toBe(
+      'সংরক্ষিত দুআ — সুকূন'
+    );
     expect(getRouteTitle({ type: 'tab', tab: 'duas', duaSubTab: 'custom' })).toBe(
       'নিজস্ব দুআ — সুকূন'
     );
+    expect(
+      getRouteTitle({ type: 'tab', tab: 'routines', routineSubTab: 'suggested' })
+    ).toBe('সাজেস্টেড রুটিন — সুকূন');
     expect(getRouteTitle({ type: 'tab', tab: 'routines', routineSubTab: 'qaza' })).toBe(
       'কাজা রুটিন — সুকূন'
     );
@@ -275,5 +290,57 @@ describe('router profile & legacy URL handling', () => {
     expect(getRouteTitle({ type: 'admin', section: 'overview' })).toBe(
       'সুকূন স্টুডিও'
     );
+  });
+
+  it('preserves sub-tabs and filters in URL for Duas, Surahs, and Routines', () => {
+    expect(parseRoute('/duas/saved', '')).toEqual({
+      type: 'tab',
+      tab: 'duas',
+      duaChapterId: null,
+      duaSubTab: 'saved',
+    });
+    expect(parseRoute('/duas/all', '')).toEqual({
+      type: 'tab',
+      tab: 'duas',
+      duaChapterId: null,
+      duaSubTab: 'all',
+    });
+    expect(
+      buildPath({ type: 'tab', tab: 'duas', duaChapterId: null, duaSubTab: 'saved' })
+    ).toBe('/duas/saved');
+    expect(
+      buildPath({ type: 'tab', tab: 'duas', duaChapterId: null, duaSubTab: 'all' })
+    ).toBe('/duas/all');
+
+    expect(parseRoute('/surahs', '?tab=juz')).toEqual({
+      type: 'tab',
+      tab: 'surahs',
+      surahSubTab: 'juz',
+    });
+    expect(parseRoute('/surahs', '?tab=page')).toEqual({
+      type: 'tab',
+      tab: 'surahs',
+      surahSubTab: 'page',
+    });
+    expect(parseRoute('/surahs', '?tag=ফযীলত')).toEqual({
+      type: 'tab',
+      tab: 'surahs',
+      surahTag: 'ফযীলত',
+    });
+    expect(buildPath({ type: 'tab', tab: 'surahs', surahSubTab: 'page' })).toBe(
+      '/surahs?tab=page'
+    );
+    expect(buildPath({ type: 'tab', tab: 'surahs', surahSubTab: 'juz' })).toBe(
+      '/surahs?tab=juz'
+    );
+
+    expect(parseRoute('/routines/suggested', '')).toEqual({
+      type: 'tab',
+      tab: 'routines',
+      routineSubTab: 'suggested',
+    });
+    expect(
+      buildPath({ type: 'tab', tab: 'routines', routineSubTab: 'suggested' })
+    ).toBe('/routines/suggested');
   });
 });

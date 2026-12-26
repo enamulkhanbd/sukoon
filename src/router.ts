@@ -30,8 +30,9 @@ export type AdminSection =
   | 'tazkiyah'
   | 'hijri';
 
-export type DuaSubTabRoute = 'custom';
-export type RoutineSubTabRoute = 'qaza';
+export type DuaSubTabRoute = 'all' | 'saved' | 'custom';
+export type SurahSubTabRoute = 'juz' | 'page';
+export type RoutineSubTabRoute = 'suggested' | 'qaza';
 export type TazkiyahTabRoute = 'virtues' | 'sins' | 'saved';
 export type AsmaTabRoute = 'all' | 'memorized' | 'saved';
 
@@ -39,6 +40,8 @@ export type AppRoute =
   | {
       type: 'tab';
       tab: AppTab;
+      surahSubTab?: SurahSubTabRoute | null;
+      surahTag?: string | null;
       duaChapterId?: number | null;
       duaSubTab?: DuaSubTabRoute | null;
       routineSubTab?: RoutineSubTabRoute | null;
@@ -123,21 +126,34 @@ export function parseRoute(
     return { type: 'tab', tab: 'home' };
   }
   if (path === '/surahs') {
-    return { type: 'tab', tab: 'surahs' };
+    const rawTab = params.get('tab');
+    const surahSubTab: SurahSubTabRoute | undefined =
+      rawTab === 'juz' || rawTab === 'page' ? rawTab : undefined;
+    const rawTag = !surahSubTab ? params.get('tag')?.trim() || undefined : undefined;
+    return {
+      type: 'tab',
+      tab: 'surahs',
+      ...(surahSubTab ? { surahSubTab } : {}),
+      ...(rawTag ? { surahTag: rawTag } : {}),
+    };
   }
   if (path === '/duas') {
     return { type: 'tab', tab: 'duas', duaChapterId: null };
   }
-  if (path === '/duas/custom') {
+  if (path === '/duas/all' || path === '/duas/saved' || path === '/duas/custom') {
+    const sub = path.slice('/duas/'.length) as DuaSubTabRoute;
     return {
       type: 'tab',
       tab: 'duas',
       duaChapterId: null,
-      duaSubTab: 'custom',
+      duaSubTab: sub,
     };
   }
   if (path === '/routines') {
     return { type: 'tab', tab: 'routines' };
+  }
+  if (path === '/routines/suggested') {
+    return { type: 'tab', tab: 'routines', routineSubTab: 'suggested' };
   }
   if (path === '/routines/qaza') {
     return { type: 'tab', tab: 'routines', routineSubTab: 'qaza' };
@@ -375,19 +391,34 @@ export function buildPath(route: AppRoute): string {
       switch (route.tab) {
         case 'home':
           return '/';
-        case 'surahs':
-          return '/surahs';
+        case 'surahs': {
+          const qs = new URLSearchParams();
+          if (route.surahSubTab === 'juz' || route.surahSubTab === 'page') {
+            qs.set('tab', route.surahSubTab);
+          } else if (route.surahTag) {
+            qs.set('tag', route.surahTag);
+          }
+          const queryStr = qs.toString();
+          return queryStr ? `/surahs?${queryStr}` : '/surahs';
+        }
         case 'duas':
           if (route.duaChapterId) {
             return `/duas/chapter/${route.duaChapterId}`;
           }
-          if (route.duaSubTab === 'custom') {
-            return '/duas/custom';
+          if (
+            route.duaSubTab === 'all' ||
+            route.duaSubTab === 'saved' ||
+            route.duaSubTab === 'custom'
+          ) {
+            return `/duas/${route.duaSubTab}`;
           }
           return '/duas';
         case 'routines':
-          if (route.routineSubTab === 'qaza') {
-            return '/routines/qaza';
+          if (
+            route.routineSubTab === 'suggested' ||
+            route.routineSubTab === 'qaza'
+          ) {
+            return `/routines/${route.routineSubTab}`;
           }
           return '/routines';
         case 'profile':
@@ -512,6 +543,12 @@ export function getRouteTitle(route: AppRoute): string {
         case 'home':
           return `${APP_BRAND_TITLE} — দৈনিক কুরআন, দুআ ও আমল`;
         case 'surahs':
+          if (route.surahSubTab === 'juz') {
+            return `পারা সমূহ — ${APP_BRAND_TITLE}`;
+          }
+          if (route.surahSubTab === 'page') {
+            return `পৃষ্ঠা সমূহ — ${APP_BRAND_TITLE}`;
+          }
           return `সূরা সমূহ — ${APP_BRAND_TITLE}`;
         case 'duas': {
           if (route.duaChapterId) {
@@ -520,15 +557,25 @@ export function getRouteTitle(route: AppRoute): string {
               return `${chapter.titleBangla} — দুআ ও জিকির — ${APP_BRAND_TITLE}`;
             }
           }
+          if (route.duaSubTab === 'all') {
+            return `সব দুআ — ${APP_BRAND_TITLE}`;
+          }
+          if (route.duaSubTab === 'saved') {
+            return `সংরক্ষিত দুআ — ${APP_BRAND_TITLE}`;
+          }
           if (route.duaSubTab === 'custom') {
             return `নিজস্ব দুআ — ${APP_BRAND_TITLE}`;
           }
           return `দুআ ও জিকির — ${APP_BRAND_TITLE}`;
         }
         case 'routines':
-          return route.routineSubTab === 'qaza'
-            ? `কাজা রুটিন — ${APP_BRAND_TITLE}`
-            : `রুটিন — ${APP_BRAND_TITLE}`;
+          if (route.routineSubTab === 'qaza') {
+            return `কাজা রুটিন — ${APP_BRAND_TITLE}`;
+          }
+          if (route.routineSubTab === 'suggested') {
+            return `সাজেস্টেড রুটিন — ${APP_BRAND_TITLE}`;
+          }
+          return `রুটিন — ${APP_BRAND_TITLE}`;
         case 'profile':
           return `প্রোফাইল ও পরিসংখ্যান — ${APP_BRAND_TITLE}`;
       }
